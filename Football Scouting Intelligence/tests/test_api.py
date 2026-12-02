@@ -11,9 +11,14 @@ def test_home_endpoint():
     response = client.get("/")
 
     assert response.status_code == 200
-    assert response.json() == {
-        "message": "Football Scouting Intelligence API is running!"
-    }
+    assert "text/html" in response.headers["content-type"]
+    assert "Football Scouting Intelligence" in response.text
+
+def test_health_endpoint():
+    response = client.get("/health")
+
+    assert response.status_code == 200
+    assert response.json() == {"message": "Football Scouting Intelligence API is running!"}
 
 def test_get_all_players():
     response = client.get("/players")
@@ -60,7 +65,8 @@ def test_compare_two_players():
         "/players/compare",
         params={
             "player1": "Rashid",
-            "player2": "George"
+            "player2": "George",
+            "comparison_type": "cross-position"
         }
     )
 

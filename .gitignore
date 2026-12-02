@@ -17,8 +17,18 @@ travel_history.json
 # Test and development artifacts
 .pytest_cache/
 .coverage
-htmlcov//NOTES.docx
-/~$NOTES.docx
+htmlcov/
+
+# Personal documents
+NOTES.docx
+~$NOTES.docx
+
+# Football Scouting Intelligence private files
+Football Scouting Intelligence/football_scouting_backup.dump
+Football Scouting Intelligence/PROJECT NOTES.docx
+Football Scouting Intelligence/~$*
+Football Scouting Intelligence/data/raw/
+Football Scouting Intelligence/data/processed/
 
 # PDF Q&A generated cache
 Automation and Productivity/PDF Q&A/cache/

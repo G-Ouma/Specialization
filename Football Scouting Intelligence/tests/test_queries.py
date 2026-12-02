@@ -48,7 +48,7 @@ def test_search_players_with_combined_filters():
         assert statistics.goals >= 2
 
 def test_compare_two_players():
-    results = compare_players("Rashid", "George", session_factory=TestSessionLocal)
+    results = compare_players("Rashid", "George", comparison_type="cross-position", session_factory=TestSessionLocal)
 
     assert len(results) == 2
     assert results[0][0].name == "Rashid Moyo"
@@ -57,6 +57,10 @@ def test_compare_two_players():
     assert results[0][1]["goals"] == 15
     assert results[1][1]["goals"] == 7
 
+def test_same_position_comparison_rejects_different_positions():
+    with pytest.raises(ValueError, match="Same-position comparison requires"):
+        compare_players("Rashid", "George", session_factory=TestSessionLocal)
+
 def test_compare_single_competition_and_season():
     results = compare_players(
         "Rashid",
@@ -64,6 +68,7 @@ def test_compare_single_competition_and_season():
         mode="single",
         competition="Test League",
         season="2025-26",
+        comparison_type="cross-position",
         session_factory=TestSessionLocal
     )
 
@@ -82,14 +87,14 @@ def test_compare_invalid_mode():
 
 
 def test_compare_combined_with_competition_and_season():
-    results = compare_players("Rashid", "George", mode="combined", competition="Test League", season="2025-26", session_factory=TestSessionLocal)
+    results = compare_players("Rashid", "George", mode="combined", competition="Test League", season="2025-26", comparison_type="cross-position", session_factory=TestSessionLocal)
 
     assert results[0][1]["goals"] == 15
     assert results[1][1]["goals"] == 7
 
 
 def test_compare_combined_with_team_filter():
-    results = compare_players("Rashid", "George", mode="combined", team="Test FC", session_factory=TestSessionLocal)
+    results = compare_players("Rashid", "George", mode="combined", team="Test FC", comparison_type="cross-position", session_factory=TestSessionLocal)
 
     assert results[0][1]["goals"] == 15
     assert results[1][1]["goals"] == 7
@@ -109,7 +114,7 @@ def test_compare_aggregates_multiple_season_records():
         session.add(PlayerStatistics(**values))
         session.commit()
 
-    results = compare_players("Rashid", "George", mode="combined", session_factory=TestSessionLocal)
+    results = compare_players("Rashid", "George", mode="combined", comparison_type="cross-position", session_factory=TestSessionLocal)
 
     assert results[0][1]["goals"] == 20
     assert results[1][1]["goals"] == 7

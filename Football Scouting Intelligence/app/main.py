@@ -6,8 +6,10 @@ from app.database import SessionLocal
 from app.queries import search_players, count_players, get_dashboard_stats, get_player_profile
 from app.queries import compare_players
 from app.queries import get_player_leaderboard
+from app.queries import calculate_player_percentiles
 
 from app.schemas import PlayerResponse, PlayerProfileResponse
+from fastapi.staticfiles import StaticFiles
 
 
 app = FastAPI(
@@ -17,14 +19,14 @@ app = FastAPI(
 )
 
 
-app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5500"], allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
+app.add_middleware(CORSMiddleware, allow_origins=["http://127.0.0.1:5500"], allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
 
 
 def get_session_factory():
     return SessionLocal
 
 
-@app.get("/")
+@app.get("/health")
 def home():
     return {"message": "Football Scouting Intelligence API is running!"}
 
@@ -75,27 +77,25 @@ def dashboard():
         404: {"description": "Player not found"},
     },
 )
-def compare_two_players(player1:str, player2:str, mode:str="combined", competition:str|None=None, season:str|None=None, team:str|None=None, session_factory=Depends(get_session_factory)):
+def compare_two_players(player1:str, player2:str, mode:str="combined", comparison_type:str="same-position", competition:str|None=None, season:str|None=None, team:str|None=None, session_factory=Depends(get_session_factory)):
     try:
-        results = compare_players(player1, player2, mode=mode, competition=competition, season=season, team=team, session_factory=session_factory)
-
-        return [
-            {
-                "name": player.name,
-                "position": player.position,
-                **statistics
-            }
-            for player, statistics in results
-        ]
-
+        results = compare_players(player1, player2, mode=mode, comparison_type=comparison_type, competition=competition, season=season, team=team, session_factory=session_factory)
+        with session_factory() as session:
+            return [
+                {
+                    "name": player.name,
+                    "position": player.position,
+                    **statistics,
+                    "percentiles": calculate_player_percentiles(session, player, competition, season, team)
+                }
+                for player, statistics in results
+            ]
     except ValueError as error:
         message = str(error)
-
         if message.startswith("No player found"):
             status_code = 404
         else:
             status_code = 400
-
         raise HTTPException(status_code=status_code, detail=message)
 
 
@@ -130,3 +130,6 @@ def player_leaderboard(statistic: str = "goals", limit: int = Query(default=10, 
 
     except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error))
+
+
+app.mount("/", StaticFiles(directory="frontend", html=True), name="frontend")

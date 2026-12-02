@@ -1,10 +1,10 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Football Scouting Intelligence</title>
+    <script>try{var t=localStorage.getItem("theme")||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");document.documentElement.dataset.theme=t}catch(e){}</script>
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -22,6 +22,8 @@
                 <a href="#comparison">Comparison</a>
                 <a href="#leaderboard">Leaderboard</a>
             </nav>
+
+            <button id="theme-toggle" type="button" aria-label="Switch between light and dark theme">Dark mode</button>
         </div>
     </header>
 
@@ -77,9 +79,7 @@
                     <tr>
                         <th>Player</th>
                         <th>Position</th>
-                        <th>Goals</th>
-                        <th>Assists</th>
-                        <th>Pass Accuracy</th>
+                        <th>Key Performance Metrics</th>
                     </tr>
                 </thead>
 
@@ -95,32 +95,39 @@
 
         </section>        
 
-        <section id="player-profile" style="display: none;">
+        <section id="player-profile" class="player-profile" style="display: none;">
 
             <div class="profile-header">
-                <h2>Player Profile</h2>
+                <h2>Player Scouting Report</h2>
                 <button id="close-profile">Close Profile</button>
             </div>
 
-            <div id="profile-content"></div>
+            <div id="profile-content" class="profile-content"></div>
+
         </section>
 
+        
         <section class="player-comparison" id="comparison">
             <h2>Compare Players</h2>
-            <p>Select two players to compare their performance.</p>
+            <p>Select two players and configure the comparison.</p>
 
             <div class="comparison-controls">
-                <input
-                    type="text"
-                    id="player-one"
-                    placeholder="First player name"
-                >
+                <input type="text" id="player-one" placeholder="First player name">
+                <input type="text" id="player-two" placeholder="Second player name">
 
-                <input
-                    type="text"
-                    id="player-two"
-                    placeholder="Second player name"
-                >
+                <select id="comparison-type">
+                    <option value="same-position">Same Position (Default)</option>
+                    <option value="cross-position">Cross Position</option>
+                </select>
+
+                <select id="comparison-mode">
+                    <option value="combined">Combined Statistics</option>
+                    <option value="single">Single Competition & Season</option>
+                </select>
+
+                <input type="text" id="comparison-competition" placeholder="Competition (e.g. National Super League)">
+                <input type="text" id="comparison-season" placeholder="Season (e.g. 2025-26)">
+                <input type="text" id="comparison-team" placeholder="Team (optional)">
 
                 <button id="compare-button">Compare Players</button>
             </div>

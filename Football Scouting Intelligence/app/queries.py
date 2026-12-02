@@ -176,9 +176,104 @@ def aggregate_player_statistics(records):
     return statistics
 
 
-def compare_players(player_name_1, player_name_2, mode="combined", competition=None, season=None, team=None, session_factory=SessionLocal):
+def calculate_percentile(value, population):
+    if value is None:
+        return None
+
+    valid_values = [float(item) for item in population if item is not None]
+
+    if len(valid_values) < 2:
+        return None
+
+    lower_count = sum(item < float(value) for item in valid_values)
+    equal_count = sum(item == float(value) for item in valid_values)
+
+    return round((lower_count + (equal_count - 1) / 2) / (len(valid_values) - 1) * 100, 2)
+
+
+def get_positional_population(session, position, competition=None, season=None):
+    query = (
+        session.query(Player, PlayerStatistics)
+        .join(PlayerStatistics)
+        .filter(Player.position == position)
+    )
+    if competition:
+        query = query.join(Competition).filter(Competition.name.ilike(competition))
+    if season:
+        query = query.join(Season).filter(Season.name.ilike(season))
+    records = query.all()
+    player_records = {}
+    for player, record in records:
+        player_records.setdefault(player.id, {"player": player, "records": []})["records"].append(record)
+    population = []
+    for player_id, data in player_records.items():
+        population.append({
+            "player_id": player_id,
+            "statistics": aggregate_player_statistics(data["records"])
+        })
+    return population
+
+
+PERFORMANCE_METRICS = {
+    "goals_per_90": ("goals_per_90", "higher", False),
+    "shots_per_90": ("shots_per_90", "higher", False),
+    "assists_per_90": ("assists_per_90", "higher", False),
+    "chances_created_per_90": ("chances_created", "higher", True),
+    "key_passes_per_90": ("key_passes", "higher", True),
+    "dribbles_per_90": ("dribbles_per_90", "higher", False),
+    "box_carries_per_90": ("box_carries_per_90", "higher", False),
+    "box_touches_per_90": ("box_touches_per_90", "higher", False),
+    "pass_accuracy": ("pass_accuracy", "higher", False),
+    "passes_complete_per_90": ("passes_complete_per_90", "higher", False),
+    "progressive_passes_complete_per_90": ("progressive_passes_complete_per_90", "higher", False),
+    "tackles_won_per_90": ("tackles_won_per_90", "higher", False),
+    "interceptions_per_90": ("interceptions_per_90", "higher", False),
+    "clearances_per_90": ("clearances", "higher", True),
+    "blocks_per_90": ("blocks", "higher", True),
+    "tackle_success_rate": ("tackle_success_rate", "higher", False),
+    "aerial_duels_success_rate": ("aerial_duels_success_rate", "higher", False),
+    "ball_won_own_per_90": ("ball_won_own_per_90", "higher", False),
+    "ball_won_opponent_per_90": ("ball_won_opponent_per_90", "higher", False),
+    "tackles_lost_per_90": ("tackles_lost_per_90", "lower", False),
+    "fouls_committed_per_90": ("fouls_committed_per_90", "lower", False),
+    "ball_lost_own_per_90": ("ball_lost_own_per_90", "lower", False),
+    "ball_lost_opponent_per_90": ("ball_lost_opponent_per_90", "lower", False)
+}
+
+
+def calculate_player_percentiles(session, player, competition=None, season=None, team=None):
+    player_records = get_player_statistics(session, player.id, competition, season, team)
+    if not player_records:
+        raise ValueError(f"No statistics found for {player.name} with the selected filters.")
+    player_statistics = aggregate_player_statistics(player_records)
+    population = get_positional_population(session, player.position, competition, season)
+
+    def get_metric_value(statistics, metric):
+        source, direction, convert_to_per90 = PERFORMANCE_METRICS[metric]
+        value = statistics.get(source)
+        if value is None:
+            return None
+        if convert_to_per90:
+            minutes = statistics.get("estimated_minutes")
+            return round(value / minutes * 90, 2) if minutes else None
+        return value
+
+    percentiles = {}
+    for metric, (_, direction, _) in PERFORMANCE_METRICS.items():
+        player_value = get_metric_value(player_statistics, metric)
+        population_values = [get_metric_value(item["statistics"], metric) for item in population]
+        percentile = calculate_percentile(player_value, population_values)
+        percentiles[metric] = round(100 - percentile, 2) if percentile is not None and direction == "lower" else percentile
+
+    return percentiles
+
+
+def compare_players(player_name_1, player_name_2, mode="combined", comparison_type="same-position", competition=None, season=None, team=None, session_factory=SessionLocal):
     if mode not in ("single", "combined"):
         raise ValueError("Invalid comparison mode. Choose 'single' or 'combined'.")
+
+    if comparison_type not in ("same-position", "cross-position"):
+        raise ValueError("Invalid comparison type. Choose 'same-position' or 'cross-position'.")
 
     if mode == "single" and (not competition or not season):
         raise ValueError("Single comparison mode requires both competition and season.")
@@ -189,6 +284,9 @@ def compare_players(player_name_1, player_name_2, mode="combined", competition=N
 
         if player_1.id == player_2.id:
             raise ValueError("Please select two different players.")
+
+        if comparison_type == "same-position" and player_1.position != player_2.position:
+            raise ValueError("Same-position comparison requires both players to play in the same position.")
 
         statistics_1 = get_player_statistics(session, player_1.id, competition, season, team)
         statistics_2 = get_player_statistics(session, player_2.id, competition, season, team)
@@ -203,7 +301,6 @@ def compare_players(player_name_1, player_name_2, mode="combined", competition=N
             (player_1, aggregate_player_statistics(statistics_1)),
             (player_2, aggregate_player_statistics(statistics_2))
         ]
-
 
 
 def get_player_leaderboard(statistic="goals", limit=10, session_factory=SessionLocal):

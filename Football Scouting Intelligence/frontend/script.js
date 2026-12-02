@@ -1,17 +1,91 @@
-const API_URL = "http://127.0.0.1:8000";
+const API_URL = "";
 let currentPage = 0;
 const pageSize = 10;
 let currentFilters = {};
 
 // Load players when the page opens
-document.addEventListener("DOMContentLoaded", () => {
-    loadPlayers();
-});
+document.addEventListener("DOMContentLoaded", () => {loadPlayers(); updateDashboard()});
 
 async function loadPlayers() {
     currentPage = 0;
     currentFilters = {};
     await fetchPlayerPage();
+}
+
+
+// Return key performance metrics based on the player's position
+function getPositionMetrics(player) {
+    const position = (player.position || "").toUpperCase();
+
+    if (["GK", "GOALKEEPER"].includes(position)) {
+        return [];
+    }
+
+    if (["CB", "CENTRE BACK", "CENTER BACK"].includes(position)) {
+        return [
+            ["Tackles Won", player.tackles_won],
+            ["Interceptions", player.interceptions],
+            ["Clearances", player.clearances],
+            ["Blocks", player.blocks],
+            ["Aerial Duel Success", player.aerial_duels_success_rate, "%"]
+        ];
+    }
+
+    if (["LB", "RB", "FB", "FULLBACK", "FULL BACK"].includes(position)) {
+        return [
+            ["Tackles Won", player.tackles_won],
+            ["Interceptions", player.interceptions],
+            ["Crosses", player.crosses],
+            ["Cross Accuracy", player.cross_accuracy, "%"],
+            ["Assists", player.assists]
+        ];
+    }
+
+    if (["AM", "CAM", "ATTACKING MIDFIELDER"].includes(position)) {
+        return [
+            ["Goals", player.goals],
+            ["Assists", player.assists],
+            ["Key Passes", player.key_passes],
+            ["Chances Created", player.chances_created],
+            ["Progressive Passes", player.progressive_passes_complete]
+        ];
+    }
+
+    if (["DM", "CDM", "CM", "MID", "MIDFIELDER"].includes(position)) {
+        return [
+            ["Pass Accuracy", player.pass_accuracy, "%"],
+            ["Key Passes", player.key_passes],
+            ["Chances Created", player.chances_created],
+            ["Progressive Passes", player.progressive_passes_complete],
+            ["Interceptions", player.interceptions]
+        ];
+    }
+
+    if (["LW", "RW", "LM", "RM", "WINGER"].includes(position)) {
+        return [
+            ["Goals", player.goals],
+            ["Assists", player.assists],
+            ["Dribbles", player.dribbles],
+            ["Cross Accuracy", player.cross_accuracy, "%"],
+            ["Chances Created", player.chances_created]
+        ];
+    }
+
+    if (["ST", "CF", "FW", "STRIKER", "FORWARD"].includes(position)) {
+        return [
+            ["Goals", player.goals],
+            ["Goals per 90", player.goals_per_90],
+            ["Shots", player.shots],
+            ["Box Touches", player.box_touches],
+            ["Assists", player.assists]
+        ];
+    }
+
+    return [
+        ["Goals", player.goals],
+        ["Assists", player.assists],
+        ["Pass Accuracy", player.pass_accuracy, "%"]
+    ];
 }
 
 
@@ -24,6 +98,9 @@ function displayPlayers(players) {
     players.forEach(player => {
         const row = document.createElement("tr");
 
+        const metrics = getPositionMetrics(player).filter(([label, value]) => value !== null && value !== undefined);
+        const metricsHTML = metrics.length ? metrics.map(([label, value, suffix = ""]) => `${label}: ${value}${suffix}`).join(" | ") : (["GK", "GOALKEEPER"].includes((player.position || "").toUpperCase()) ? "Goalkeeper statistics unavailable" : "No relevant statistics available");
+
         row.innerHTML = `
             <td>
                 <a href="#" class="player-profile-link"
@@ -32,9 +109,7 @@ function displayPlayers(players) {
                 </a>
             </td>
             <td>${player.position || "Unknown"}</td>
-            <td>${player.goals ?? 0}</td>
-            <td>${player.assists ?? 0}</td>
-            <td>${player.pass_accuracy ?? "N/A"}${player.pass_accuracy != null ? "%" : ""}</td>
+            <td>${metricsHTML}</td>
         `;
 
         tableBody.appendChild(row);
@@ -111,7 +186,6 @@ async function fetchPlayerPage() {
         document.getElementById("search-summary").textContent = `${totalPlayers} player${totalPlayers === 1 ? "" : "s"} found.`;
 
         displayPlayers(players);
-        updateDashboard();
 
         const firstPlayer = totalPlayers === 0
             ? 0
@@ -134,11 +208,107 @@ async function fetchPlayerPage() {
 }
 
 
+// ---------- Player comparison view ----------
+// [label, field, isPercentage]
+const COMPARE_CATEGORIES = {
+    Scoring: [["Goals/90", "goals_per_90"], ["Shots/90", "shots_per_90"]],
+    Creating: [["Assists/90", "assists_per_90"], ["Chances Created/90", "chances_created_per_90"], ["Key Passes/90", "key_passes_per_90"], ["Dribbles/90", "dribbles_per_90"], ["Box Carries/90", "box_carries_per_90"], ["Box Touches/90", "box_touches_per_90"]],
+    Passing: [["Pass Accuracy", "pass_accuracy"], ["Passes Complete/90", "passes_complete_per_90"], ["Progressive Passes/90", "progressive_passes_complete_per_90"]],
+    Defending: [["Tackles Won/90", "tackles_won_per_90"], ["Interceptions/90", "interceptions_per_90"], ["Clearances/90", "clearances_per_90"], ["Blocks/90", "blocks_per_90"], ["Tackle Success", "tackle_success_rate"], ["Aerial Success", "aerial_duels_success_rate"], ["Ball Won Own Half/90", "ball_won_own_per_90"], ["Ball Won Opponent Half/90", "ball_won_opponent_per_90"], ["Tackles Lost/90", "tackles_lost_per_90"], ["Fouls/90", "fouls_committed_per_90"], ["Ball Lost Own Half/90", "ball_lost_own_per_90"], ["Ball Lost Opponent Half/90", "ball_lost_opponent_per_90"]]
+};
+
+const COMPARE_TABLE_ROWS = [
+    ["Position", "position"], ["Matches", "matches"], ["Minutes Played", "estimated_minutes"],
+    ["Goals", "goals"], ["Goals per 90", "goals_per_90"], ["Assists", "assists"], ["Assists per 90", "assists_per_90"],
+    ["Shots", "shots"], ["Pass Accuracy (%)", "pass_accuracy"], ["Interceptions", "interceptions"],
+    ["Tackles Won", "tackles_won"], ["Tackle Success Rate (%)", "tackle_success_rate"],
+    ["Cross Accuracy (%)", "cross_accuracy"], ["Progressive Passes", "progressive_passes_complete"]
+];
+
+// Percentages use their own 0-100 value; counts and rates are scaled against the higher of the two players
+function relativeScores(a, b, isPct) {
+    if (a == null || b == null) return [null, null];
+    const x = Number(a), y = Number(b);
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return [null, null];
+    if (isPct) return [Math.min(100, Math.max(0, x)), Math.min(100, Math.max(0, y))];
+    const top = Math.max(x, y);
+    return top > 0 ? [x / top * 100, y / top * 100] : [0, 0];
+}
+
+const mean = list => { const v = list.filter(n => n !== null && Number.isFinite(n)); return v.length ? v.reduce((s, n) => s + n, 0) / v.length : null; };
+
+function polar(cx, cy, r, i, n) {
+    const angle = -Math.PI / 2 + (2 * Math.PI * i) / n;
+    return [cx + r * Math.cos(angle), cy + r * Math.sin(angle)];
+}
+
+
+function renderComparison(p1, p2) {
+    const metrics = Object.entries(COMPARE_CATEGORIES).flatMap(([category, rows]) => rows.map(([label, field]) => ({category, label, scores: [p1.percentiles?.[field] ?? null, p2.percentiles?.[field] ?? null]})));
+    const categoryScores = Object.keys(COMPARE_CATEGORIES).map(category => {
+        const own = metrics.filter(m => m.category === category);
+        return {category, a: mean(own.map(m => m.scores[0])), b: mean(own.map(m => m.scores[1]))};
+    });
+    const overall = [mean(categoryScores.map(c => c.a)), mean(categoryScores.map(c => c.b))];
+    const lead = overall[0] !== null && overall[1] !== null && overall[0] !== overall[1] ? overall[0] > overall[1] ? 0 : 1 : -1;
+    const card = (p, score, index) => `
+        <div class="cmp-card ${lead === index ? "lead" : ""}">
+            <div class="score-circle cmp-s${index}">${score === null ? "N/A" : score.toFixed(0)}</div>
+            <div>
+                <h3>${esc(p.name)}</h3>
+                <span class="pos-badge">${esc(p.position || "Unknown")}</span>
+            </div>
+        </div>`;
+    // Dot chart: one pair of dots per category
+    const W = 460, H = 300, left = 40, bottom = 40, top = 20;
+    const plotH = H - top - bottom, colW = (W - left - 10) / categoryScores.length;
+    const y = v => top + plotH * (1 - v / 100);
+    let dots = [0, 25, 50, 75, 100].map(t => `<line class="grid" x1="${left}" x2="${W - 10}" y1="${y(t)}" y2="${y(t)}"/><text class="axis" x="${left - 8}" y="${y(t) + 4}" text-anchor="end">${t}</text>`).join("");
+    categoryScores.forEach((c, i) => {
+        const cx = left + colW * i + colW / 2;
+        if (c.a !== null) dots += `<circle class="cmp-a" cx="${cx - 16}" cy="${y(c.a)}" r="13"/><text class="dot-label" x="${cx - 16}" y="${y(c.a) + 4}" text-anchor="middle">${c.a.toFixed(0)}</text>`;
+        if (c.b !== null) dots += `<circle class="cmp-b" cx="${cx + 16}" cy="${y(c.b)}" r="13"/><text class="dot-label" x="${cx + 16}" y="${y(c.b) + 4}" text-anchor="middle">${c.b.toFixed(0)}</text>`;
+        dots += `<text class="axis" x="${cx}" y="${H - 14}" text-anchor="middle">${c.category}</text>`;
+    });
+    // Four-category radar chart
+    const radarCategories = categoryScores.filter(c => c.a !== null && c.b !== null);
+    const R = 120, cx = 210, cy = 205, n = radarCategories.length;
+    let radar = n ? [25, 50, 75, 100].map(level => `<polygon class="grid fill-none" points="${radarCategories.map((_, i) => polar(cx, cy, R * level / 100, i, n).join(",")).join(" ")}"/>`).join("") : `<text class="axis" x="${cx}" y="${cy}" text-anchor="middle">No shared category scores available</text>`;
+    if (n) {
+        radarCategories.forEach((c, i) => {
+            const [x, yy] = polar(cx, cy, R, i, n), [lx, ly] = polar(cx, cy, R + 20, i, n);
+            const anchor = Math.abs(lx - cx) < 8 ? "middle" : lx > cx ? "start" : "end";
+            radar += `<line class="grid" x1="${cx}" y1="${cy}" x2="${x}" y2="${yy}"/><text class="axis" x="${lx}" y="${ly + 3}" text-anchor="${anchor}">${c.category}</text>`;
+        });
+        const shape = idx => radarCategories.map((c, i) => polar(cx, cy, R * c[idx] / 100, i, n).join(" ")).join(" ");
+        radar += `<polygon class="radar-a" points="${shape("a")}"/><polygon class="radar-b" points="${shape("b")}"/>`;
+    }
+    const tableRows = COMPARE_TABLE_ROWS.map(([label, field]) => `<tr><td>${label}</td><td>${esc(p1[field] ?? "N/A")}</td><td>${esc(p2[field] ?? "N/A")}</td></tr>`).join("");
+    return `
+        <div class="cmp-head">${card(p1, overall[0], 0)}${card(p2, overall[1], 1)}</div>
+        <p class="cmp-note">Score is out of 100 and represent positional percentiles. Each category score is the average of its available metric percentiles. Lower-is-better metrics are adjusted accordingly. Missing statistics are excluded.</p>
+        <div class="cmp-charts">
+            <div class="cmp-panel"><h3>Category Scores</h3>
+                <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Category score comparison">${dots}</svg></div>
+            <div class="cmp-panel"><h3>Performance Profile</h3>
+                <svg viewBox="0 0 420 410" role="img" aria-label="Radar comparison">${radar}</svg></div>
+        </div>
+        <div class="cmp-legend"><span><i class="cmp-a"></i>${esc(p1.name)}</span><span><i class="cmp-b"></i>${esc(p2.name)}</span></div>
+        <table><thead><tr><th>Statistic</th><th>${esc(p1.name)}</th><th>${esc(p2.name)}</th></tr></thead><tbody>${tableRows}</tbody></table>`;
+}
+
+
 document.getElementById("compare-button").addEventListener("click", comparePlayers);
+
 
 async function comparePlayers() {
     const player1 = document.getElementById("player-one").value.trim();
     const player2 = document.getElementById("player-two").value.trim();
+    const mode = document.getElementById("comparison-mode").value;
+    const comparisonType = document.getElementById("comparison-type").value;
+    const competition = document.getElementById("comparison-competition").value.trim();
+    const season = document.getElementById("comparison-season").value.trim();
+    const team = document.getElementById("comparison-team").value.trim();
 
     const resultsContainer = document.getElementById("comparison-results");
 
@@ -147,54 +317,26 @@ async function comparePlayers() {
         return;
     }
 
+    if (mode === "single" && (!competition || !season)) {
+        resultsContainer.textContent = "Single comparison requires both competition and season.";
+        return;
+    }
+
     resultsContainer.textContent = "Comparing players...";
 
-    const params = new URLSearchParams({player1: player1, player2: player2});
+    const params = new URLSearchParams({player1, player2, mode, comparison_type: comparisonType});
+
+    if (competition) params.append("competition", competition);
+    if (season) params.append("season", season);
+    if (team) params.append("team", team);
 
     try {
         const response = await fetch(`${API_URL}/players/compare?${params}`);
-
         const data = await response.json();
 
-        if (!response.ok) {throw new Error(data.detail || "Comparison failed.");}
+        if (!response.ok) throw new Error(data.detail || "Comparison failed.");
 
-        const metrics = [
-            ["Position", "position"],
-            ["Goals", "goals"],
-            ["Assists", "assists"],
-            ["Pass Accuracy (%)", "pass_accuracy"],
-            ["Interceptions", "interceptions"],
-            ["Tackles Won", "tackles_won"]
-        ];
-
-        let table = `
-            <table>
-                <thead>
-                    <tr>
-                        <th>Statistic</th>
-                        <th>${data[0].name}</th>
-                        <th>${data[1].name}</th>
-                    </tr>
-                </thead>
-                <tbody>
-        `;
-
-        metrics.forEach(([label, field]) => {
-            table += `
-                <tr>
-                    <td>${label}</td>
-                    <td>${data[0][field] ?? "N/A"}</td>
-                    <td>${data[1][field] ?? "N/A"}</td>
-                </tr>
-            `;
-        });
-
-        table += `
-                </tbody>
-            </table>
-        `;
-
-        resultsContainer.innerHTML = table;
+        resultsContainer.innerHTML = renderComparison(data[0], data[1]);
 
     } catch (error) {
         resultsContainer.textContent = error.message;
@@ -202,8 +344,6 @@ async function comparePlayers() {
     }
 }
 
-
-document.getElementById("leaderboard-button").addEventListener("click", loadLeaderboard);
 
 async function loadLeaderboard() {
     const statistic = document.getElementById("leaderboard-statistic").value;
@@ -296,331 +436,179 @@ document.getElementById("players-table").addEventListener("click", async (event)
 });
 
 
-function renderPlayerProfile(data) {const profileContent = document.getElementById("profile-content");
 
-    profileContent.innerHTML = "";
+// ---------- Helpers ----------
+function el(tag, cls, text) {
+    const node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text !== undefined && text !== null) node.textContent = text;
+    return node;
+}
 
-    const heading = document.createElement("h3");
-    heading.textContent = data.name;
+function esc(value) {
+    return String(value ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+}
 
-    const details = document.createElement("div");
-    details.className = "profile-overview";
+// Rank 1 of N => 100th percentile, last place => 0
+function toPercentile(rank, total) {
+    if (!rank || !total) return null;
+    if (total < 2) return 100;
+    return Math.max(0, Math.min(100, Math.round(100 * (1 - (rank - 1) / (total - 1)))));
+}
 
-    const fields = [
-        ["Position", data.position],
-        ["Team", data.team],
-        ["Competition", data.competition],
-        ["Season", data.season]
-    ];
+function percentileClass(p) {
+    if (p === null) return "p-none";
+    if (p >= 75) return "p-high";
+    if (p >= 50) return "p-good";
+    if (p >= 25) return "p-mid";
+    return "p-low";
+}
 
-    fields.forEach(([label, value]) => {
-        const item = document.createElement("p");
-        item.textContent = `${label}: ${value || "N/A"}`;
-        details.appendChild(item);
-    });
-
-    profileContent.appendChild(heading);
-    profileContent.appendChild(details);
-
-    const rankingSection = document.createElement("div");
-    rankingSection.className = "profile-statistics";
-
-    const rankingHeader = document.createElement("div");
-    rankingHeader.className = "ranking-header";
-
-    const rankingHeading = document.createElement("h3");
-    rankingHeading.textContent = "Positional Rankings";
-
-    const rankingSubtitle = document.createElement("span");
-    rankingSubtitle.textContent = `Compared with ${data.positional_ranking.players_in_position} players in the same position.`;
-
-    rankingHeader.appendChild(rankingHeading);
-    rankingHeader.appendChild(rankingSubtitle);
-
-    rankingSection.appendChild(rankingHeader);
-
-    profileContent.appendChild(rankingSection);
-
-    const ranking = data.positional_ranking;
-
-    const rankingStats = [
-        ["Goals", "goals_rank"],
-        ["Assists", "assists_rank"],
-        ["Passing Accuracy", "passing_accuracy_rank"],
-        ["Tackles Won", "tackles_won_rank"],
-        ["Interceptions", "interceptions_rank"],
-        ["Chances Created", "chances_created_rank"],
-        ["Dribbles", "dribbles_rank"],
-        ["Aerial Duels Won", "aerial_duels_won_rank"]
-    ];
-
-    const rankingGrid = document.createElement("div");
-    rankingGrid.className = "statistics-grid";
-
-    rankingStats.forEach(([label, field]) => {
-        const card = document.createElement("div");
-        card.className = "stat-card";
-
-        const value = ranking[field];
-
-        card.innerHTML = `
-            <span class="stat-label">${label}</span>
-            <strong>${value ? `${value}${value === 1 ? "st" : value === 2 ? "nd" : value === 3 ? "rd" : "th"}` : "N/A"}</strong>
-        `;
-
-        rankingGrid.appendChild(card);
-    });
-
-    rankingSection.appendChild(rankingGrid);
-
-    const attackingSection = document.createElement("div");
-    attackingSection.className = "profile-statistics";
-
-    const attackingHeading = document.createElement("h3");
-    attackingHeading.textContent = "Attacking Performance";
-
-    attackingSection.appendChild(attackingHeading);
-
-    profileContent.appendChild(attackingSection);
-
-    const attackingStats = [
-        ["Goals", "goals"],
-        ["Assists", "assists"],
+// [label, statistic field, positional-ranking field | null, suffix]
+const PROFILE_PANELS = [
+    ["Attacking Play", [
+        ["Goals", "goals", "goals_rank"],
+        ["Assists", "assists", "assists_rank"],
         ["Shots", "shots"],
         ["Goals per 90", "goals_per_90"],
         ["Assists per 90", "assists_per_90"],
-        ["Shots per 90", "shots_per_90"]
-    ];
-
-    const attackingGrid = document.createElement("div");
-    attackingGrid.className = "statistics-grid";
-
-    attackingStats.forEach(([label, field]) => {
-        const card = document.createElement("div");
-        card.className = "stat-card";
-
-        const value = data.statistics[field];
-
-        card.innerHTML = `
-            <span class="stat-label">${label}</span>
-            <strong>${value ?? "N/A"}</strong>
-        `;
-
-        attackingGrid.appendChild(card);
-    });
-
-    attackingSection.appendChild(attackingGrid);
-
-    const passingSection = document.createElement("div");
-    passingSection.className = "profile-statistics";
-
-    const passingHeading = document.createElement("h3");
-    passingHeading.textContent = "Passing & Creativity";
-
-    passingSection.appendChild(passingHeading);
-
-    profileContent.appendChild(passingSection);
-
-    const passingStats = [
-        ["Passes Completed", "passes_complete"],
-        ["Incomplete Passes", "passes_incomplete"],
-        ["Pass Accuracy (%)", "pass_accuracy"],
-        ["Key Passes", "key_passes"],
-        ["Chances Created", "chances_created"],
-        ["Progressive Passes", "progressive_passes_complete"]
-    ];
-
-    const passingGrid = document.createElement("div");
-    passingGrid.className = "statistics-grid";
-
-    passingStats.forEach(([label, field]) => {
-        const card = document.createElement("div");
-        card.className = "stat-card";
-
-        const value = data.statistics[field];
-
-        card.innerHTML = `
-            <span class="stat-label">${label}</span>
-            <strong>${value ?? "N/A"}</strong>
-        `;
-
-        passingGrid.appendChild(card);
-    });
-
-    passingSection.appendChild(passingGrid);
-
-    const defensiveSection = document.createElement("div");
-    defensiveSection.className = "profile-statistics";
-
-    const defensiveHeading = document.createElement("h3");
-    defensiveHeading.textContent = "Defensive Performance";
-
-    defensiveSection.appendChild(defensiveHeading);
-
-    profileContent.appendChild(defensiveSection);
-
-    const defensiveStats = [
-        ["Tackles Won", "tackles_won"],
-        ["Total Tackles", "total_tackles"],
-        ["Interceptions", "interceptions"],
+        ["Shots per 90", "shots_per_90"],
+        ["Dribbles", "dribbles", "dribbles_rank"],
+        ["Box touches", "box_touches"]
+    ]],
+    ["Passing & Creativity", [
+        ["Pass accuracy", "pass_accuracy", "passing_accuracy_rank", "%"],
+        ["Key passes", "key_passes"],
+        ["Chances created", "chances_created", "chances_created_rank"],
+        ["Progressive passes", "progressive_passes_complete"],
+        ["Passes completed", "passes_complete"],
+        ["Box carries", "box_carries"]
+    ]],
+    ["Defensive Performance", [
+        ["Tackles won", "tackles_won", "tackles_won_rank"],
+        ["Interceptions", "interceptions", "interceptions_rank"],
+        ["Aerial duels won", "aerial_duels_won", "aerial_duels_won_rank"],
+        ["Aerial success", "aerial_duels_success_rate", null, "%"],
+        ["Tackle success", "tackle_success_rate", null, "%"],
         ["Clearances", "clearances"],
-        ["Blocks", "blocks"],
-        ["Tackle Success Rate (%)", "tackle_success_rate"]
-    ];
+        ["Blocks", "blocks"]
+    ]],
+    ["Crossing & Discipline", [
+        ["Crosses completed", "crosses_complete"],
+        ["Cross accuracy", "cross_accuracy", null, "%"],
+        ["Fouls committed", "fouls_committed"],
+        ["Yellow cards", "yellow_cards"],
+        ["Red cards", "red_cards"]
+    ]]
+];
 
-    const defensiveGrid = document.createElement("div");
-    defensiveGrid.className = "statistics-grid";
+function buildPanel(title, rows, stats, ranking, total) {
+    const panel = el("div", "profile-panel");
+    panel.appendChild(el("h3", "", title));
 
-    defensiveStats.forEach(([label, field]) => {
-        const card = document.createElement("div");
-        card.className = "stat-card";
+    rows.forEach(([label, field, rankField, suffix = ""]) => {
+        const value = stats[field];
+        const percentile = rankField ? toPercentile(ranking[rankField], total) : null;
+        // Percent-based stats with no ranking still get a neutral bar on a 0-100 scale
+        const width = percentile !== null ? percentile : (suffix === "%" && value != null ? Math.min(100, value) : 0);
 
-        const value = data.statistics[field];
+        const row = el("div", "bar-row");
+        row.appendChild(el("span", "bar-label", label));
 
-        card.innerHTML = `<span class="stat-label">${label}</span> <strong>${value ?? "N/A"}</strong>`;
+        const track = el("div", "bar-track");
+        const fill = el("div", `bar-fill ${percentileClass(percentile)}`);
+        fill.style.width = `${width}%`;
+        track.appendChild(fill);
+        if (percentile !== null) track.title = `${percentile}th percentile among ${total} players in this position`;
+        row.appendChild(track);
 
-        defensiveGrid.appendChild(card);
+        row.appendChild(el("span", "bar-value", value == null ? "N/A" : `${value}${suffix}`));
+        panel.appendChild(row);
     });
 
-    defensiveSection.appendChild(defensiveGrid);
+    return panel;
+}
 
-    const playingTimeSection = document.createElement("div");
-    playingTimeSection.className = "profile-statistics";
+function renderPlayerProfile(data) {
+    const profileContent = document.getElementById("profile-content");
+    profileContent.innerHTML = "";
 
-    const playingTimeHeading = document.createElement("h3");
-    playingTimeHeading.textContent = "Playing Time & Appearances";
+    const stats = data.statistics || {};
+    const ranking = data.positional_ranking || {};
+    const total = ranking.players_in_position ?? 0;
 
-    playingTimeSection.appendChild(playingTimeHeading);
+    // Percentiles derived from positional rankings
+    const ranked = PROFILE_PANELS.flatMap(([, rows]) => rows)
+        .filter(([, , rankField]) => rankField)
+        .map(([label, field, rankField]) => ({label, value: stats[field], percentile: toPercentile(ranking[rankField], total)}))
+        .filter(item => item.percentile !== null);
 
-    profileContent.appendChild(playingTimeSection);
+    const average = ranked.length ? Math.round(ranked.reduce((sum, item) => sum + item.percentile, 0) / ranked.length) : null;
+    const strengths = ranked.filter(item => item.percentile >= 80 && Number(item.value) > 0);
+    const weaknesses = ranked.filter(item => item.percentile <= 25);
 
-    const playingTimeStats = [
-        ["Matches", "matches"],
-        ["Minutes Played", "estimated_minutes"],
-        ["Starts", "estimated_starts"],
-        ["Substitute Appearances", "estimated_sub_apps"],
-        ["90-Minute Equivalents", "estimated_90s"]
-    ];
+    const layout = el("div", "profile-layout");
 
-    const playingTimeGrid = document.createElement("div");
-    playingTimeGrid.className = "statistics-grid";
+    // Identity sidebar
+    const sidebar = el("aside", "profile-sidebar");
+    sidebar.appendChild(el("h2", "", data.name));
+    sidebar.appendChild(el("p", "player-position", data.position || "Position unavailable"));
+    sidebar.appendChild(el("p", "", data.team || "Team unavailable"));
+    sidebar.appendChild(el("p", "", data.competition || "Competition unavailable"));
+    sidebar.appendChild(el("p", "", data.season || "Season unavailable"));
 
-    playingTimeStats.forEach(([label, field]) => {
-        const card = document.createElement("div");
-        card.className = "stat-card";
+    const rating = el("div", `rating-badge ${percentileClass(average)}`, average === null ? "N/A" : average);
+    rating.title = "Average positional percentile";
+    sidebar.appendChild(rating);
+    sidebar.appendChild(el("p", "rating-caption", `Average percentile vs ${total} ${data.position || "players"}`));
 
-        const value = data.statistics[field];
+    const facts = el("div", "sidebar-facts");
+    [["Goals", stats.goals], ["Assists", stats.assists], ["Matches", stats.matches], ["Minutes", stats.estimated_minutes]]
+        .forEach(([label, value]) => facts.appendChild(el("span", "", `${label} ${value ?? "N/A"}`)));
+    sidebar.appendChild(facts);
 
-        card.innerHTML = `
-            <span class="stat-label">${label}</span>
-            <strong>${value ?? "N/A"}</strong>
-        `;
+    const addTags = (heading, items, cls) => {
+        sidebar.appendChild(el("h4", "", heading));
+        const group = el("div", "tag-group");
+        if (!items.length) group.appendChild(el("span", "tag tag-none", "None identified"));
+        items.forEach(item => group.appendChild(el("span", `tag ${cls}`, item.label)));
+        sidebar.appendChild(group);
+    };
+    addTags("Strengths", strengths, "tag-strength");
+    addTags("Weaknesses", weaknesses, "tag-weakness");
 
-        playingTimeGrid.appendChild(card);
-    });
+    // Percentile panels
+    const panels = el("div", "profile-panels");
+    PROFILE_PANELS.forEach(([title, rows]) => panels.appendChild(buildPanel(title, rows, stats, ranking, total)));
 
-    playingTimeSection.appendChild(playingTimeGrid);
+    const note = el("p", "profile-note", "Coloured bars show percentile among players in the same position (from positional rankings). Grey bars have no ranking available.");
 
-    const progressionSection = document.createElement("div");
-    progressionSection.className = "profile-statistics";
+    const main = el("div", "profile-main");
+    main.appendChild(panels);
+    main.appendChild(note);
 
-    const progressionHeading = document.createElement("h3");
-    progressionHeading.textContent = "Ball Progression & Dribbling";
-
-    progressionSection.appendChild(progressionHeading);
-
-    profileContent.appendChild(progressionSection);
-
-    const progressionStats = [
-        ["Dribbles", "dribbles"],
-        ["Box Carries", "box_carries"],
-        ["Box Touches", "box_touches"],
-        ["Progressive Passes", "progressive_passes_complete"],
-        ["Incomplete Progressive Passes", "progressive_passes_incomplete"]
-    ];
-
-    const progressionGrid = document.createElement("div");
-    progressionGrid.className = "statistics-grid";
-
-    progressionStats.forEach(([label, field]) => {
-        const card = document.createElement("div");
-        card.className = "stat-card";
-
-        const value = data.statistics[field];
-
-        card.innerHTML = `<span class="stat-label">${label}</span> <strong>${value ?? "N/A"}</strong>`;
-
-        progressionGrid.appendChild(card);
-    });
-
-    progressionSection.appendChild(progressionGrid);
-
-    const aerialSection = document.createElement("div");
-    aerialSection.className = "profile-statistics";
-
-    const aerialHeading = document.createElement("h3");
-    aerialHeading.textContent = "Crossing & Aerial Performance";
-
-    aerialSection.appendChild(aerialHeading);
-
-    profileContent.appendChild(aerialSection);
-
-    const aerialStats = [
-        ["Crosses Attempted", "crosses_attempted"],
-        ["Crosses Completed", "crosses_complete"],
-        ["Cross Accuracy (%)", "cross_accuracy"],
-        ["Aerial Duels Won", "aerial_duels_won"],
-        ["Total Aerial Duels", "aerial_duels_total"],
-        ["Aerial Duel Success (%)", "aerial_duels_success_rate"]
-    ];
-
-    const aerialGrid = document.createElement("div");
-    aerialGrid.className = "statistics-grid";
-
-    aerialStats.forEach(([label, field]) => {
-        const card = document.createElement("div");
-        card.className = "stat-card";
-
-        const value = data.statistics[field];
-
-        card.innerHTML = `<span class="stat-label">${label}</span> <strong>${value ?? "N/A"}</strong>`;
-
-        aerialGrid.appendChild(card);
-    });
-
-    aerialSection.appendChild(aerialGrid);
-
-    const disciplineSection = document.createElement("div");
-    disciplineSection.className = "profile-statistics";
-
-    const disciplineHeading = document.createElement("h3");
-    disciplineHeading.textContent = "Discipline & Match Conduct";
-
-    disciplineSection.appendChild(disciplineHeading);
-
-    profileContent.appendChild(disciplineSection);
-
-    const disciplineStats = [
-        ["Fouls Committed", "fouls_committed"],
-        ["Yellow Cards", "yellow_cards"],
-        ["Red Cards", "red_cards"]
-    ];
-
-    const disciplineGrid = document.createElement("div");
-    disciplineGrid.className = "statistics-grid";
-
-    disciplineStats.forEach(([label, field]) => {
-        const card = document.createElement("div");
-        card.className = "stat-card";
-
-        const value = data.statistics[field];
-
-        card.innerHTML = `<span class="stat-label">${label}</span> <strong>${value ?? "N/A"}</strong>`;
-
-        disciplineGrid.appendChild(card);
-    });
-
-    disciplineSection.appendChild(disciplineGrid);
+    layout.appendChild(sidebar);
+    layout.appendChild(main);
+    profileContent.appendChild(layout);
 }
 
 document.getElementById("close-profile").addEventListener("click", () => {document.getElementById("player-profile").style.display = "none";});
+
+// Leaderboard button (was not connected before)
+document.getElementById("leaderboard-button").addEventListener("click", loadLeaderboard);
+
+// Light / dark theme toggle
+const themeToggle = document.getElementById("theme-toggle");
+
+function syncThemeButton() {
+    themeToggle.textContent = document.documentElement.dataset.theme === "dark" ? "Light mode" : "Dark mode";
+}
+
+themeToggle.addEventListener("click", () => {
+    const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+    document.documentElement.dataset.theme = next;
+    try { localStorage.setItem("theme", next); } catch (error) {}
+    syncThemeButton();
+});
+
+syncThemeButton();

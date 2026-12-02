@@ -21,7 +21,7 @@ if not DATABASE_URL:
 
 # Database engine
 engine = create_engine(DATABASE_URL)
-test_engine = create_engine(TEST_DATABASE_URL)
+test_engine = create_engine(TEST_DATABASE_URL) if TEST_DATABASE_URL else None
 
 
 # Reusable database session factory
