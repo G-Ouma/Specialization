@@ -6,6 +6,7 @@ A portfolio of practical Python projects focused on automation, AI integration, 
 
 | Project | What it demonstrates |
 |---|---|
+| [Daily Sales Reporter](Automation%20and%20Productivity/Sales%20Reporter/README.md) | Sales CSV analysis, inventory alerts and HTML email reporting |
 | [Research Brief Generator](Automation%20and%20Productivity/Research%20Brief%20Generator/README.md) | Research collection, AI-assisted analysis and automated PDF report generation |
 | [PDF Q&A](Automation%20and%20Productivity/PDF%20Q%26A/README.md) | PDF text extraction, semantic retrieval and document question answering |
 | [Football Scouting Intelligence](Football%20Scouting%20Intelligence/) | Player statistics, performance comparison and scouting analytics using FastAPI and PostgreSQL |
@@ -19,7 +20,7 @@ A portfolio of practical Python projects focused on automation, AI integration, 
 | [APIs](APIs/README.md) | API Basics, Weather API, Travel Information API, Browser Country Lookup |
 | [AI API Assistant](AI%20API%20Assistant/README.md) | Matatu Assistant, Property Inquiry Extractor, Pharmacy Chatbot, Tea Harvest Assistant, AI Proposal Assistant |
 | [Web Applications](Web%20Applications/README.md) | Complaint Reply Assistant, Credit Tracker, Poultry Egg Production REST API |
-| [Automation and Productivity](Automation%20and%20Productivity/README.md) | Research Brief Generator, PDF Q&A, Legal Client File Sorter, Jobs Monitor |
+| [Automation and Productivity](Automation%20and%20Productivity/README.md) | Daily Sales Reporter, Research Brief Generator, PDF Q&A, Legal Client File Sorter, Jobs Monitor |
 | [Football Scouting Intelligence](Football%20Scouting%20Intelligence/) | Football player statistics and scouting application |
 
 ## Technical focus
