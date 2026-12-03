@@ -34,6 +34,18 @@ The included `sales.csv` contains 12 sample transactions. Processing that datase
 
 These figures are calculated from the sample CSV included in this repository.
 
+## Sample output
+
+The screenshots below show a successful run of the script and the formatted email report delivered to the configured test recipient.
+
+**Terminal execution**
+
+![Daily Sales Reporter terminal output](screenshots/terminal%20shot.png)
+
+**Generated email report**
+
+![Daily Sales Reporter email report](screenshots/gmail%20shot.png)
+
 ## How it works
 
 1. The user updates `sales.csv` with the latest sales records.
@@ -74,8 +86,8 @@ This project uses the shared virtual environment at the root of the Specializati
 From the repository root in PowerShell:
 
 ```powershell
-.\venv\Scripts\Activate.ps1
-cd "Automation and Productivity\Sales Reporter"
+.\\venv\\Scripts\\Activate.ps1
+cd "Automation and Productivity\\Sales Reporter"
 pip install -r requirements.txt
 ```
 
