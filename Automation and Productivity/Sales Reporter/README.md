@@ -1,86 +1,60 @@
 # Daily Sales Reporter
 
-A Python-based retail sales reporting tool that reads daily sales data from a CSV file, calculates key business metrics, checks inventory levels, and emails a formatted HTML sales summary using Gmail SMTP.
+A Python automation tool that turns a sales CSV into a daily business summary and emails it as a formatted HTML report.
 
-## 1. Project Overview
+It is designed for small retailers and distributors who currently calculate sales performance and check stock levels manually.
 
-Small retail businesses often record sales in spreadsheets or CSV files. Manually calculating daily revenue, tracking transactions, identifying best-selling products, and monitoring stock levels can be time-consuming.
+## What it does
 
-This project automates that reporting process by generating and emailing a daily sales summary.
+- Calculates total sales revenue from quantity sold and unit price.
+- Counts unique transactions.
+- Identifies the best-selling product and quantity sold.
+- Checks each product's latest recorded stock against its restock level.
+- Builds an HTML email with sales metrics and inventory alerts.
+- Sends the report through Gmail SMTP.
 
-## 2. Features
+## Example results
 
-- **Total Revenue:** Calculates daily revenue using quantity sold multiplied by item price.
-- **Transaction Count:** Counts unique sales transactions.
-- **Top-Selling Item:** Identifies the item with the highest total quantity sold.
-- **Low-Stock Alerts:** Identifies products whose available stock is at or below their restock level.
-- **HTML Email Reports:** Generates a formatted email containing sales metrics and inventory alerts.
-- **Gmail SMTP Integration:** Sends reports using Gmail authentication and an App Password.
+The included `sales.csv` contains 12 sample transactions. Processing that dataset produces:
 
-## 3. Project Structure
+| Metric | Result |
+|---|---:|
+| Total revenue | KES 5,045.00 |
+| Unique transactions | 12 |
+| Best-selling product | Unga |
+| Quantity of best-selling product | 12 units |
 
-```text
-Sales Reporter/
-│
-├── sales.csv
-├── main.py
-├── .env
-├── .env.example
-├── .gitignore
-├── requirements.txt
-└── README.md
-```
+**Products requiring restocking**
 
-## 4. Technologies Used
+| Product | Stock on hand | Restock level |
+|---|---:|---:|
+| Milk | 8 | 10 |
+| Sugar | 6 | 10 |
+| Cooking Oil | 4 | 8 |
 
-- Python
-- Pandas – CSV processing and data analysis
-- python-dotenv – Environment variable management
-- smtplib – Gmail SMTP email delivery
-- email.message – HTML email construction
+These figures are calculated from the sample CSV included in this repository.
 
-## 5. Installation
+## How it works
 
-This project uses the shared virtual environment in the root of the Specialization repository.
+1. The user updates `sales.csv` with the latest sales records.
+2. The script reads the CSV using pandas.
+3. It calculates revenue, transaction count and product sales totals.
+4. It checks the latest stock value recorded for each product.
+5. It creates a plain-text and HTML email report.
+6. It connects to Gmail using SMTP with STARTTLS and sends the report to the configured recipient.
 
-Navigate to the repository root:
+## Input format
 
-```powershell
-cd "C:\Projects\Python\100 Days\Specialization"
-```
+The script expects `sales.csv` with these columns:
 
-Activate the virtual environment:
-
-```powershell
-.\venv\Scripts\Activate.ps1
-```
-
-Navigate to the project directory:
-
-```powershell
-cd "Automation and Productivity\Sales Reporter"
-```
-
-Install dependencies:
-
-```powershell
-pip install -r requirements.txt
-```
-
-## 6. Sales CSV Format
-
-The script reads sales records from `sales.csv`.
-
-The CSV contains the following columns:
-
-| Column | Description |
+| Column | Purpose |
 |---|---|
-| transaction_id | Unique transaction identifier |
-| item_name | Product name |
-| quantity_sold | Quantity sold |
-| price | Selling price per unit |
-| stock_on_hand | Current available stock |
-| restock_level | Minimum desired stock level |
+| `transaction_id` | Transaction identifier |
+| `item_name` | Product name |
+| `quantity_sold` | Quantity sold |
+| `price` | Selling price per unit |
+| `stock_on_hand` | Latest recorded stock level |
+| `restock_level` | Minimum desired stock level |
 
 Example:
 
@@ -91,144 +65,80 @@ T002,Milk,2,70,8,10
 T003,Bread,4,65,15,8
 ```
 
-Multiple rows can contain the same transaction ID or product name.
+Use consistent product names across rows. When a product appears more than once, quantities are added for the best-seller calculation. The inventory check uses the last stock and restock values recorded for that product in the CSV.
 
-The script aggregates product quantities when identifying the top-selling item and counts unique transaction IDs when calculating the number of transactions.
+## Setup
 
-For inventory checks, the script uses the latest stock value recorded for each product in the CSV.
+This project uses the shared virtual environment at the root of the Specialization repository.
 
-## 7. Gmail Configuration
+From the repository root in PowerShell:
 
-The project uses Gmail SMTP with an App Password.
+```powershell
+.\venv\Scripts\Activate.ps1
+cd "Automation and Productivity\Sales Reporter"
+pip install -r requirements.txt
+```
 
-SMTP configuration:
+If the shared virtual environment does not exist yet, create it from the repository root using the instructions in the main repository README.
 
-- SMTP Server: `smtp.gmail.com`
-- Port: `587`
-- Encryption: STARTTLS
+## Email configuration
 
-### Generate a Gmail App Password
-
-1. Enable 2-Step Verification on your Google account.
-2. Visit [Google App Passwords](https://myaccount.google.com/apppasswords).
-3. Generate an App Password for this project.
-
-### Configure environment variables
-
-Create a `.env` file in the project directory:
+Create a local `.env` file for this project with:
 
 ```env
 GMAIL_ADDRESS=your_email@gmail.com
-GMAIL_APP_PASSWORD=your_app_password
-RECIPIENT_EMAIL=recipient@gmail.com
+GMAIL_APP_PASSWORD=your_gmail_app_password
+RECIPIENT_EMAIL=recipient@example.com
 ```
 
-The `.env` file must never be committed to GitHub.
+The script uses Gmail SMTP:
 
-Use `.env.example` to document the required variables without exposing credentials.
+- Server: `smtp.gmail.com`
+- Port: `587`
+- Encryption: STARTTLS
 
-## 8. Running the Script
+A Gmail App Password is required. Enable 2-Step Verification on the Google account, then create an App Password from [Google Account App Passwords](https://myaccount.google.com/apppasswords).
 
-Ensure the cashier has updated `sales.csv`.
+Never commit the `.env` file or publish an App Password. Use placeholder values in any example configuration file.
 
-Run:
+## Run the report
+
+Update `sales.csv`, then run:
 
 ```powershell
 python main.py
 ```
 
-The script will:
+The script calculates the report and sends it to the configured recipient. On successful delivery, it prints a confirmation message and the recipient address.
 
-1. Load Gmail credentials from `.env`.
-2. Read the sales CSV.
-3. Calculate total revenue and transaction count.
-4. Identify the top-selling product.
-5. Check for low-stock products.
-6. Generate a formatted HTML email.
-7. Send the report to the configured recipient.
+**Important:** Running the script sends a real email. Configure and verify the recipient before executing it.
 
-A successful execution displays:
+## Technology
 
-```text
-Sales report successfully emailed!
-Recipient: recipient@gmail.com
-```
+- Python
+- pandas
+- python-dotenv
+- smtplib
+- email.message
+- Gmail SMTP
 
-## 9. Sample Results
+## Current scope and limitations
 
-Using the sample sales dataset:
+- The report is generated when the script is run manually.
+- Automatic daily scheduling with Windows Task Scheduler is not implemented yet.
+- Input is currently read from a CSV file.
+- Email delivery depends on Gmail authentication and recipient mail-server handling; inbox placement is not guaranteed.
+- The sample dataset is demonstration data, not a live business feed.
 
-| Metric | Result |
-|---|---:|
-| Total Revenue | KES 5,045.00 |
-| Transactions | 12 |
-| Top-Selling Item | Unga |
-| Quantity Sold | 12 |
+## Possible next improvements
 
-Low-stock alerts:
-
-| Item | Current Stock | Restock Level |
-|---|---:|---:|
-| Cooking Oil | 4 | 8 |
-| Milk | 8 | 10 |
-| Sugar | 6 | 10 |
-
-The HTML email presents these metrics in a structured report with a dedicated inventory alert section.
-
-## 10. Future Enhancement: Daily Scheduling
-
-The current implementation requires the script to be executed manually.
-
-A planned enhancement is to use **Windows Task Scheduler** to execute the script automatically every day at 6:00 PM.
-
-The scheduled task will:
-
-1. Trigger daily at 6:00 PM.
-2. Execute the Python script using the existing virtual environment.
-3. Read the latest sales CSV.
-4. Generate and email the daily report.
-
-This will allow the shop owner to receive daily sales summaries without manually running the script.
-
-## 11. Email Deliverability Considerations
-
-The project currently uses Gmail SMTP with an App Password, which is suitable for learning and small-scale testing.
-
-However, automated emails may occasionally be delivered to recipients' spam folders, particularly when using a newly configured sender.
-
-For more reliable production email delivery, consider:
-
-- Using a dedicated transactional email service.
-- Configuring a custom sending domain.
-- Setting up SPF (Sender Policy Framework).
-- Enabling DKIM (DomainKeys Identified Mail).
-- Publishing a DMARC (Domain-based Message Authentication, Reporting and Conformance) policy.
-
-These measures improve sender authentication and help establish trust with receiving email providers.
-
-Email delivery to the inbox cannot be guaranteed, even with these configurations.
-
-## 12. Security Considerations
-
-- Never hardcode email credentials in Python files.
-- Store Gmail App Passwords in `.env`.
-- Keep `.env` excluded from Git tracking.
-- Commit `.env.example` with placeholder values only.
-- Never publish real credentials or App Passwords on GitHub.
-
-## 13. Future Improvements
-
-- Automatic daily execution.
-- Weekly and monthly sales reports.
-- Sales trend analysis.
-- Historical sales storage.
-- Graphical sales dashboards.
-- Multiple recipient support.
-- Improved error handling and delivery logging.
+- Schedule daily or weekly report delivery.
+- Add weekly and monthly summaries.
+- Track historical sales and trends.
+- Support multiple recipients.
+- Add report attachments or dashboard exports.
+- Improve input validation and delivery logging.
 
 ---
 
-**Project:** Daily Sales Reporter  
-**Category:** Automation and Productivity  
-**Language:** Python  
-**Status:** Core functionality implemented; daily scheduling planned.
+**Project status:** Core CSV analysis and email delivery implemented; automatic scheduling remains planned.
