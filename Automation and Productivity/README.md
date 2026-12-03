@@ -1,26 +1,42 @@
 # Automation and Productivity
 
-This area contains practical projects that automate repetitive tasks and explore collecting information from websites.
+This area contains practical Python projects that automate repetitive work, process documents and generate useful business outputs.
 
 ## Projects
 
 | Project | Description | Documentation |
 |---|---|---|
+| Research Brief Generator | Collects research sources, generates an AI-assisted analysis with Google Gemini and produces a professionally formatted PDF brief | [Research Brief Generator README](Research%20Brief%20Generator/README.md) |
+| PDF Q&A | Extracts and chunks PDF text, retrieves relevant passages using Gemini embeddings and answers questions with page references | [PDF Q&A README](PDF%20Q&A/README.md) |
 | File Automation — Legal Client File Sorter | Organizes files in a target folder into categories based on file extension and records moves in a log | [File Automation README](File%20Automation/README.md) |
-| Web Scraping — Jobs Monitor | Web-scraping learning project with its own scraper, dependencies, and captured CSV output | [Jobs Monitor README](Web%20Scraping/Jobs%20Monitor/README.md) |
+| Web Scraping — Jobs Monitor | Collects information from websites and stores captured results in CSV format | [Jobs Monitor README](Web%20Scraping/Jobs%20Monitor/README.md) |
+
+## Business applications
+
+- Turning research into structured reports without manually formatting every document.
+- Finding information in long PDF documents through natural-language questions.
+- Automating repetitive file organization.
+- Collecting information from websites for further review and analysis.
+
+## Technologies explored
+
+- Python
+- Google Gemini API
+- Tavily research search
+- PyMuPDF
+- NumPy and scikit-learn
+- ReportLab
+- Web scraping and CSV processing
 
 ## Shared Python setup
 
-The projects use Python. The File Automation script uses only the Python standard library. Jobs Monitor has its own `requirements.txt`; follow its project README for installation and execution instructions.
+The projects use Python. Some projects have their own requirements.txt; follow each project README for installation, configuration and execution instructions.
 
 For the repository's shared Python environment, see the [main README](../README.md).
 
-## Skills explored
+## Before running a project
 
-- Automating repetitive file-management tasks
-- Working with file paths and extensions
-- Creating directories and moving files safely
-- Logging actions for traceability
-- Collecting and storing information from web pages
-
-Read each project's documentation before running it, especially when pointing an automation script at real files.
+- Read its project-specific README.
+- Configure required API credentials in the root .env file.
+- Keep API keys, downloaded documents, caches and generated private reports out of version control.
+- Treat AI-generated research as a draft that requires source checking and human review.
