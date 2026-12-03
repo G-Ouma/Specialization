@@ -6,6 +6,7 @@ This area contains practical Python projects that automate repetitive work, proc
 
 | Project | Description | Documentation |
 |---|---|---|
+| Sales Reporter | Processes sales CSV data, calculates business metrics, checks stock levels and emails an HTML sales report through Gmail SMTP | [Sales Reporter README](Sales%20Reporter/README.md) |
 | Research Brief Generator | Collects research sources, generates an AI-assisted analysis with Google Gemini and produces a professionally formatted PDF brief | [Research Brief Generator README](Research%20Brief%20Generator/README.md) |
 | PDF Q&A | Extracts and chunks PDF text, retrieves relevant passages using Gemini embeddings and answers questions with page references | [PDF Q&A README](PDF%20Q&A/README.md) |
 | File Automation — Legal Client File Sorter | Organizes files in a target folder into categories based on file extension and records moves in a log | [File Automation README](File%20Automation/README.md) |
@@ -13,6 +14,7 @@ This area contains practical Python projects that automate repetitive work, proc
 
 ## Business applications
 
+- Automating sales summaries and inventory alerts for small businesses.
 - Turning research into structured reports without manually formatting every document.
 - Finding information in long PDF documents through natural-language questions.
 - Automating repetitive file organization.
@@ -20,12 +22,12 @@ This area contains practical Python projects that automate repetitive work, proc
 
 ## Technologies explored
 
-- Python
+- Python and pandas
 - Google Gemini API
 - Tavily research search
-- PyMuPDF
+- Gmail SMTP and email.message
+- PyMuPDF and ReportLab
 - NumPy and scikit-learn
-- ReportLab
 - Web scraping and CSV processing
 
 ## Shared Python setup
@@ -37,6 +39,6 @@ For the repository's shared Python environment, see the [main README](../README.
 ## Before running a project
 
 - Read its project-specific README.
-- Configure required API credentials in the root .env file.
-- Keep API keys, downloaded documents, caches and generated private reports out of version control.
+- Configure required API credentials in the root .env file or project-specific configuration as documented.
+- Keep API keys, email credentials, downloaded documents, caches and generated private reports out of version control.
 - Treat AI-generated research as a draft that requires source checking and human review.
