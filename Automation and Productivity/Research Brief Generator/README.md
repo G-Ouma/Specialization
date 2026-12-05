@@ -145,3 +145,14 @@ pytest -v
 ---
 
 **Project status:** Research retrieval, AI analysis, PDF generation and automated tests implemented.
+
+
+## Sample Output
+
+**Cover Page**
+
+![Research brief cover page](screenshots/research-brief-cover.png)
+
+**Executive Summary**
+
+![Research brief executive summary](screenshots/research-brief-content.png)
