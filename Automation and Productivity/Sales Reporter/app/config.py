@@ -15,6 +15,7 @@ DEFAULT_CONFIG = {
     "smtp_port": 587,
     "smtp_username": "",
     "smtp_security": "STARTTLS",
+    "theme": "Light",
     "column_mapping": {
         "transaction_id": "transaction_id",
         "item_name": "item_name",

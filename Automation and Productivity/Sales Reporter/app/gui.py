@@ -1,7 +1,7 @@
-
 import sys
-from PySide6.QtWidgets import QApplication, QMainWindow, QWidget, QHBoxLayout, QVBoxLayout, QGridLayout, QLabel, QListWidget, QStackedWidget, QPushButton, QFrame
-from app.config import load_config, resolve_sales_file_path
+import os
+from PySide6.QtWidgets import QApplication, QMainWindow, QWidget, QHBoxLayout, QVBoxLayout, QGridLayout, QLabel, QListWidget, QStackedWidget, QPushButton, QFrame, QLineEdit, QComboBox, QFileDialog
+from app.config import load_config, resolve_sales_file_path, save_config
 from app.reporting import generate_sales_report
 
 
@@ -21,12 +21,16 @@ class SalesReporterWindow(QMainWindow):
         self.navigation.addItems(["Dashboard", "Business Settings", "Sales Data", "Email Settings", "Report History"])
 
         self.pages = QStackedWidget()
+        self.pages = QStackedWidget()
         self.dashboard_page = self.create_dashboard_page()
+        self.business_settings_page = self.create_business_settings_page()
 
-        for name in ["Dashboard", "Business Settings", "Sales Data", "Email Settings", "Report History"]:
-            if name == "Dashboard":
-                self.pages.addWidget(self.dashboard_page)
-                continue
+        self.pages.addWidget(self.dashboard_page)
+        self.pages.addWidget(self.business_settings_page)
+        self.sales_data_page = self.create_sales_data_page()
+        self.pages.addWidget(self.sales_data_page)
+
+        for name in ["Email Settings", "Report History"]:
             page = QWidget()
             page_layout = QVBoxLayout(page)
             heading = QLabel(name)
@@ -40,24 +44,64 @@ class SalesReporterWindow(QMainWindow):
         self.navigation.currentRowChanged.connect(self.pages.setCurrentIndex)
         self.navigation.setCurrentRow(0)
 
-        layout.addWidget(self.navigation)
+        self.theme_selector = QComboBox()
+        self.theme_selector.addItems(["Light", "Dark"])
+        self.theme_selector.setCurrentText(load_config().get("theme", "Light"))
+        self.theme_selector.currentTextChanged.connect(self.change_theme)
+
+        sidebar = QWidget()
+        sidebar.setFixedWidth(210)
+        sidebar.setStyleSheet("background: #25364B;")
+        sidebar_layout = QVBoxLayout(sidebar)
+        sidebar_layout.setContentsMargins(0, 0, 0, 10)
+        sidebar_layout.addWidget(self.navigation, 1)
+        appearance_label = QLabel("Appearance")
+        appearance_label.setStyleSheet("color: white; padding: 8px 10px;")
+        sidebar_layout.addWidget(appearance_label)
+        sidebar_layout.addWidget(self.theme_selector)
+
+        layout.addWidget(sidebar)
         layout.addWidget(self.pages)
         self.setCentralWidget(container)
 
-        self.setStyleSheet("""
-            QListWidget { background: #25364B; color: white; border: none; padding: 12px; font-size: 14px; }
-            QListWidget::item { padding: 14px 10px; border-radius: 5px; }
-            QListWidget::item:selected { background: #3B82F6; }
-            QStackedWidget { background: #F4F6F9; }
-            QLabel { color: #25364B; }
-            QFrame#metricCard { background: white; border-radius: 8px; }
-            QLabel#metricTitle { color: #64748B; font-size: 13px; }
-            QLabel#metricValue { font-size: 23px; font-weight: bold; }
-            QPushButton { background: #3B82F6; color: white; padding: 9px 18px; border: none; border-radius: 5px; }
-            QPushButton:hover { background: #2563EB; }
-        """)
+        self.apply_theme(load_config().get("theme", "Light"))
 
         self.refresh_dashboard()
+
+    def change_theme(self, theme):
+        config = load_config()
+        config["theme"] = theme
+        save_config(config)
+        self.apply_theme(theme)
+
+
+    def apply_theme(self, theme):
+        dark = theme == "Dark"
+        background = "#1E293B" if dark else "#F4F6F9"
+        surface = "#334155" if dark else "white"
+        text = "#F1F5F9" if dark else "#25364B"
+        muted = "#CBD5E1" if dark else "#64748B"
+        border = "#475569" if dark else "#CBD5E1"
+
+        self.setStyleSheet(f"""
+            QWidget {{ color: {text}; }}
+            QMainWindow, QStackedWidget {{ background: {background}; }}
+            QListWidget {{ background: #25364B; color: white; border: none; padding: 12px; font-size: 14px; }}
+            QListWidget::item {{ padding: 14px 10px; border-radius: 5px; }}
+            QListWidget::item:selected {{ background: #3B82F6; }}
+            QStackedWidget {{ background: {background}; }}
+            QFrame#metricCard {{ background: {surface}; border-radius: 8px; }}
+            QLabel#metricTitle {{ color: {muted}; font-size: 13px; }}
+            QLabel#metricValue {{ color: {text}; font-size: 23px; font-weight: bold; }}
+            QPushButton {{ background: #3B82F6; color: white; padding: 9px 18px; border: none; border-radius: 5px; }}
+            QPushButton:hover {{ background: #2563EB; }}
+            QLineEdit, QComboBox {{ background: {surface}; color: {text}; border: 1px solid {border}; border-radius: 5px; padding: 10px; font-size: 14px; }}
+            QComboBox QAbstractItemView {{ background: {surface}; color: {text}; selection-background-color: #3B82F6; selection-color: white; }}
+        """)
+
+        if hasattr(self, "currency_input"):
+            self.currency_input.setStyleSheet(f"QComboBox {{ background: {surface}; color: {text}; border: 1px solid {border}; padding: 10px; }}")
+            self.currency_input.view().setStyleSheet(f"background: {surface}; color: {text}; selection-background-color: #3B82F6; selection-color: white;")
 
     def create_dashboard_page(self):
         page = QWidget()
@@ -129,6 +173,125 @@ class SalesReporterWindow(QMainWindow):
                 label.setText("—")
             self.dashboard_error.setText(f"Could not load sales data: {error}")
 
+    def create_business_settings_page(self):
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.setContentsMargins(30, 25, 30, 25)
+        layout.setSpacing(15)
+
+        heading = QLabel("Business Settings")
+        heading.setStyleSheet("font-size: 26px; font-weight: bold;")
+        layout.addWidget(heading)
+        layout.addWidget(QLabel("Configure your business information and reporting currency."))
+
+        layout.addWidget(QLabel("Business Name"))
+        self.business_name_input = QLineEdit()
+        self.business_name_input.setPlaceholderText("Enter your business name")
+        layout.addWidget(self.business_name_input)
+
+        layout.addWidget(QLabel("Reporting Currency"))
+        self.currency_input = QComboBox()
+        self.currency_input.addItems(["KES", "USD", "EUR", "GBP", "TZS", "UGX", "ZAR"])
+        self.currency_input.setStyleSheet("""
+            QComboBox { background: white; color: #25364B; border: 1px solid #CBD5E1; padding: 10px; }
+            QComboBox QAbstractItemView { background: white; color: #25364B; selection-background-color: #3B82F6; selection-color: white; }
+        """)
+        self.currency_input.view().setStyleSheet("background: white; color: #25364B; selection-background-color: #3B82F6; selection-color: white;")
+        layout.addWidget(self.currency_input)
+
+        save_button = QPushButton("Save Business Settings")
+        save_button.clicked.connect(self.save_business_settings)
+        layout.addWidget(save_button)
+
+        self.business_settings_status = QLabel()
+        layout.addWidget(self.business_settings_status)
+        layout.addStretch()
+
+        self.load_business_settings()
+        return page
+
+    def load_business_settings(self):
+        config = load_config()
+        self.business_name_input.setText(config["business_name"])
+        currency = config["currency"]
+        if self.currency_input.findText(currency) == -1:
+            self.currency_input.addItem(currency)
+        self.currency_input.setCurrentText(currency)
+
+    def save_business_settings(self):
+        config = load_config()
+        business_name = self.business_name_input.text().strip()
+
+        if not business_name:
+            self.business_settings_status.setText("Business name is required.")
+            return
+
+        config["business_name"] = business_name
+        config["currency"] = self.currency_input.currentText()
+
+        try:
+            save_config(config)
+            self.business_settings_status.setText("Business settings saved successfully.")
+            self.refresh_dashboard()
+        except Exception as error:
+            self.business_settings_status.setText(f"Could not save settings: {error}")
+
+    def create_sales_data_page(self):
+        page = QWidget()
+        layout = QVBoxLayout(page)
+
+        heading = QLabel("Sales Data")
+        heading.setStyleSheet("font-size: 24px; font-weight: bold;")
+        description = QLabel("Select the CSV file containing your sales records.")
+
+        self.sales_file_input = QLineEdit()
+        self.sales_file_input.setPlaceholderText("Select your sales CSV file")
+        self.sales_file_status = QLabel("")
+
+        browse_button = QPushButton("Browse")
+        browse_button.clicked.connect(self.browse_sales_file)
+
+        self.save_sales_button = QPushButton("Save Sales File")
+        self.save_sales_button.clicked.connect(self.save_sales_file)
+
+        file_layout = QHBoxLayout()
+        file_layout.addWidget(self.sales_file_input)
+        file_layout.addWidget(browse_button)
+
+        layout.addWidget(heading)
+        layout.addWidget(description)
+        layout.addLayout(file_layout)
+        layout.addWidget(self.save_sales_button)
+        layout.addWidget(self.sales_file_status)
+        layout.addStretch()
+
+        config = load_config()
+        self.sales_file_input.setText(config.get("sales_file", ""))
+        self.sales_file_status = QLabel("")
+
+        return page
+
+    def browse_sales_file(self):
+        file_path, _ = QFileDialog.getOpenFileName(self, "Select Sales CSV", "", "CSV Files (*.csv)")
+        if file_path:
+            self.sales_file_input.setText(file_path)
+            self.save_sales_button.setEnabled(True)
+            self.sales_file_status.setText("Click Save Sales File to confirm your selection.")
+
+    def save_sales_file(self):
+        file_path = self.sales_file_input.text().strip()
+        if not file_path or not file_path.lower().endswith(".csv"):
+            self.sales_file_status.setText("Please select a valid CSV file.")
+            return
+        if not os.path.isfile(file_path):
+            self.sales_file_status.setText("The selected file does not exist.")
+            return
+        config = load_config()
+        config["sales_file"] = file_path
+        save_config(config)
+        self.sales_file_status.setText("Sales file saved successfully.")
+        self.save_sales_button.setEnabled(False)
+        self.refresh_dashboard()
 
 def run_app():
     app = QApplication(sys.argv)

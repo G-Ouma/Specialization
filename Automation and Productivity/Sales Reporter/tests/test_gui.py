@@ -8,7 +8,7 @@ from app.gui import SalesReporterWindow
 
 
 def mock_dashboard_data(monkeypatch, reports):
-    monkeypatch.setattr("app.gui.load_config", lambda: {"sales_file": "sales.csv", "column_mapping": {}, "currency": "KES"})
+    monkeypatch.setattr("app.gui.load_config", lambda: {"business_name": "Test Business", "sales_file": "sales.csv", "column_mapping": {}, "currency": "KES"})
     monkeypatch.setattr("app.gui.resolve_sales_file_path", lambda path: path)
     monkeypatch.setattr("app.gui.generate_sales_report", lambda *args: reports.pop(0))
 
@@ -71,7 +71,7 @@ def test_dashboard_refresh_updates_metrics(app, monkeypatch):
 
 
 def test_dashboard_handles_reporting_error(app, monkeypatch):
-    monkeypatch.setattr("app.gui.load_config", lambda: {"sales_file": "sales.csv", "column_mapping": {}, "currency": "KES"})
+    monkeypatch.setattr("app.gui.load_config", lambda: {"business_name": "Test Business", "sales_file": "sales.csv", "column_mapping": {}, "currency": "KES"})
     monkeypatch.setattr("app.gui.resolve_sales_file_path", lambda path: path)
     monkeypatch.setattr("app.gui.generate_sales_report", lambda *args: (_ for _ in ()).throw(FileNotFoundError("Sales file missing")))
     window = SalesReporterWindow()
