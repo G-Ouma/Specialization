@@ -1,0 +1,127 @@
+import re
+import json
+from pathlib import Path
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+CONFIG_PATH = BASE_DIR / "config.json"
+
+DEFAULT_CONFIG = {
+    "business_name": "My Business",
+    "sales_file": "data/sales.csv",
+    "currency": "KES",
+    "sender_email": "",
+    "recipient_email": "",
+    "smtp_host": "smtp.gmail.com",
+    "smtp_port": 587,
+    "smtp_username": "",
+    "smtp_security": "STARTTLS",
+    "column_mapping": {
+        "transaction_id": "transaction_id",
+        "item_name": "item_name",
+        "quantity_sold": "quantity_sold",
+        "price": "price",
+        "stock_on_hand": "stock_on_hand",
+        "restock_level": "restock_level"
+    }
+}
+
+
+def resolve_sales_file_path(file_path):
+    path = Path(file_path)
+    return path if path.is_absolute() else BASE_DIR / path
+
+
+def load_config():
+    if not CONFIG_PATH.exists():
+        save_config(DEFAULT_CONFIG)
+        return DEFAULT_CONFIG.copy()
+
+    try:
+        with open(CONFIG_PATH, "r", encoding="utf-8") as file:
+            saved_config = json.load(file)
+    except json.JSONDecodeError as error:
+        raise ValueError("Configuration file contains invalid JSON.") from error
+
+    if not isinstance(saved_config, dict):
+        raise ValueError("Configuration file must contain a JSON object.")
+
+    column_mapping = saved_config.get("column_mapping", {})
+
+    if not isinstance(column_mapping, dict):
+        raise ValueError("Column mapping must be a JSON object.")
+
+    config = {**DEFAULT_CONFIG, **saved_config}
+    config["column_mapping"] = {**DEFAULT_CONFIG["column_mapping"], **column_mapping}
+
+    return config
+
+
+def save_config(config):
+    temp_path = CONFIG_PATH.with_suffix(".tmp")
+    with open(temp_path, "w", encoding="utf-8") as file:
+        json.dump(config, file, indent=4)
+    temp_path.replace(CONFIG_PATH)
+
+
+def validate_config(config):
+    if not isinstance(config, dict):
+        return ["Configuration must be a JSON object."]
+
+    errors = []
+
+    business_name = config.get("business_name")
+    if not isinstance(business_name, str) or not business_name.strip():
+        errors.append("Business name is required.")
+
+    sales_file = config.get("sales_file", "")
+    if not isinstance(sales_file, str) or not sales_file.strip() or not resolve_sales_file_path(sales_file).is_file():
+        errors.append("Sales CSV file does not exist.")
+
+    currency = config.get("currency")
+    if not isinstance(currency, str) or not currency.strip():
+        errors.append("Currency is required.")
+
+    email_pattern = r"^[\w.+-]+@[\w-]+\.[\w.-]+$"
+
+    for field in ["sender_email", "recipient_email"]:
+        email = config.get(field, "")
+        if not isinstance(email, str) or not re.match(email_pattern, email.strip()):
+            errors.append(f"Invalid {field.replace('_', ' ')}.")
+
+    mapping = config.get("column_mapping", {})
+    required_fields = {"transaction_id", "item_name", "quantity_sold", "price", "stock_on_hand", "restock_level"}
+
+    if not isinstance(mapping, dict):
+        errors.append("Column mapping must be a JSON object.")
+    else:
+        missing_fields = required_fields - set(mapping)
+        if missing_fields:
+            errors.append(f"Missing column mappings: {', '.join(sorted(missing_fields))}")
+
+        values = list(mapping.values())
+        valid_values = [value for value in values if isinstance(value, str) and value.strip()]
+
+        if any(not isinstance(value, str) or not value.strip() for value in values):
+            errors.append("Column mapping names cannot be empty.")
+
+        if len(valid_values) != len(set(valid_values)):
+            errors.append("Duplicate CSV column mappings are not allowed.")
+
+    smtp_host = config.get("smtp_host", "")
+    smtp_port = config.get("smtp_port")
+    smtp_security = config.get("smtp_security", "")
+    smtp_username = config.get("smtp_username", "")
+
+    if not isinstance(smtp_host, str) or not smtp_host.strip():
+        errors.append("SMTP host is required.")
+
+    if not isinstance(smtp_port, int) or isinstance(smtp_port, bool) or not 1 <= smtp_port <= 65535:
+        errors.append("SMTP port must be between 1 and 65535.")
+
+    if not isinstance(smtp_security, str) or smtp_security.strip().upper() not in ["STARTTLS", "SSL"]:
+        errors.append("SMTP security must be STARTTLS or SSL.")
+
+    if not isinstance(smtp_username, str):
+        errors.append("SMTP username must be text.")
+
+    return errors
