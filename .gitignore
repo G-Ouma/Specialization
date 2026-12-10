@@ -6,6 +6,7 @@ venv/
 .env
 client_secret.json
 token.json
+config.json
 
 # Python cache
 __pycache__/
@@ -32,3 +33,8 @@ Football Scouting Intelligence/data/processed/
 
 # PDF Q&A generated cache
 Automation and Productivity/PDF Q&A/cache/
+
+# Research Brief Generator
+Automation and Productivity/Research Brief Generator/cache/
+Automation and Productivity/Research Brief Generator/output/
+Automation and Productivity/Research Brief Generator/.pytest_cache/
