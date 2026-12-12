@@ -1,5 +1,6 @@
 import sys
 import os
+import pandas as pd
 from PySide6.QtWidgets import QApplication, QMainWindow, QWidget, QHBoxLayout, QVBoxLayout, QGridLayout, QLabel, QListWidget, QStackedWidget, QPushButton, QFrame, QLineEdit, QComboBox, QFileDialog
 from app.config import load_config, resolve_sales_file_path, save_config
 from app.reporting import generate_sales_report
@@ -263,6 +264,14 @@ class SalesReporterWindow(QMainWindow):
         layout.addLayout(file_layout)
         layout.addWidget(self.save_sales_button)
         layout.addWidget(self.sales_file_status)
+
+        self.column_selectors = {}
+        for field, label in [("transaction_id", "Transaction ID"), ("item_name", "Product Name"), ("quantity_sold", "Quantity Sold"), ("price", "Unit Price"), ("stock_on_hand", "Stock on Hand"), ("restock_level", "Restock Level")]:
+            layout.addWidget(QLabel(label))
+            selector = QComboBox()
+            self.column_selectors[field] = selector
+            layout.addWidget(selector)
+            
         layout.addStretch()
 
         config = load_config()
@@ -274,9 +283,26 @@ class SalesReporterWindow(QMainWindow):
     def browse_sales_file(self):
         file_path, _ = QFileDialog.getOpenFileName(self, "Select Sales CSV", "", "CSV Files (*.csv)")
         if file_path:
-            self.sales_file_input.setText(file_path)
-            self.save_sales_button.setEnabled(True)
-            self.sales_file_status.setText("Click Save Sales File to confirm your selection.")
+            try:
+                columns = pd.read_csv(file_path, nrows=0).columns.tolist()
+                if not columns:
+                    raise ValueError("The CSV file has no column headings.")
+
+                config = load_config()
+                self.sales_file_input.setText(file_path)
+
+                for field, selector in self.column_selectors.items():
+                    selector.clear()
+                    selector.addItems(columns)
+                    saved_mapping = config.get("column_mapping", {}).get(field, "")
+                    if saved_mapping in columns:
+                        selector.setCurrentText(saved_mapping)
+
+                self.save_sales_button.setEnabled(True)
+                self.sales_file_status.setText(f"Found {len(columns)} CSV columns. Map each field to the correct heading.")
+
+            except Exception as error:
+                self.sales_file_status.setText(f"Could not read CSV file: {error}")
 
     def save_sales_file(self):
         file_path = self.sales_file_input.text().strip()
