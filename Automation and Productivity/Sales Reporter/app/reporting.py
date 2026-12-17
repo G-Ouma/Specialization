@@ -188,6 +188,21 @@ def check_inventory(df):
     return inventory[inventory["stock_on_hand"] <= inventory["restock_level"]]
 
 
+def restock_list(low_stock):
+    """Low-stock items as a list of dicts, most urgent first: out of stock, then lowest stock compared with its restock level."""
+    rows = [
+        {"item": str(item), "stock_on_hand": row["stock_on_hand"], "restock_level": row["restock_level"], "out_of_stock": row["stock_on_hand"] <= 0}
+        for item, row in low_stock.iterrows()
+    ]
+
+    def urgency(row):
+        level = row["restock_level"]
+        share_left = row["stock_on_hand"] / level if level > 0 else 0
+        return (not row["out_of_stock"], share_left, row["item"].lower())
+
+    return sorted(rows, key=urgency)
+
+
 def generate_sales_report(file_path, column_mapping=None, date_column=None, date_range=None):
     """Build the report. date_range is an inclusive (start, end) pair of dates, or None for all data.
 

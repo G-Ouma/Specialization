@@ -8,6 +8,10 @@ from app import config
 from app.gui import SalesReporterWindow
 
 
+def low_stock_frame(items):
+    return pd.DataFrame({"stock_on_hand": [5] * len(items), "restock_level": [10] * len(items)}, index=items)
+
+
 def mock_dashboard_data(monkeypatch, reports):
     monkeypatch.setattr("app.pages.dashboard.load_config", lambda: {"business_name": "Test Business", "sales_file": "sales.csv", "column_mapping": {}, "currency": "KES"})
     monkeypatch.setattr("app.pages.dashboard.resolve_sales_file_path", lambda path: path)
@@ -44,7 +48,7 @@ def test_navigation_switches_pages(app):
 
 
 def test_dashboard_displays_sales_metrics(app, monkeypatch):
-    report = {"metrics": {"total_revenue": 5045, "total_transactions": 12, "top_selling_item": "Unga"}, "low_stock": ["Milk", "Sugar", "Cooking Oil"]}
+    report = {"metrics": {"total_revenue": 5045, "total_transactions": 12, "top_selling_item": "Unga"}, "low_stock": low_stock_frame(["Milk", "Sugar", "Cooking Oil"])}
     mock_dashboard_data(monkeypatch, [report])
     window = SalesReporterWindow()
 
@@ -57,8 +61,8 @@ def test_dashboard_displays_sales_metrics(app, monkeypatch):
 
 
 def test_dashboard_refresh_updates_metrics(app, monkeypatch):
-    first_report = {"metrics": {"total_revenue": 1000, "total_transactions": 5, "top_selling_item": "Rice"}, "low_stock": []}
-    second_report = {"metrics": {"total_revenue": 2500, "total_transactions": 10, "top_selling_item": "Unga"}, "low_stock": ["Milk"]}
+    first_report = {"metrics": {"total_revenue": 1000, "total_transactions": 5, "top_selling_item": "Rice"}, "low_stock": low_stock_frame([])}
+    second_report = {"metrics": {"total_revenue": 2500, "total_transactions": 10, "top_selling_item": "Unga"}, "low_stock": low_stock_frame(["Milk"])}
     mock_dashboard_data(monkeypatch, [first_report, second_report])
     window = SalesReporterWindow()
 
@@ -418,4 +422,45 @@ def test_appearance_dropdown_is_readable_on_the_sidebar(app):
         window.theme_selector.ensurePolished()
         assert window.theme_selector.palette().color(window.theme_selector.foregroundRole()).name() == "#ffffff"
     assert window.theme_selector.parentWidget().objectName() == "sidebar"
+    window.close()
+
+
+def test_dashboard_lists_low_stock_products_most_urgent_first(app):
+    # Sample data: Milk 8/10, Sugar 6/10, Cooking Oil 4/8, so Cooking Oil has the smallest share left.
+    window = SalesReporterWindow()
+    table = window.dashboard_page.low_stock_table
+
+    assert table.items() == ["Cooking Oil", "Sugar", "Milk"]
+    assert [table.table.item(0, column).text() for column in range(4)] == ["Cooking Oil", "4", "8", "Low"]
+    assert table.empty_label.isHidden()
+    window.close()
+
+
+def test_dashboard_low_stock_table_empty_and_error_messages(app, monkeypatch):
+    mock_dashboard_data(monkeypatch, [{"metrics": {"total_revenue": 1, "total_transactions": 1, "top_selling_item": "Rice"}, "low_stock": low_stock_frame([])}])
+    window = SalesReporterWindow()
+    table = window.dashboard_page.low_stock_table
+
+    assert table.table.isHidden()
+    assert table.empty_label.text() == "All products are above their restock level."
+
+    monkeypatch.setattr("app.pages.dashboard.generate_sales_report", lambda *args, **kwargs: (_ for _ in ()).throw(FileNotFoundError("gone")))
+    window.dashboard_page.refresh()
+    assert "can't be read" in table.empty_label.text()
+    window.close()
+
+
+def test_out_of_stock_status_stays_readable_in_dark_theme(app):
+    from app.theme import palette
+
+    window = SalesReporterWindow()
+    table = window.dashboard_page.low_stock_table
+    table.show_items(pd.DataFrame({"stock_on_hand": [0], "restock_level": [5]}, index=["Bread"]))
+
+    window.theme_selector.setCurrentText("Dark")
+    assert table.table.item(0, 3).text() == "Out of stock"
+    assert table.table.item(0, 3).foreground().color().name() == palette("Dark")["danger"].lower()
+
+    window.theme_selector.setCurrentText("Light")
+    assert table.table.item(0, 3).foreground().color().name() == palette("Light")["danger"].lower()
     window.close()
