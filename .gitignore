@@ -38,3 +38,9 @@ Automation and Productivity/PDF Q&A/cache/
 Automation and Productivity/Research Brief Generator/cache/
 Automation and Productivity/Research Brief Generator/output/
 Automation and Productivity/Research Brief Generator/.pytest_cache/
+# Matatu Assistant runtime log and local scratch script
+AI API Assistant/1 - Matatu Assistant/assistant_errors.log
+AI API Assistant/1 - Matatu Assistant/test_gemini.py
+
+# Jobs Monitor scraper output
+Automation and Productivity/Web Scraping/Jobs Monitor/scraped_quotes.csv
