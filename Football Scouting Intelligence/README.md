@@ -1,0 +1,137 @@
+# Football Scouting Intelligence
+
+A scouting analytics platform for identifying, evaluating, comparing and ranking football players from performance data. Scouts can search players, open scouting profiles, compare two players against positional peers and browse statistical leaderboards.
+
+The current dataset covers the **National Super League (NSL) 2025/26** season: 594 players across 20 teams.
+
+## Features
+
+- **Dashboard:** headline figures such as total players, top scorer and positions covered.
+- **Player discovery:** search by name and position, filter by minimum goals and assists, with pagination.
+- **Player profiles:** a scouting report for each player with season statistics and positional ranking.
+- **Player comparison:** same-position and cross-position comparisons with per-90 metrics, percentiles against positional peers and radar charts.
+- **Leaderboards:** top players for a chosen statistic.
+
+## Tech stack
+
+| Layer | Technology |
+|---|---|
+| Backend | Python, FastAPI, Uvicorn |
+| Database | PostgreSQL, SQLAlchemy, psycopg |
+| Data processing | pandas |
+| Frontend | HTML, CSS, vanilla JavaScript (served by FastAPI) |
+| Testing | pytest with a dedicated PostgreSQL test database |
+| Hosting | Render (web service and PostgreSQL) |
+
+## Project structure
+
+```
+Football Scouting Intelligence/
+├── app/
+│   ├── main.py          # FastAPI app, API routes and static frontend
+│   ├── database.py      # Engine, sessions and table creation
+│   ├── queries.py       # Search, comparison, percentile and leaderboard logic
+│   ├── schemas.py       # Pydantic response models
+│   ├── inspect_data.py  # Inspect and clean raw CSV datasets
+│   ├── import_data.py   # Import cleaned player statistics into PostgreSQL
+│   └── models/          # Player, Team, Competition, Season, PlayerStatistics
+├── data/
+│   ├── raw/             # Source CSV exports
+│   └── processed/       # Cleaned datasets ready for import
+├── frontend/            # index.html, style.css, script.js
+├── tests/               # Model, query, import and API tests
+└── requirements.txt
+```
+
+## Data model
+
+- **Player:** name and position.
+- **Team**, **Competition**, **Season:** reference tables.
+- **PlayerStatistics:** one record per player, team, competition and season (enforced as unique). Holds passing, attacking, defensive, crossing, possession and per-90 metrics plus estimated minutes.
+
+## Local setup
+
+The project uses the shared virtual environment and `.env` file at the repository root (see the [root README](../README.md)).
+
+1. Install dependencies from the repository root, with the venv active:
+
+   ```powershell
+   python -m pip install -r "Football Scouting Intelligence/requirements.txt"
+   ```
+
+2. Create two PostgreSQL databases, one for the app and one for tests, and add them to the root `.env`:
+
+   ```
+   DATABASE_URL=postgresql+psycopg://user:password@localhost:5432/football_scouting
+   TEST_DATABASE_URL=postgresql+psycopg://user:password@localhost:5432/football_scouting_test
+   ```
+
+3. Run the remaining commands from the `Football Scouting Intelligence` folder:
+
+   ```powershell
+   cd "Football Scouting Intelligence"
+   ```
+
+4. Check the connections and create the tables:
+
+   ```powershell
+   python -m app.database
+   ```
+
+5. Import the cleaned NSL dataset:
+
+   ```powershell
+   python -m app.import_data
+   ```
+
+   Re-running the import updates existing statistics rather than duplicating them. To rebuild the cleaned CSV from the raw files, run `python -m app.inspect_data` first.
+
+6. Start the app:
+
+   ```powershell
+   uvicorn app.main:app --reload
+   ```
+
+   Open http://127.0.0.1:8000 for the dashboard and http://127.0.0.1:8000/docs for the interactive API docs.
+
+## API endpoints
+
+| Method | Path | Description |
+|---|---|---|
+| GET | `/health` | Health check |
+| GET | `/dashboard` | Dashboard statistics |
+| GET | `/players` | Search players (`name`, `position`, `minimum_goals`, `minimum_assists`, `skip`, `limit`) |
+| GET | `/players/count` | Count players matching the same filters |
+| GET | `/players/{player_name}/profile` | Player scouting profile |
+| GET | `/players/compare` | Compare two players (`player1`, `player2`, `mode`, `comparison_type`, optional `competition`, `season`, `team`) |
+| GET | `/players/leaderboard` | Top players for a statistic (`statistic`, `limit`) |
+
+## Testing
+
+Tests run against `TEST_DATABASE_URL`, which is cleared and reseeded with sample data before each test. Never point it at the production database.
+
+```powershell
+python -m pytest
+```
+
+## Deployment (Render)
+
+The app is deployed as a Render web service backed by a Render PostgreSQL database. FastAPI serves both the API and the frontend, so there is a single service.
+
+- **Root directory:** `Football Scouting Intelligence`
+- **Build command:** `pip install -r requirements.txt`
+- **Start command:** `uvicorn app.main:app --host 0.0.0.0 --port $PORT`
+- **Environment variable:** `DATABASE_URL` set to the Render database's connection string, with the scheme changed from `postgresql://` to `postgresql+psycopg://` (only psycopg 3 is installed)
+- **Health check path:** `/health`
+
+The production database was populated by restoring a backup of the local database.
+
+## Known limitations
+
+- One competition and season so far, so percentiles and rankings rest on a single season of data.
+- No authentication yet: all data is public.
+- Render's free tier sleeps when idle, so the first request after a pause can be slow.
+
+## Roadmap
+
+Planned work is tracked in [GitHub issues](https://github.com/G-Ouma/Specialization/issues), including validation of comparisons and leaderboards, a repeatable data update pipeline, more seasons and competitions, AI-assisted player similarity and reports, authentication, shortlists and PDF export.
