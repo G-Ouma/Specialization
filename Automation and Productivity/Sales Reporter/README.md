@@ -15,6 +15,7 @@ It is designed for small retailers and distributors who currently calculate sale
 - Checks each product's latest recorded stock against its restock level.
 - Builds an HTML email with sales metrics and inventory alerts.
 - Sends the report through Gmail SMTP, or any SMTP server using STARTTLS or SSL.
+- Exports the Dashboard as a printable A4 PDF (summary, top items, low stock), and any saved report from Report History.
 - Walks new users through setup on first launch (business name, sales file with automatic column matching, email), with a Run Setup Wizard Again button on Business Settings.
 - Shows the key metrics in a desktop dashboard that refreshes from the sales file, with charts of revenue by day (or month) and the top 5 items by revenue, and a table of low-stock products with the most urgent first.
 

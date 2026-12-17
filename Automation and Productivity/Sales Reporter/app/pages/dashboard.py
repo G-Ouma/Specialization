@@ -5,6 +5,7 @@ from app.background import BackgroundTask
 from app.config import load_config, resolve_sales_file_path, save_config
 from app.email_service import describe_email_error
 from app.errors import friendly_error
+from app.pdf_export import choose_pdf_path, generate_pdf_html, save_pdf, saved_message, suggested_file_name
 from app.pages.charts import RevenueTrendChart, TopItemsChart
 from app.pages.low_stock import LowStockTable
 from app.report_job import send_report_now
@@ -27,6 +28,8 @@ class DashboardPage(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.send_task = None
+        self.last_report = None
+        self.last_config = None
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(30, 25, 30, 25)
@@ -69,11 +72,16 @@ class DashboardPage(QWidget):
         self.send_report_button.clicked.connect(self.send_report)
         buttons.addWidget(refresh_button)
         buttons.addWidget(self.send_report_button)
+        self.export_pdf_button = QPushButton("Export PDF")
+        self.export_pdf_button.setEnabled(False)
+        self.export_pdf_button.clicked.connect(lambda: self.export_pdf())
+        buttons.addWidget(self.export_pdf_button)
         buttons.addStretch()
         layout.addLayout(buttons)
 
         self.send_status = QLabel()
         self.send_status.setWordWrap(True)
+        self.send_status.setOpenExternalLinks(True)
         layout.addWidget(self.send_status)
         layout.addStretch()
 
@@ -178,6 +186,8 @@ class DashboardPage(QWidget):
             self.low_stock_table.show_items(report["low_stock"])
             self.dashboard_error.clear()
             self.dashboard_error.setVisible(False)
+            self.last_report, self.last_config = report, config
+            self.export_pdf_button.setEnabled(True)
 
         except Exception as error:
             for label in self.metric_labels.values():
@@ -186,6 +196,8 @@ class DashboardPage(QWidget):
             self.top_items_chart.show_data([], [], empty_message="No chart while the sales data can't be read.")
             self.low_stock_table.show_items(None, "No stock list while the sales data can't be read.")
             self.period_label.clear()
+            self.last_report = None
+            self.export_pdf_button.setEnabled(False)
             self.dashboard_error.setText(f"Couldn't load your sales data. {friendly_error(error)}")
             self.dashboard_error.setVisible(True)
 
@@ -226,6 +238,27 @@ class DashboardPage(QWidget):
         self.send_task.finished.connect(lambda: self.send_report_button.setEnabled(True))
         self.send_task.finished.connect(self.report_finished)
         self.send_task.start()
+
+    def export_pdf(self, path=None):
+        """Save what the Dashboard shows as a PDF. path is asked for when not given."""
+        if self.last_report is None:
+            return
+        config = self.last_config
+        business_name = config.get("business_name", "My Business")
+        path = path or choose_pdf_path(self, suggested_file_name(business_name, self.last_report.get("period")))
+        if not path:
+            return
+
+        try:
+            html = generate_pdf_html(self.last_report, config.get("currency", ""), business_name)
+            saved = save_pdf(html, path)
+        except Exception as error:
+            set_tone(self.send_status, "error")
+            self.send_status.setText(f"PDF not saved. {friendly_error(error, 'save the PDF')}")
+            return
+
+        set_tone(self.send_status)
+        self.send_status.setText(saved_message(saved))
 
     def show_send_error(self, error, config):
         if isinstance(error, ValueError):
