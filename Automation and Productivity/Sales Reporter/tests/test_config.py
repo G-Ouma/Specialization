@@ -383,3 +383,26 @@ def test_validate_config_rejects_bad_recipient_lists(tmp_path, recipients):
 
 def test_parse_recipients_splits_and_trims():
     assert config.parse_recipients(" a@example.com ;b@example.com,, ") == ["a@example.com", "b@example.com"]
+
+
+def test_validate_config_rejects_date_column_used_for_another_field(tmp_path):
+    settings = {**make_valid_settings(tmp_path), "date_column": "item_name"}
+
+    assert "The date column cannot also be used for another field." in config.validate_config(settings)
+
+
+def test_validate_config_rejects_unknown_report_period(tmp_path):
+    settings = {**make_valid_settings(tmp_path), "report_period": "Last decade"}
+
+    assert any(error.startswith("Report period must be one of") for error in config.validate_config(settings))
+
+
+def test_load_config_adds_date_defaults(tmp_path, monkeypatch):
+    config_path = tmp_path / "config.json"
+    config_path.write_text(json.dumps({"business_name": "Old Config"}), encoding="utf-8")
+    monkeypatch.setattr(config, "CONFIG_PATH", config_path)
+
+    loaded = config.load_config()
+
+    assert loaded["date_column"] == ""
+    assert loaded["report_period"] == "All data"

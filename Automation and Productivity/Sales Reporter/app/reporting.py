@@ -1,9 +1,44 @@
+from datetime import date, timedelta
+
 import pandas as pd
 
 REQUIRED_COLUMNS = ["transaction_id", "item_name", "quantity_sold", "price", "stock_on_hand", "restock_level"]
 
+ALL_DATA = "All data"
+CUSTOM_RANGE = "Custom range"
+PERIODS = [ALL_DATA, "Today", "Yesterday", "This week", "This month"]
 
-def load_sales_data(file_path, column_mapping=None):
+
+def period_range(period, today=None):
+    """Return (start, end) dates, both inclusive, for a named period. All data returns None."""
+    today = today or date.today()
+
+    if period == ALL_DATA:
+        return None
+    if period == "Today":
+        return today, today
+    if period == "Yesterday":
+        yesterday = today - timedelta(days=1)
+        return yesterday, yesterday
+    if period == "This week":
+        return today - timedelta(days=today.weekday()), today
+    if period == "This month":
+        return today.replace(day=1), today
+
+    raise ValueError(f"Unknown report period: {period}")
+
+
+def describe_period(date_range):
+    if date_range is None:
+        return "All sales in the file"
+
+    start, end = date_range
+    if start == end:
+        return start.strftime("%d %B %Y")
+    return f"{start.strftime('%d %B %Y')} to {end.strftime('%d %B %Y')}"
+
+
+def load_sales_data(file_path, column_mapping=None, date_column=None):
     df = pd.read_csv(file_path)
     column_mapping = column_mapping or {column: column for column in REQUIRED_COLUMNS}
 
@@ -11,10 +46,12 @@ def load_sales_data(file_path, column_mapping=None):
     if missing_mappings:
         raise ValueError(f"Missing column mappings: {', '.join(sorted(missing_mappings))}")
 
-    missing_columns = set(column_mapping.values()) - set(df.columns)
+    wanted_columns = set(column_mapping.values()) | ({date_column} if date_column else set())
+    missing_columns = wanted_columns - set(df.columns)
     if missing_columns:
         raise ValueError(f"Missing CSV columns: {', '.join(sorted(missing_columns))}")
 
+    dates = df[date_column] if date_column else None
     df = df.rename(columns={source: target for target, source in column_mapping.items()})
 
     if df.empty:
@@ -26,10 +63,42 @@ def load_sales_data(file_path, column_mapping=None):
     if df["item_name"].isna().any() or df["transaction_id"].isna().any():
         raise ValueError("Item names and transaction IDs cannot be empty.")
 
+    if dates is not None:
+        df["date"] = parse_dates(dates, date_column)
+
     return df
 
 
+def parse_dates(values, column_name):
+    """Parse a date column. Day-first dates (17/12/2026) and ISO dates (2026-12-17) both work."""
+    text = values.astype("string").str.strip()
+    # pandas reads 2026-11-07 as 11 July when dayfirst=True, so parse year-first dates separately.
+    year_first = text.str.match(r"^\d{4}[-/]\d{1,2}[-/]\d{1,2}").fillna(False).astype(bool)
+
+    parsed = pd.Series(pd.NaT, index=values.index, dtype="datetime64[ns]")
+    if year_first.any():
+        parsed[year_first] = pd.to_datetime(text[year_first], yearfirst=True, format="mixed", errors="coerce")
+    if (~year_first).any():
+        parsed[~year_first] = pd.to_datetime(text[~year_first], dayfirst=True, format="mixed", errors="coerce")
+
+    bad_rows = [index + 2 for index in parsed[parsed.isna()].index]
+    if bad_rows:
+        shown = ", ".join(str(row) for row in bad_rows[:5])
+        more = f" and {len(bad_rows) - 5} more" if len(bad_rows) > 5 else ""
+        raise ValueError(f"Could not read the dates in column '{column_name}' on row {shown}{more}. Use a format like 17/12/2026 or 2026-12-17.")
+
+    return parsed.dt.normalize()
+
+
+def filter_by_date(df, start, end):
+    dates = df["date"].dt.date
+    return df[(dates >= start) & (dates <= end)]
+
+
 def calculate_sales_metrics(df):
+    if df.empty:
+        return {"total_revenue": 0, "total_transactions": 0, "top_selling_item": "No sales", "top_selling_quantity": 0}
+
     df = df.copy()
     df["revenue"] = df["quantity_sold"] * df["price"]
 
@@ -44,6 +113,9 @@ def calculate_sales_metrics(df):
 
 
 def check_inventory(df):
+    if "date" in df.columns:
+        df = df.sort_values("date", kind="stable")
+
     inventory = df.groupby("item_name").agg(
         stock_on_hand=("stock_on_hand", "last"),
         restock_level=("restock_level", "last")
@@ -52,12 +124,25 @@ def check_inventory(df):
     return inventory[inventory["stock_on_hand"] <= inventory["restock_level"]]
 
 
-def generate_sales_report(file_path, column_mapping=None):
-    df = load_sales_data(file_path, column_mapping)
-    metrics = calculate_sales_metrics(df)
-    low_stock = check_inventory(df)
+def generate_sales_report(file_path, column_mapping=None, date_column=None, date_range=None):
+    """Build the report. date_range is an inclusive (start, end) pair of dates, or None for all data.
+
+    Sales figures cover only the chosen dates. Stock levels use the latest record up to the end date.
+    """
+    if date_range is not None and not date_column:
+        raise ValueError("Choose a date column on the Sales Data page to filter by date.")
+
+    df = load_sales_data(file_path, column_mapping, date_column)
+    period_sales = df
+    stock_records = df
+
+    if date_range is not None:
+        start, end = date_range
+        period_sales = filter_by_date(df, start, end)
+        stock_records = df[df["date"].dt.date <= end]
 
     return {
-        "metrics": metrics,
-        "low_stock": low_stock
+        "metrics": calculate_sales_metrics(period_sales),
+        "low_stock": check_inventory(stock_records),
+        "period": describe_period(date_range),
     }

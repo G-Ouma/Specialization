@@ -1,4 +1,5 @@
 import pytest
+from PySide6.QtCore import QDate
 from PySide6.QtWidgets import QApplication
 from app import config
 from app.gui import SalesReporterWindow
@@ -7,7 +8,7 @@ from app.gui import SalesReporterWindow
 def mock_dashboard_data(monkeypatch, reports):
     monkeypatch.setattr("app.gui.load_config", lambda: {"business_name": "Test Business", "sales_file": "sales.csv", "column_mapping": {}, "currency": "KES"})
     monkeypatch.setattr("app.gui.resolve_sales_file_path", lambda path: path)
-    monkeypatch.setattr("app.gui.generate_sales_report", lambda *args: reports.pop(0))
+    monkeypatch.setattr("app.gui.generate_sales_report", lambda *args, **kwargs: reports.pop(0))
 
 
 @pytest.fixture(scope="module")
@@ -70,7 +71,7 @@ def test_dashboard_refresh_updates_metrics(app, monkeypatch):
 def test_dashboard_handles_reporting_error(app, monkeypatch):
     monkeypatch.setattr("app.gui.load_config", lambda: {"business_name": "Test Business", "sales_file": "sales.csv", "column_mapping": {}, "currency": "KES"})
     monkeypatch.setattr("app.gui.resolve_sales_file_path", lambda path: path)
-    monkeypatch.setattr("app.gui.generate_sales_report", lambda *args: (_ for _ in ()).throw(FileNotFoundError("Sales file missing")))
+    monkeypatch.setattr("app.gui.generate_sales_report", lambda *args, **kwargs: (_ for _ in ()).throw(FileNotFoundError("Sales file missing")))
     window = SalesReporterWindow()
 
     assert all(label.text() == "—" for label in window.metric_labels.values())
@@ -109,7 +110,7 @@ def test_sales_data_dropdowns_load_saved_file_on_startup(app):
     window = SalesReporterWindow()
 
     for field, selector in window.column_selectors.items():
-        assert selector.count() == 6
+        assert selector.count() == 7
         assert selector.currentText() == field
     assert not window.save_sales_button.isEnabled()
     window.close()
@@ -191,4 +192,151 @@ def test_save_sales_data_reads_columns_for_typed_path(app, tmp_path):
 
     assert window.column_selectors["item_name"].findText("Product") != -1
     assert window.sales_file_status.text().startswith("Select a column for: Transaction ID")
+    window.close()
+
+
+from datetime import date, timedelta
+
+from app.gui import NO_DATE_COLUMN
+
+
+def write_dated_csv(tmp_path):
+    today = date.today()
+    rows = [
+        ("R1", "Unga", 3, 180, 12, 10, (today - timedelta(days=40)).isoformat()),
+        ("R2", "Milk", 2, 70, 8, 10, (today - timedelta(days=1)).isoformat()),
+        ("R3", "Bread", 4, 65, 15, 8, today.strftime("%d/%m/%Y")),
+    ]
+    csv_path = tmp_path / "dated_sales.csv"
+    csv_path.write_text(
+        "transaction_id,item_name,quantity_sold,price,stock_on_hand,restock_level,Sale Date\n"
+        + "".join(",".join(str(value) for value in row) + "\n" for row in rows),
+        encoding="utf-8",
+    )
+    return csv_path
+
+
+def use_dated_csv(tmp_path, period="All data"):
+    csv_path = write_dated_csv(tmp_path)
+    settings = config.load_config()
+    settings.update(sales_file=str(csv_path), date_column="Sale Date", report_period=period)
+    config.save_config(settings)
+    return csv_path
+
+
+def test_date_selector_offers_no_date_column_first(app):
+    window = SalesReporterWindow()
+
+    assert window.date_selector.itemText(0) == NO_DATE_COLUMN
+    assert window.date_selector.currentText() == NO_DATE_COLUMN
+    assert window.date_selector.findText("date") != -1
+    window.close()
+
+
+def test_new_file_preselects_a_date_column_and_saves_it(app, tmp_path):
+    csv_path = write_dated_csv(tmp_path)
+    window = SalesReporterWindow()
+    window.sales_file_input.setText(str(csv_path))
+
+    window.save_sales_file()
+
+    assert window.date_selector.currentText() == "Sale Date"
+    assert config.load_config()["date_column"] == "Sale Date"
+    assert window.period_selector.isEnabled()
+    window.close()
+
+
+def test_date_column_cannot_reuse_a_mapped_column(app, tmp_path):
+    csv_path = write_dated_csv(tmp_path)
+    window = SalesReporterWindow()
+    window.sales_file_input.setText(str(csv_path))
+    window.load_column_options(str(csv_path))
+    window.date_selector.setCurrentText("item_name")
+
+    window.save_sales_file()
+
+    assert "Used more than once: item_name" in window.sales_file_status.text()
+    window.close()
+
+
+def test_period_selector_disabled_without_date_column(app):
+    window = SalesReporterWindow()
+
+    assert not window.period_selector.isEnabled()
+    assert "Choose a date column on the Sales Data page" in window.period_label.text()
+    window.close()
+
+
+def test_dashboard_filters_by_period(app, tmp_path):
+    use_dated_csv(tmp_path)
+    window = SalesReporterWindow()
+    assert window.metric_labels["transactions"].text() == "3"
+
+    window.period_selector.setCurrentText("Today")
+
+    assert window.metric_labels["transactions"].text() == "1"
+    assert window.metric_labels["top_item"].text() == "Bread"
+    assert window.period_label.text() == f"Showing {date.today().strftime('%d %B %Y')}."
+    assert config.load_config()["report_period"] == "Today"
+    window.close()
+
+
+def test_dashboard_reopens_with_saved_period(app, tmp_path):
+    use_dated_csv(tmp_path, period="Yesterday")
+    window = SalesReporterWindow()
+
+    assert window.period_selector.currentText() == "Yesterday"
+    assert window.metric_labels["top_item"].text() == "Milk"
+    window.close()
+
+
+def test_dashboard_custom_range(app, tmp_path):
+    use_dated_csv(tmp_path)
+    window = SalesReporterWindow()
+    window.period_selector.setCurrentText("Custom range")
+    assert window.start_date.isVisibleTo(window) and window.end_date.isVisibleTo(window)
+
+    window.start_date.setDate(QDate.currentDate().addDays(-45))
+    window.end_date.setDate(QDate.currentDate().addDays(-30))
+
+    assert window.metric_labels["top_item"].text() == "Unga"
+    assert config.load_config()["report_period"] == "All data"
+    window.close()
+
+
+def test_dashboard_rejects_reversed_custom_range(app, tmp_path):
+    use_dated_csv(tmp_path)
+    window = SalesReporterWindow()
+    window.period_selector.setCurrentText("Custom range")
+
+    window.start_date.setDate(QDate.currentDate().addDays(1))
+
+    assert "start date is after the end date" in window.dashboard_error.text()
+    window.close()
+
+
+def test_dashboard_shows_no_sales_for_empty_period(app, tmp_path):
+    csv_path = use_dated_csv(tmp_path)
+    window = SalesReporterWindow()
+    window.period_selector.setCurrentText("Custom range")
+    window.start_date.setDate(QDate.currentDate().addDays(-400))
+    window.end_date.setDate(QDate.currentDate().addDays(-300))
+
+    assert window.metric_labels["revenue"].text() == "KES 0.00"
+    assert window.metric_labels["top_item"].text() == "No sales"
+    window.close()
+
+
+def test_send_report_uses_dashboard_period(app, tmp_path, monkeypatch):
+    calls = []
+    monkeypatch.setattr("app.gui.send_report_now", lambda config, **kwargs: calls.append(kwargs) or ["owner@example.com"])
+    use_dated_csv(tmp_path)
+    window = SalesReporterWindow()
+    window.period_selector.setCurrentText("This week")
+
+    window.send_report()
+    assert window.send_task.wait(5000)
+    QApplication.processEvents()
+
+    assert calls == [{"period": "This week", "custom_range": None}]
     window.close()

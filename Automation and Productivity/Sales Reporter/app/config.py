@@ -2,6 +2,8 @@ import re
 import json
 from pathlib import Path
 
+from app.reporting import PERIODS
+
 BASE_DIR = Path(__file__).resolve().parent.parent
 CONFIG_PATH = BASE_DIR / "config.json"
 
@@ -16,6 +18,8 @@ DEFAULT_CONFIG = {
     "smtp_username": "",
     "smtp_security": "STARTTLS",
     "theme": "Light",
+    "date_column": "",
+    "report_period": "All data",
     "column_mapping": {
         "transaction_id": "transaction_id",
         "item_name": "item_name",
@@ -121,6 +125,15 @@ def validate_config(config):
 
         if len(valid_values) != len(set(valid_values)):
             errors.append("Duplicate CSV column mappings are not allowed.")
+
+    date_column = config.get("date_column", "")
+    if not isinstance(date_column, str):
+        errors.append("Date column must be text.")
+    elif date_column.strip() and isinstance(mapping, dict) and date_column in mapping.values():
+        errors.append("The date column cannot also be used for another field.")
+
+    if config.get("report_period", "All data") not in PERIODS:
+        errors.append(f"Report period must be one of: {', '.join(PERIODS)}.")
 
     smtp_host = config.get("smtp_host", "")
     smtp_port = config.get("smtp_port")

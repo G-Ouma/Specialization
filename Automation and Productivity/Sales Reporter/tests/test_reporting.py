@@ -2,7 +2,11 @@ import pandas as pd
 import pytest
 from app.reporting import REQUIRED_COLUMNS
 
+from datetime import date
+
 from app.reporting import (
+    period_range,
+    describe_period,
     load_sales_data,
     calculate_sales_metrics,
     check_inventory,
@@ -114,3 +118,112 @@ def test_load_sales_data_with_custom_column_mapping(tmp_path):
     assert list(result.columns) == REQUIRED_COLUMNS
     assert result.loc[0, "item_name"] == "Unga"
     assert result.loc[0, "quantity_sold"] == 3
+
+
+DATED_CSV = (
+    "id,item,qty,price,stock,reorder,Sale Date\n"
+    "T1,Unga,3,180,12,10,01/12/2026\n"
+    "T2,Milk,2,70,8,10,2026-12-14\n"
+    "T3,Unga,5,180,9,10,16/12/2026\n"
+    "T4,Bread,4,65,15,8,17/12/2026\n"
+    "T5,Milk,1,70,12,10,17/12/2026\n"
+)
+DATED_MAPPING = {
+    "transaction_id": "id", "item_name": "item", "quantity_sold": "qty",
+    "price": "price", "stock_on_hand": "stock", "restock_level": "reorder",
+}
+
+
+@pytest.fixture
+def dated_csv(tmp_path):
+    path = tmp_path / "dated.csv"
+    path.write_text(DATED_CSV, encoding="utf-8")
+    return path
+
+
+@pytest.mark.parametrize("period,expected", [
+    ("Today", (date(2026, 12, 17), date(2026, 12, 17))),
+    ("Yesterday", (date(2026, 12, 16), date(2026, 12, 16))),
+    ("This week", (date(2026, 12, 14), date(2026, 12, 17))),
+    ("This month", (date(2026, 12, 1), date(2026, 12, 17))),
+    ("All data", None),
+])
+def test_period_range(period, expected):
+    assert period_range(period, today=date(2026, 12, 17)) == expected
+
+
+def test_period_range_rejects_unknown_period():
+    with pytest.raises(ValueError, match="Unknown report period"):
+        period_range("Last decade")
+
+
+def test_describe_period():
+    assert describe_period(None) == "All sales in the file"
+    assert describe_period((date(2026, 12, 17), date(2026, 12, 17))) == "17 December 2026"
+    assert describe_period((date(2026, 12, 14), date(2026, 12, 17))) == "14 December 2026 to 17 December 2026"
+
+
+def test_load_sales_data_parses_day_first_and_iso_dates(dated_csv):
+    df = load_sales_data(dated_csv, DATED_MAPPING, "Sale Date")
+
+    assert list(df["date"].dt.date) == [date(2026, 12, 1), date(2026, 12, 14), date(2026, 12, 16), date(2026, 12, 17), date(2026, 12, 17)]
+
+
+def test_load_sales_data_reports_unreadable_dates(tmp_path):
+    path = tmp_path / "bad_dates.csv"
+    path.write_text(DATED_CSV.replace("2026-12-14", "next tuesday"), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="column 'Sale Date' on row 3"):
+        load_sales_data(path, DATED_MAPPING, "Sale Date")
+
+
+def test_load_sales_data_requires_date_column_to_exist(dated_csv):
+    with pytest.raises(ValueError, match="Missing CSV columns: Date"):
+        load_sales_data(dated_csv, DATED_MAPPING, "Date")
+
+
+def test_generate_sales_report_for_one_day(dated_csv):
+    report = generate_sales_report(dated_csv, DATED_MAPPING, "Sale Date", (date(2026, 12, 17), date(2026, 12, 17)))
+
+    assert report["metrics"]["total_revenue"] == 4 * 65 + 70
+    assert report["metrics"]["total_transactions"] == 2
+    assert report["metrics"]["top_selling_item"] == "Bread"
+    assert report["period"] == "17 December 2026"
+    assert set(report["low_stock"].index) == {"Unga"}
+
+
+def test_generate_sales_report_stock_uses_records_up_to_end_date(dated_csv):
+    report = generate_sales_report(dated_csv, DATED_MAPPING, "Sale Date", (date(2026, 12, 14), date(2026, 12, 14)))
+
+    assert report["metrics"]["total_revenue"] == 140
+    assert set(report["low_stock"].index) == {"Milk"}
+
+
+def test_generate_sales_report_with_no_sales_in_period(dated_csv):
+    report = generate_sales_report(dated_csv, DATED_MAPPING, "Sale Date", (date(2026, 11, 1), date(2026, 11, 30)))
+
+    assert report["metrics"] == {"total_revenue": 0, "total_transactions": 0, "top_selling_item": "No sales", "top_selling_quantity": 0}
+    assert report["low_stock"].empty
+
+
+def test_generate_sales_report_all_data_with_date_column(dated_csv):
+    report = generate_sales_report(dated_csv, DATED_MAPPING, "Sale Date")
+
+    assert report["metrics"]["total_transactions"] == 5
+    assert report["period"] == "All sales in the file"
+    assert set(report["low_stock"].index) == {"Unga"}
+
+
+def test_generate_sales_report_needs_date_column_to_filter(dated_csv):
+    with pytest.raises(ValueError, match="Choose a date column"):
+        generate_sales_report(dated_csv, DATED_MAPPING, None, (date(2026, 12, 1), date(2026, 12, 1)))
+
+
+def test_load_sales_data_reads_iso_dates_year_month_day(tmp_path):
+    path = tmp_path / "iso.csv"
+    path.write_text(DATED_CSV.replace("2026-12-14", "2026-11-07").replace("01/12/2026", "07/11/2026"), encoding="utf-8")
+
+    df = load_sales_data(path, DATED_MAPPING, "Sale Date")
+
+    assert df["date"].dt.date.iloc[0] == date(2026, 11, 7)
+    assert df["date"].dt.date.iloc[1] == date(2026, 11, 7)

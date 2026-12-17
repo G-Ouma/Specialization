@@ -71,17 +71,20 @@ The report expects a sales CSV with these columns:
 | `price` | Selling price per unit |
 | `stock_on_hand` | Latest recorded stock level |
 | `restock_level` | Minimum desired stock level |
+| `date` (optional) | Sale date, such as `17/12/2026` or `2026-12-17`. Lets you report on Today, This week and so on. |
 
 Example:
 
 ```csv
-transaction_id,item_name,quantity_sold,price,stock_on_hand,restock_level
-T001,Unga,3,180,12,10
-T002,Milk,2,70,8,10
-T003,Bread,4,65,15,8
+transaction_id,item_name,quantity_sold,price,stock_on_hand,restock_level,date
+T001,Unga,3,180,12,10,2026-12-01
+T002,Milk,2,70,8,10,2026-12-01
+T003,Bread,4,65,15,8,2026-12-03
 ```
 
 Column names can differ in your own file: match them to these fields on the desktop app's Sales Data page, or under `column_mapping` in `config.json` (see [Configuration](#configuration)).
+
+Dates can be day-first (`17/12/2026`) or year-first (`2026-12-17`). With a date column, sales figures cover only the chosen period, and the stock check uses the latest record up to the end of that period.
 
 Use consistent product names across rows. When a product appears more than once, quantities are added for the best-seller calculation. The inventory check uses the last stock and restock values recorded for that product in the CSV.
 
@@ -113,9 +116,9 @@ The window has a sidebar with these pages:
 
 | Page | What it does |
 |---|---|
-| Dashboard | Shows total revenue, transaction count, top-selling item and number of low-stock products. **Refresh Dashboard** re-reads the CSV. If the file cannot be read, the error is shown under the cards. **Send Report Now** emails the report in the background, so the window stays usable, and shows who it went to or what went wrong. |
+| Dashboard | Pick a **Period** (All data, Today, Yesterday, This week, This month or a custom range) once a date column is chosen. Shows total revenue, transaction count, top-selling item and number of low-stock products. **Refresh Dashboard** re-reads the CSV. If the file cannot be read, the error is shown under the cards. **Send Report Now** emails the report for the period on screen in the background, so the window stays usable, and shows who it went to or what went wrong. |
 | Business Settings | Sets the business name and reporting currency (KES, USD, EUR, GBP, TZS, UGX, ZAR). Saving updates the dashboard. |
-| Sales Data | **Browse** picks a CSV file and lists its column headings in a dropdown for each required field. Matching headings are selected for you. **Save Sales Data Settings** checks that every field has its own column, then saves the file and mapping for the dashboard and email report. |
+| Sales Data | **Browse** picks a CSV file and lists its column headings in a dropdown for each required field. Matching headings are selected for you. An optional **Sale Date** dropdown turns on date filtering. **Save Sales Data Settings** checks that every field has its own column, then saves the file and mapping for the dashboard and email report. |
 | Email Settings | Sender, one or more recipients (separated by commas), SMTP host, port, security and an optional SMTP username. The App Password is saved in your computer's credential store, never in `config.json`. **Test Connection** logs in to the mail server without sending anything, and explains the problem in plain words if it fails. |
 | Report History | Placeholder, not built yet. |
 
@@ -137,6 +140,8 @@ Settings live in `config.json` in the `Sales Reporter` folder. The file is creat
     "smtp_username": "",
     "smtp_security": "STARTTLS",
     "theme": "Light",
+    "date_column": "date",
+    "report_period": "Today",
     "column_mapping": {
         "transaction_id": "transaction_id",
         "item_name": "item_name",
@@ -150,6 +155,8 @@ Settings live in `config.json` in the `Sales Reporter` folder. The file is creat
 
 - `sales_file` can be relative to the `Sales Reporter` folder or an absolute path.
 - `column_mapping` maps each field the report needs to the heading used in your CSV. The Sales Data page sets it for you.
+- `date_column` is the CSV heading that holds the sale date. Leave it empty to report on the whole file.
+- `report_period` is the period last picked on the Dashboard (`All data`, `Today`, `Yesterday`, `This week` or `This month`). `python main.py` reports on this period.
 - `recipient_email` takes one address or several separated by commas.
 - `smtp_username` is only needed when it differs from `sender_email`. `smtp_security` is `STARTTLS` or `SSL`.
 

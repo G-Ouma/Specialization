@@ -1,3 +1,4 @@
+from datetime import date
 from unittest.mock import MagicMock
 
 import pandas as pd
@@ -28,7 +29,7 @@ def valid_config(**overrides):
 @pytest.fixture
 def stub_report(monkeypatch):
     monkeypatch.setattr(report_job, "validate_config", lambda config: [])
-    generate = MagicMock(return_value={"metrics": {}, "low_stock": pd.DataFrame()})
+    generate = MagicMock(return_value={"metrics": {}, "low_stock": pd.DataFrame(), "period": "All sales in the file"})
     monkeypatch.setattr(report_job, "generate_sales_report", generate)
     monkeypatch.setattr(report_job, "generate_html_report", lambda *args: "<html>Report</html>")
     send = MagicMock()
@@ -43,7 +44,7 @@ def test_send_report_now_builds_and_sends(stub_report):
     recipients = report_job.send_report_now(valid_config())
 
     assert recipients == ["owner@example.com", "manager@example.com"]
-    generate.assert_called_once_with(BASE_DIR / "data/sales.csv", {})
+    generate.assert_called_once_with(BASE_DIR / "data/sales.csv", {}, None, None)
     args, kwargs = send.call_args
     assert args[0] == "sender@example.com"
     assert args[1] == "saved-password"
@@ -110,3 +111,31 @@ def test_main_propagates_errors(monkeypatch):
 
     with pytest.raises(ValueError, match="Invalid configuration."):
         main.main()
+
+
+def test_report_date_range_ignores_period_without_date_column():
+    assert report_job.report_date_range(valid_config(report_period="Today")) is None
+
+
+def test_report_date_range_uses_saved_period(monkeypatch):
+    monkeypatch.setattr(report_job, "period_range", lambda period: (period, period))
+    config = valid_config(date_column="Date", report_period="This week")
+
+    assert report_job.report_date_range(config) == ("This week", "This week")
+    assert report_job.report_date_range(config, period="Today") == ("Today", "Today")
+
+
+def test_report_date_range_prefers_custom_range():
+    custom = (date(2026, 12, 1), date(2026, 12, 5))
+
+    assert report_job.report_date_range(valid_config(), custom_range=custom) == custom
+
+
+def test_send_report_now_filters_by_period(stub_report, monkeypatch):
+    generate, _ = stub_report
+    save_password("sender@example.com", "pw")
+    custom = (date(2026, 12, 1), date(2026, 12, 5))
+
+    report_job.send_report_now(valid_config(date_column="Date"), custom_range=custom)
+
+    generate.assert_called_once_with(BASE_DIR / "data/sales.csv", {}, "Date", custom)
