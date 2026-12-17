@@ -1,0 +1,200 @@
+from PySide6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QFormLayout, QLabel, QLineEdit, QComboBox, QSpinBox, QPushButton
+
+from app.background import BackgroundTask
+from app.config import load_config, save_config, is_valid_email, parse_recipients
+from app.credentials import save_password, get_password
+from app.email_service import test_smtp_connection, describe_email_error
+from app.report_job import find_app_password, smtp_login_name
+
+DEFAULT_PORTS = {"STARTTLS": 587, "SSL": 465}
+APP_PASSWORD_HELP = "https://myaccount.google.com/apppasswords"
+
+
+def validate_email_settings(settings):
+    errors = []
+    if not is_valid_email(settings["sender_email"]):
+        errors.append("Enter a valid sender email.")
+
+    recipients = parse_recipients(settings["recipient_email"])
+    if not recipients:
+        errors.append("Enter at least one recipient email.")
+    else:
+        invalid = [email for email in recipients if not is_valid_email(email)]
+        if invalid:
+            errors.append(f"Not a valid email: {', '.join(invalid)}.")
+
+    if not settings["smtp_host"]:
+        errors.append("Enter the SMTP host, for example smtp.gmail.com.")
+
+    return errors
+
+
+class EmailSettingsPage(QWidget):
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.test_task = None
+
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(30, 25, 30, 25)
+        layout.setSpacing(15)
+
+        heading = QLabel("Email Settings")
+        heading.setStyleSheet("font-size: 26px; font-weight: bold;")
+        layout.addWidget(heading)
+        layout.addWidget(QLabel("Choose who sends and receives the daily report, and how to reach your mail server."))
+
+        form = QFormLayout()
+        form.setSpacing(10)
+
+        self.sender_input = QLineEdit()
+        self.sender_input.setPlaceholderText("you@gmail.com")
+        form.addRow("Sender email", self.sender_input)
+
+        self.recipient_input = QLineEdit()
+        self.recipient_input.setPlaceholderText("owner@example.com, manager@example.com")
+        form.addRow("Recipient email(s)", self.recipient_input)
+
+        self.host_input = QLineEdit()
+        self.host_input.setPlaceholderText("smtp.gmail.com")
+        form.addRow("SMTP host", self.host_input)
+
+        self.port_input = QSpinBox()
+        self.port_input.setRange(1, 65535)
+        form.addRow("SMTP port", self.port_input)
+
+        self.security_input = QComboBox()
+        self.security_input.addItems(["STARTTLS", "SSL"])
+        self.security_input.currentTextChanged.connect(self.update_default_port)
+        form.addRow("Security", self.security_input)
+
+        self.username_input = QLineEdit()
+        self.username_input.setPlaceholderText("Leave blank to log in with the sender email")
+        form.addRow("SMTP username", self.username_input)
+
+        self.password_input = QLineEdit()
+        self.password_input.setEchoMode(QLineEdit.EchoMode.Password)
+        form.addRow("App password", self.password_input)
+
+        layout.addLayout(form)
+
+        help_label = QLabel(
+            "For Gmail, turn on 2-Step Verification and create an "
+            f"<a href='{APP_PASSWORD_HELP}' style='color: #3B82F6;'>App Password</a>. "
+            "The password is kept in your computer's credential store, never in a file."
+        )
+        help_label.setOpenExternalLinks(True)
+        help_label.setWordWrap(True)
+        layout.addWidget(help_label)
+
+        buttons = QHBoxLayout()
+        self.save_button = QPushButton("Save Email Settings")
+        self.save_button.clicked.connect(self.save_settings)
+        self.test_button = QPushButton("Test Connection")
+        self.test_button.clicked.connect(self.test_connection)
+        buttons.addWidget(self.save_button)
+        buttons.addWidget(self.test_button)
+        buttons.addStretch()
+        layout.addLayout(buttons)
+
+        self.status = QLabel()
+        self.status.setWordWrap(True)
+        layout.addWidget(self.status)
+        layout.addStretch()
+
+        self.load_settings()
+
+    def load_settings(self):
+        config = load_config()
+        self.sender_input.setText(config.get("sender_email", ""))
+        self.recipient_input.setText(config.get("recipient_email", ""))
+        self.host_input.setText(config.get("smtp_host", ""))
+        self.security_input.blockSignals(True)
+        self.security_input.setCurrentText(str(config.get("smtp_security", "STARTTLS")).upper())
+        self.security_input.blockSignals(False)
+        self.port_input.setValue(int(config.get("smtp_port") or 587))
+        self.username_input.setText(config.get("smtp_username", ""))
+        self.password_input.clear()
+        self.update_password_placeholder(config)
+
+    def update_password_placeholder(self, config):
+        if self.has_saved_password(config):
+            self.password_input.setPlaceholderText("A password is saved. Type a new one to replace it.")
+        else:
+            self.password_input.setPlaceholderText("Paste your App Password")
+
+    @staticmethod
+    def has_saved_password(config):
+        username = smtp_login_name(config)
+        if not username:
+            return False
+        try:
+            return bool(get_password(username))
+        except Exception:
+            return False
+
+    def update_default_port(self, security):
+        if self.port_input.value() in DEFAULT_PORTS.values():
+            self.port_input.setValue(DEFAULT_PORTS[security])
+
+    def current_settings(self):
+        return {
+            "sender_email": self.sender_input.text().strip(),
+            "recipient_email": ", ".join(parse_recipients(self.recipient_input.text())),
+            "smtp_host": self.host_input.text().strip(),
+            "smtp_port": self.port_input.value(),
+            "smtp_security": self.security_input.currentText(),
+            "smtp_username": self.username_input.text().strip(),
+        }
+
+    def save_settings(self):
+        settings = self.current_settings()
+        errors = validate_email_settings(settings)
+        if errors:
+            self.status.setText("\n".join(errors))
+            return
+
+        config = load_config()
+        config.update(settings)
+
+        password = self.password_input.text().strip()
+        try:
+            if password:
+                save_password(smtp_login_name(config), password)
+            save_config(config)
+        except Exception as error:
+            self.status.setText(f"Could not save settings: {error}")
+            return
+
+        self.recipient_input.setText(settings["recipient_email"])
+        self.password_input.clear()
+        self.update_password_placeholder(config)
+        self.status.setText("Email settings saved.")
+
+    def test_connection(self):
+        settings = self.current_settings()
+        errors = validate_email_settings(settings)
+        if errors:
+            self.status.setText("\n".join(errors))
+            return
+
+        password = self.password_input.text().strip()
+        if not password:
+            try:
+                password = find_app_password(settings)
+            except Exception:
+                password = None
+        if not password:
+            self.status.setText("Enter your App Password first.")
+            return
+
+        username = smtp_login_name(settings)
+        self.test_button.setEnabled(False)
+        self.status.setText(f"Connecting to {settings['smtp_host']}:{settings['smtp_port']}...")
+
+        self.test_task = BackgroundTask(
+            test_smtp_connection, settings["smtp_host"], settings["smtp_port"], settings["smtp_security"], username, password, parent=self
+        )
+        self.test_task.succeeded.connect(lambda _: self.status.setText(f"Connection works. Logged in as {username}."))
+        self.test_task.failed.connect(lambda error: self.status.setText(describe_email_error(error, settings["smtp_host"], settings["smtp_port"])))
+        self.test_task.finished.connect(lambda: self.test_button.setEnabled(True))
+        self.test_task.start()
