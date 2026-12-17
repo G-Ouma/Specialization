@@ -4,7 +4,7 @@ from PySide6.QtWidgets import QWidget, QVBoxLayout, QLabel, QLineEdit, QComboBox
 from app import config as config_module
 from app.errors import friendly_error
 from app.config import load_config, save_config
-from app.theme import ACCENT, page_heading
+from app.theme import page_heading
 
 CURRENCIES = ["KES", "USD", "EUR", "GBP", "TZS", "UGX", "ZAR"]
 
@@ -55,12 +55,6 @@ class BusinessSettingsPage(QWidget):
         layout.addWidget(self.data_folder_label)
 
         self.load_settings()
-
-    def apply_theme(self, colors):
-        # The currency list's popup ignores the window stylesheet on some platforms, so style it directly.
-        self.currency_input.view().setStyleSheet(
-            f"background: {colors['surface']}; color: {colors['text']}; selection-background-color: {ACCENT}; selection-color: white;"
-        )
 
     def load_settings(self):
         config = load_config()

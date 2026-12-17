@@ -12,7 +12,7 @@ from app.pages.email_settings import EmailSettingsPage
 from app.pages.report_history import ReportHistoryPage
 from app.pages.sales_data import SalesDataPage
 from app.setup_wizard import SetupWizard
-from app.theme import ACCENT, SIDEBAR_CONTROL, build_stylesheet, palette
+from app.theme import build_stylesheet, palette
 
 PAGE_NAMES = ["Dashboard", "Business Settings", "Sales Data", "Email Settings", "Report History"]
 
@@ -59,9 +59,6 @@ class SalesReporterWindow(QMainWindow):
         theme = load_config().get("theme", "Light")
         self.theme_selector = QComboBox()
         self.theme_selector.setObjectName("themeSelector")
-        # The popup list ignores the window stylesheet on some platforms (Windows), so style it directly.
-        self.theme_selector.view().setStyleSheet(f"background: {SIDEBAR_CONTROL}; color: white; selection-background-color: {ACCENT}; selection-color: white;")
-        self.theme_selector.view().parentWidget().setStyleSheet(f"background: {SIDEBAR_CONTROL};")
         self.theme_selector.addItems(["Light", "Dark"])
         self.theme_selector.setCurrentText(theme)
         self.theme_selector.currentTextChanged.connect(self.change_theme)
@@ -98,7 +95,6 @@ class SalesReporterWindow(QMainWindow):
 
     def run_setup_wizard(self):
         wizard = SetupWizard(self)
-        wizard.apply_theme(self.theme_selector.currentText())
         if wizard.exec() == SetupWizard.DialogCode.Accepted:
             self.settings_changed(wizard.unmatched_fields)
 
@@ -123,10 +119,10 @@ class SalesReporterWindow(QMainWindow):
         self.apply_theme(theme)
 
     def apply_theme(self, theme):
-        self.setStyleSheet(build_stylesheet(theme))
-        colors = palette(theme)
-        self.business_settings_page.apply_theme(colors)
-        self.dashboard_page.apply_theme(colors)
+        # Set on the whole app, not just this window, so dropdown lists and dialogs (separate
+        # windows as far as Qt is concerned) get the same look on Windows too.
+        QApplication.instance().setStyleSheet(build_stylesheet(theme))
+        self.dashboard_page.apply_theme(palette(theme))
 
     def closeEvent(self, event):
         # Let a send or connection test finish so Qt doesn't destroy a running thread.
@@ -160,9 +156,8 @@ def run_app():
     config = load_config()
     unmatched_fields = []
     if needs_setup(config):
+        app.setStyleSheet(build_stylesheet(config.get("theme", "Light")))
         wizard = SetupWizard()
-        wizard.setStyleSheet(build_stylesheet(config.get("theme", "Light")))
-        wizard.apply_theme(config.get("theme", "Light"))
         if wizard.exec() == SetupWizard.DialogCode.Accepted:
             unmatched_fields = wizard.unmatched_fields
 

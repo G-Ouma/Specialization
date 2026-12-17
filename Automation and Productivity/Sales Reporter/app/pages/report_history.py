@@ -9,7 +9,7 @@ from PySide6.QtWidgets import (
 
 from app import history
 from app.errors import friendly_error
-from app.theme import page_heading
+from app.theme import ERROR, page_heading, set_tone
 
 FILTERS = {"All reports": None, "Sent": history.SENT, "Failed": history.FAILED}
 HEADERS = ["Date", "Status", "Period", "Revenue", "Transactions", "Top item", "Low stock", "Recipients"]
@@ -36,13 +36,13 @@ class ReportViewer(QDialog):
         if report["error"]:
             error = QLabel(f"Error: {report['error']}")
             error.setWordWrap(True)
-            error.setStyleSheet("color: #DC2626;")
+            set_tone(error, "error")
             layout.addWidget(error)
 
         self.browser = QTextBrowser()
         self.browser.setOpenExternalLinks(True)
         self.browser.setHtml(report["html"])
-        self.browser.setStyleSheet("background: white; color: #333;")
+        self.browser.setObjectName("emailPreview")
         layout.addWidget(self.browser, 1)
 
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
@@ -129,10 +129,10 @@ class ReportHistoryPage(QWidget):
                     item.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
                 if report["status"] == history.FAILED:
                     item.setToolTip(report["error"])
+                    if column == 1:
+                        item.setForeground(QColor(ERROR))
                 elif column == 7:
                     item.setToolTip(value)
-                    if column == 1:
-                        item.setForeground(QColor("#DC2626"))
                 self.table.setItem(row, column, item)
 
         self.update_open_button()
