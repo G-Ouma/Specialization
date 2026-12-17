@@ -8,6 +8,7 @@ from PySide6.QtWidgets import (
 )
 
 from app import history
+from app.theme import page_heading
 
 FILTERS = {"All reports": None, "Sent": history.SENT, "Failed": history.FAILED}
 HEADERS = ["Date", "Status", "Period", "Revenue", "Transactions", "Top item", "Low stock", "Recipients"]
@@ -57,9 +58,7 @@ class ReportHistoryPage(QWidget):
         layout.setContentsMargins(30, 25, 30, 25)
         layout.setSpacing(15)
 
-        heading = QLabel("Report History")
-        heading.setStyleSheet("font-size: 26px; font-weight: bold;")
-        layout.addWidget(heading)
+        layout.addWidget(page_heading("Report History"))
         layout.addWidget(QLabel("Every report the app has tried to send, newest first. Double-click one to see the email."))
 
         controls = QHBoxLayout()

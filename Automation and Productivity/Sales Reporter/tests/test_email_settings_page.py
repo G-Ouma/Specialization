@@ -4,9 +4,10 @@ import threading
 import pytest
 from PySide6.QtWidgets import QApplication
 
-from app import config, email_settings_page, gui
+from app import config
+from app.pages import dashboard, email_settings as email_settings_page
 from app.credentials import SERVICE_NAME, save_password
-from app.email_settings_page import EmailSettingsPage
+from app.pages.email_settings import EmailSettingsPage
 from app.gui import SalesReporterWindow
 
 
@@ -169,17 +170,17 @@ def test_send_report_now_runs_in_background(app, monkeypatch):
         threads.append(threading.current_thread() is threading.main_thread())
         return ["owner@example.com", "manager@example.com"]
 
-    monkeypatch.setattr(gui, "send_report_now", fake_send)
+    monkeypatch.setattr(dashboard, "send_report_now", fake_send)
     window = SalesReporterWindow()
 
-    window.send_report()
-    assert not window.send_report_button.isEnabled()
-    assert window.send_status.text() == "Sending report..."
-    finish(window.send_task)
+    window.dashboard_page.send_report()
+    assert not window.dashboard_page.send_report_button.isEnabled()
+    assert window.dashboard_page.send_status.text() == "Sending report..."
+    finish(window.dashboard_page.send_task)
 
     assert threads == [False]
-    assert window.send_status.text() == "Report sent to owner@example.com, manager@example.com."
-    assert window.send_report_button.isEnabled()
+    assert window.dashboard_page.send_status.text() == "Report sent to owner@example.com, manager@example.com."
+    assert window.dashboard_page.send_report_button.isEnabled()
     window.close()
 
 
@@ -187,13 +188,13 @@ def test_send_report_now_shows_setup_errors(app, monkeypatch):
     def fail(config, **kwargs):
         raise ValueError("Invalid sender email.")
 
-    monkeypatch.setattr(gui, "send_report_now", fail)
+    monkeypatch.setattr(dashboard, "send_report_now", fail)
     window = SalesReporterWindow()
 
-    window.send_report()
-    finish(window.send_task)
+    window.dashboard_page.send_report()
+    finish(window.dashboard_page.send_task)
 
-    assert window.send_status.text() == "Report not sent.\nInvalid sender email.\nCheck the Email Settings and Sales Data pages."
+    assert window.dashboard_page.send_status.text() == "Report not sent.\nInvalid sender email.\nCheck the Email Settings and Sales Data pages."
     window.close()
 
 
@@ -201,11 +202,11 @@ def test_send_report_now_explains_connection_errors(app, monkeypatch):
     def fail(config, **kwargs):
         raise ConnectionRefusedError()
 
-    monkeypatch.setattr(gui, "send_report_now", fail)
+    monkeypatch.setattr(dashboard, "send_report_now", fail)
     window = SalesReporterWindow()
 
-    window.send_report()
-    finish(window.send_task)
+    window.dashboard_page.send_report()
+    finish(window.dashboard_page.send_task)
 
-    assert "Could not connect to smtp.gmail.com:587" in window.send_status.text()
+    assert "Could not connect to smtp.gmail.com:587" in window.dashboard_page.send_status.text()
     window.close()

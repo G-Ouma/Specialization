@@ -1,0 +1,47 @@
+"""Light and Dark colours and the stylesheet built from them."""
+
+from PySide6.QtWidgets import QLabel
+
+ACCENT = "#3B82F6"
+ACCENT_HOVER = "#2563EB"
+SIDEBAR = "#25364B"
+ERROR = "#DC2626"
+
+PALETTES = {
+    "Light": {"background": "#F4F6F9", "surface": "white", "text": "#25364B", "muted": "#64748B", "border": "#CBD5E1"},
+    "Dark": {"background": "#1E293B", "surface": "#334155", "text": "#F1F5F9", "muted": "#CBD5E1", "border": "#475569"},
+}
+
+
+def palette(theme):
+    return PALETTES.get(theme, PALETTES["Light"])
+
+
+def build_stylesheet(theme):
+    colors = palette(theme)
+    background, surface, text, muted, border = (colors[key] for key in ("background", "surface", "text", "muted", "border"))
+
+    return f"""
+        QWidget {{ color: {text}; }}
+        QMainWindow, QStackedWidget, QScrollArea, QScrollArea > QWidget > QWidget {{ background: {background}; }}
+        QListWidget {{ background: {SIDEBAR}; color: white; border: none; padding: 12px; font-size: 14px; }}
+        QListWidget::item {{ padding: 14px 10px; border-radius: 5px; }}
+        QListWidget::item:selected {{ background: {ACCENT}; }}
+        QFrame#metricCard {{ background: {surface}; border-radius: 8px; }}
+        QLabel#metricTitle {{ color: {muted}; font-size: 13px; }}
+        QLabel#metricValue {{ color: {text}; font-size: 23px; font-weight: bold; }}
+        QPushButton {{ background: {ACCENT}; color: white; padding: 9px 18px; border: none; border-radius: 5px; }}
+        QPushButton:hover {{ background: {ACCENT_HOVER}; }}
+        QPushButton:disabled {{ background: {border}; color: {muted}; }}
+        QLineEdit, QComboBox, QSpinBox, QDateEdit {{ background: {surface}; color: {text}; border: 1px solid {border}; border-radius: 5px; padding: 10px; font-size: 14px; }}
+        QComboBox QAbstractItemView {{ background: {surface}; color: {text}; selection-background-color: {ACCENT}; selection-color: white; }}
+        QTableWidget {{ background: {surface}; color: {text}; border: 1px solid {border}; border-radius: 5px; gridline-color: {border}; selection-background-color: {ACCENT}; selection-color: white; }}
+        QHeaderView::section {{ background: {background}; color: {muted}; border: none; border-bottom: 1px solid {border}; padding: 6px; font-weight: bold; }}
+    """
+
+
+def page_heading(text):
+    """The large title at the top of each page."""
+    heading = QLabel(text)
+    heading.setStyleSheet("font-size: 26px; font-weight: bold;")
+    return heading

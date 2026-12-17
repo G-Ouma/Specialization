@@ -5,7 +5,7 @@ from PySide6.QtWidgets import QApplication
 
 from app import history
 from app.gui import SalesReporterWindow
-from app.report_history_page import ReportHistoryPage
+from app.pages.report_history import ReportHistoryPage
 
 
 METRICS = {"total_revenue": 5045, "total_transactions": 12, "top_selling_item": "Unga"}
@@ -95,11 +95,11 @@ def test_history_refreshes_after_send_report_now(app, monkeypatch):
         history.record_report(history.SENT, metrics=METRICS, recipients=["owner@example.com"])
         return ["owner@example.com"]
 
-    monkeypatch.setattr("app.gui.send_report_now", fake_send)
+    monkeypatch.setattr("app.pages.dashboard.send_report_now", fake_send)
     window = SalesReporterWindow()
 
-    window.send_report()
-    assert window.send_task.wait(5000)
+    window.dashboard_page.send_report()
+    assert window.dashboard_page.send_task.wait(5000)
     for _ in range(3):
         QApplication.processEvents()
 
