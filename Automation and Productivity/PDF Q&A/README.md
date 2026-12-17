@@ -122,6 +122,18 @@ After loading a PDF, users can ask questions such as:
 
 Answers are grounded in retrieved PDF passages. If the available passages do not contain sufficient information, the assistant is instructed to say so rather than invent an answer.
 
+## Sample Output
+
+A session with the PDF produced by the [Research Brief Generator](../Research%20Brief%20Generator/README.md). Long folder paths are shortened in the screenshots.
+
+**Loading the document and asking a question**
+
+![PDF Q&A session with page references](screenshots/pdf-qa-session.png)
+
+**A follow-up question**
+
+![PDF Q&A second question](screenshots/pdf-qa-second-question.png)
+
 ## Embedding Cache
 
 Document embeddings are stored in the local `cache/` directory.

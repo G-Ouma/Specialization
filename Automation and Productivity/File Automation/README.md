@@ -63,6 +63,18 @@ TARGET_FOLDER/
 
 Each successful move is recorded with a local timestamp, source path, and destination path. Failed moves are printed to standard error.
 
+## Sample output
+
+A run on a flat copy of the 12 dummy client documents. Long folder paths are shortened in the screenshots.
+
+**Before and after**
+
+![Client files before and after sorting](screenshots/file-sorter-before-after.png)
+
+**Terminal run and log**
+
+![File sorter terminal output and log](screenshots/file-sorter-run.png)
+
 ## Safety notes
 
 Test on copies or dummy documents before using the script on important client records. The utility moves files rather than copying them, and it does not provide undo or transactional rollback. Keep the generated log if you need a record of the moves.
