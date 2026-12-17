@@ -9,7 +9,7 @@ from app.pages.charts import RevenueTrendChart, TopItemsChart
 from app.pages.low_stock import LowStockTable
 from app.report_job import send_report_now
 from app.reporting import generate_sales_report, period_range, PERIODS, ALL_DATA, CUSTOM_RANGE
-from app.theme import ERROR, page_heading
+from app.theme import page_heading, set_tone
 
 METRICS = [
     ("revenue", "Total Revenue"),
@@ -217,7 +217,7 @@ class DashboardPage(QWidget):
             return
 
         self.send_report_button.setEnabled(False)
-        self.send_status.setStyleSheet("")
+        set_tone(self.send_status)
         self.send_status.setText("Sending report...")
 
         self.send_task = BackgroundTask(send_report_now, config, period=period, custom_range=custom_range, parent=self)
@@ -232,5 +232,5 @@ class DashboardPage(QWidget):
             message = f"{error}\nCheck the Email Settings and Sales Data pages."
         else:
             message = describe_email_error(error, config.get("smtp_host", ""), config.get("smtp_port", ""))
-        self.send_status.setStyleSheet(f"color: {ERROR};")
+        set_tone(self.send_status, "error")
         self.send_status.setText(f"Report not sent.\n{message}")

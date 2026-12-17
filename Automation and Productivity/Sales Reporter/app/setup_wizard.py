@@ -16,7 +16,7 @@ from app.pages.email_settings import APP_PASSWORD_HELP, validate_email_settings
 from app.pages.sales_data import FILE_FILTER
 from app.reporting import guess_column_mapping, guess_date_column, is_supported_sales_file, read_column_names
 from app.report_job import smtp_login_name
-from app.theme import ACCENT, ERROR, palette
+from app.theme import ACCENT, set_tone
 
 STEP_TITLES = ["Your business", "Your sales file", "Where to send the report"]
 SAMPLE_FILE = DEFAULT_CONFIG["sales_file"]
@@ -54,7 +54,7 @@ class SetupWizard(QDialog):
         self.step_label.setObjectName("metricTitle")
         layout.addWidget(self.step_label)
         self.title_label = QLabel()
-        self.title_label.setStyleSheet("font-size: 22px; font-weight: bold;")
+        self.title_label.setObjectName("stepHeading")
         layout.addWidget(self.title_label)
 
         self.steps = QStackedWidget()
@@ -65,7 +65,7 @@ class SetupWizard(QDialog):
 
         self.error_label = QLabel()
         self.error_label.setWordWrap(True)
-        self.error_label.setStyleSheet(f"color: {ERROR};")
+        set_tone(self.error_label, "error")
         layout.addWidget(self.error_label)
 
         buttons = QHBoxLayout()
@@ -255,7 +255,7 @@ class SetupWizard(QDialog):
                 raise ValueError("That file can't be found. It may have been moved or renamed.")
             columns = read_column_names(path)
         except Exception as error:
-            self.file_summary.setStyleSheet(f"color: {ERROR};")
+            set_tone(self.file_summary, "error")
             self.file_summary.setText(friendly_error(error))
             return
 
@@ -277,7 +277,7 @@ class SetupWizard(QDialog):
         if file_path == SAMPLE_FILE:
             found = "This is the sample file that comes with the app, so you can try it out. Choose your own file with Browse when you're ready."
             detail = ""
-        self.file_summary.setStyleSheet("")
+        set_tone(self.file_summary)
         self.file_summary.setText(found + detail)
 
     # ----- Finish -----
@@ -307,10 +307,3 @@ class SetupWizard(QDialog):
             self.error_label.setText(friendly_error(error, "save your settings"))
             return
         self.accept()
-
-    def apply_theme(self, theme):
-        colors = palette(theme)
-        self.error_label.setStyleSheet(f"color: {colors['danger']};")
-        self.currency_input.view().setStyleSheet(
-            f"background: {colors['surface']}; color: {colors['text']}; selection-background-color: {ACCENT}; selection-color: white;"
-        )

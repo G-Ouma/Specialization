@@ -1,0 +1,159 @@
+/*
+ * Daily Sales Reporter stylesheet (Qt Style Sheets, a CSS dialect).
+ *
+ * Words starting with @ are filled in by app/theme.py from the Light or Dark palette,
+ * for example @accent or @surface. Edit colours in theme.py, layout and sizes here.
+ * Qt reference: https://doc.qt.io/qt-6/stylesheet-reference.html
+ */
+
+/* ---------- Base ---------- */
+
+QWidget { color: @text; }
+
+QMainWindow, QDialog, QStackedWidget, QScrollArea, QScrollArea > QWidget > QWidget {
+    background: @background;
+}
+
+QLabel#pageHeading { font-size: 26px; font-weight: bold; }
+QLabel#stepHeading { font-size: 22px; font-weight: bold; }
+
+/* Status text: set with theme.set_tone(label, "error" / "success" / "") */
+QLabel[tone="error"] { color: @danger; }
+QLabel[tone="success"] { color: @success; }
+
+QLabel#errorBanner {
+    background: @error_background;
+    color: @danger;
+    border: 1px solid @danger;
+    border-radius: 6px;
+    padding: 10px 12px;
+}
+
+/* ---------- Sidebar ---------- */
+
+QWidget#sidebar { background: @sidebar; }
+
+QListWidget {
+    background: @sidebar;
+    color: white;
+    border: none;
+    padding: 12px;
+    font-size: 14px;
+}
+QListWidget::item { padding: 14px 10px; border-radius: 5px; }
+QListWidget::item:selected { background: @accent; }
+
+QLabel#sidebarLabel {
+    color: @sidebar_muted;
+    background: transparent;
+    padding: 8px 22px 4px;
+    font-size: 12px;
+}
+
+/* ---------- Cards ---------- */
+
+QFrame#metricCard { background: @surface; border-radius: 8px; }
+QLabel#metricTitle { color: @muted; font-size: 13px; }
+QLabel#metricValue { color: @text; font-size: 23px; font-weight: bold; }
+
+/* ---------- Buttons ---------- */
+
+QPushButton {
+    background: @accent;
+    color: white;
+    padding: 9px 18px;
+    border: none;
+    border-radius: 5px;
+}
+QPushButton:hover { background: @accent_hover; }
+QPushButton:disabled { background: @border; color: @muted; }
+
+QPushButton#linkButton { background: transparent; color: @accent; padding: 4px 0; text-align: left; }
+QPushButton#linkButton:hover { background: transparent; color: @accent_hover; text-decoration: underline; }
+
+/* ---------- Inputs ---------- */
+
+QLineEdit, QComboBox, QSpinBox, QDateEdit {
+    background: @surface;
+    color: @text;
+    border: 1px solid @border;
+    border-radius: 5px;
+    padding: 10px;
+    font-size: 14px;
+}
+QLineEdit:focus, QComboBox:focus, QSpinBox:focus, QDateEdit:focus { border: 1px solid @accent; }
+QComboBox:disabled, QDateEdit:disabled, QSpinBox:disabled { color: @muted; background: @background; }
+
+QComboBox, QDateEdit { padding-right: 32px; }
+QComboBox::drop-down, QDateEdit::drop-down {
+    subcontrol-origin: padding;
+    subcontrol-position: center right;
+    width: 28px;
+    border: none;
+    background: transparent;
+}
+QComboBox::down-arrow, QDateEdit::down-arrow { image: @chevron_down; width: 12px; height: 12px; }
+QComboBox::down-arrow:on { image: @chevron_up; }
+
+/* The open list. The whole app shares this stylesheet, so popups get it too. */
+QComboBox QAbstractItemView {
+    background: @surface;
+    color: @text;
+    border: 1px solid @border;
+    selection-background-color: @accent;
+    selection-color: white;
+}
+
+QSpinBox { padding-right: 28px; }
+QSpinBox::up-button, QSpinBox::down-button {
+    subcontrol-origin: border;
+    width: 26px;
+    border: none;
+    background: transparent;
+}
+QSpinBox::up-button { subcontrol-position: top right; margin-top: 4px; }
+QSpinBox::down-button { subcontrol-position: bottom right; margin-bottom: 4px; }
+QSpinBox::up-arrow { image: @chevron_up; width: 10px; height: 10px; }
+QSpinBox::down-arrow { image: @chevron_down; width: 10px; height: 10px; }
+
+/* Appearance dropdown on the dark sidebar, the same in both themes. */
+QComboBox#themeSelector {
+    background: @sidebar_control;
+    color: white;
+    border: 1px solid @sidebar_border;
+    padding: 8px 10px;
+}
+QComboBox#themeSelector::down-arrow { image: @chevron_down_sidebar; }
+QComboBox#themeSelector::down-arrow:on { image: @chevron_up_sidebar; }
+QComboBox#themeSelector QAbstractItemView {
+    background: @sidebar_control;
+    color: white;
+    border: 1px solid @sidebar_border;
+    selection-background-color: @accent;
+    selection-color: white;
+}
+
+/* ---------- Tables ---------- */
+
+QTableWidget {
+    background: @surface;
+    color: @text;
+    border: 1px solid @border;
+    border-radius: 5px;
+    gridline-color: @border;
+    selection-background-color: @accent;
+    selection-color: white;
+}
+QHeaderView::section {
+    background: @background;
+    color: @muted;
+    border: none;
+    border-bottom: 1px solid @border;
+    padding: 6px;
+    font-weight: bold;
+}
+
+/* ---------- Report History ---------- */
+
+/* A saved email is shown as it looks in an inbox, on white, whatever the theme. */
+QTextBrowser#emailPreview { background: white; color: #333333; border: 1px solid @border; }

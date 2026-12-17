@@ -421,7 +421,7 @@ def test_appearance_dropdown_is_readable_on_the_sidebar(app):
     for theme in ("Light", "Dark"):
         window.theme_selector.setCurrentText(theme)
         # The dropdown sits on the dark sidebar in both themes, so it needs light text on its own background.
-        assert "QComboBox#themeSelector" in window.styleSheet()
+        assert "QComboBox#themeSelector" in QApplication.instance().styleSheet()
         window.theme_selector.ensurePolished()
         assert window.theme_selector.palette().color(window.theme_selector.foregroundRole()).name() == "#ffffff"
     assert window.theme_selector.parentWidget().objectName() == "sidebar"

@@ -6,7 +6,7 @@ from app.credentials import save_password, get_password
 from app.errors import friendly_error
 from app.email_service import test_smtp_connection, describe_email_error
 from app.report_job import find_app_password, smtp_login_name
-from app.theme import page_heading
+from app.theme import ACCENT, page_heading
 
 DEFAULT_PORTS = {"STARTTLS": 587, "SSL": 465}
 APP_PASSWORD_HELP = "https://myaccount.google.com/apppasswords"
@@ -79,7 +79,7 @@ class EmailSettingsPage(QWidget):
 
         help_label = QLabel(
             "For Gmail, turn on 2-Step Verification and create an "
-            f"<a href='{APP_PASSWORD_HELP}' style='color: #3B82F6;'>App Password</a>. "
+            f"<a href='{APP_PASSWORD_HELP}' style='color: {ACCENT};'>App Password</a>. "
             "The password is kept in your computer's credential store, never in a file."
         )
         help_label.setOpenExternalLinks(True)

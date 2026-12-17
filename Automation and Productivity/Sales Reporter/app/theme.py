@@ -1,5 +1,6 @@
-"""Light and Dark colours and the stylesheet built from them."""
+"""Light and Dark colours. The styles themselves are in theme.qss, next to this file."""
 
+import re
 from pathlib import Path
 
 from PySide6.QtWidgets import QLabel
@@ -11,13 +12,24 @@ SIDEBAR_CONTROL = "#34485F"
 SIDEBAR_MUTED = "#B6C2D1"
 ERROR = "#DC2626"
 
-PALETTES = {
-    "Light": {"background": "#F4F6F9", "surface": "white", "text": "#25364B", "muted": "#64748B", "border": "#CBD5E1", "danger": "#B91C1C", "error_background": "#FEF2F2"},
-    "Dark": {"background": "#1E293B", "surface": "#334155", "text": "#F1F5F9", "muted": "#CBD5E1", "border": "#475569", "danger": "#FCA5A5", "error_background": "#3F1D2B"},
+SIDEBAR_COLORS = {
+    "accent": ACCENT,
+    "accent_hover": ACCENT_HOVER,
+    "sidebar": SIDEBAR,
+    "sidebar_control": SIDEBAR_CONTROL,
+    "sidebar_muted": SIDEBAR_MUTED,
+    "sidebar_border": "#4B6280",
 }
 
+PALETTES = {
+    "Light": {"background": "#F4F6F9", "surface": "white", "text": "#25364B", "muted": "#64748B", "border": "#CBD5E1", "danger": "#B91C1C", "success": "#15803D", "error_background": "#FEF2F2"},
+    "Dark": {"background": "#1E293B", "surface": "#334155", "text": "#F1F5F9", "muted": "#CBD5E1", "border": "#475569", "danger": "#FCA5A5", "success": "#86EFAC", "error_background": "#3F1D2B"},
+}
 
-ASSETS = Path(__file__).resolve().parent / "assets"
+APP_DIR = Path(__file__).resolve().parent
+ASSETS = APP_DIR / "assets"
+STYLESHEET_PATH = APP_DIR / "theme.qss"
+PLACEHOLDER = re.compile(r"@([a-z_]+)")
 
 
 def icon(name):
@@ -29,55 +41,43 @@ def palette(theme):
     return PALETTES.get(theme, PALETTES["Light"])
 
 
-def build_stylesheet(theme):
-    colors = palette(theme)
-    background, surface, text, muted, border = (colors[key] for key in ("background", "surface", "text", "muted", "border"))
-    danger, error_background = colors["danger"], colors["error_background"]
+def theme_values(theme):
+    """Every @name that theme.qss may use, for one theme."""
     shade = "dark" if theme == "Dark" else "light"
-    chevron_down, chevron_up = icon(f"chevron-down-{shade}.svg"), icon(f"chevron-up-{shade}.svg")
+    return {
+        **SIDEBAR_COLORS,
+        **palette(theme),
+        "chevron_down": icon(f"chevron-down-{shade}.svg"),
+        "chevron_up": icon(f"chevron-up-{shade}.svg"),
+        "chevron_down_sidebar": icon("chevron-down-sidebar.svg"),
+        "chevron_up_sidebar": icon("chevron-up-sidebar.svg"),
+    }
 
-    return f"""
-        QWidget {{ color: {text}; }}
-        QMainWindow, QDialog, QStackedWidget, QScrollArea, QScrollArea > QWidget > QWidget {{ background: {background}; }}
-        QListWidget {{ background: {SIDEBAR}; color: white; border: none; padding: 12px; font-size: 14px; }}
-        QListWidget::item {{ padding: 14px 10px; border-radius: 5px; }}
-        QListWidget::item:selected {{ background: {ACCENT}; }}
-        QFrame#metricCard {{ background: {surface}; border-radius: 8px; }}
-        QLabel#metricTitle {{ color: {muted}; font-size: 13px; }}
-        QLabel#metricValue {{ color: {text}; font-size: 23px; font-weight: bold; }}
-        QPushButton {{ background: {ACCENT}; color: white; padding: 9px 18px; border: none; border-radius: 5px; }}
-        QPushButton:hover {{ background: {ACCENT_HOVER}; }}
-        QPushButton#linkButton {{ background: transparent; color: {ACCENT}; padding: 4px 0; text-align: left; }}
-        QPushButton#linkButton:hover {{ background: transparent; color: {ACCENT_HOVER}; text-decoration: underline; }}
-        QPushButton:disabled {{ background: {border}; color: {muted}; }}
-        QLineEdit, QComboBox, QSpinBox, QDateEdit {{ background: {surface}; color: {text}; border: 1px solid {border}; border-radius: 5px; padding: 10px; font-size: 14px; }}
-        QLineEdit:focus, QComboBox:focus, QSpinBox:focus, QDateEdit:focus {{ border: 1px solid {ACCENT}; }}
-        QComboBox, QDateEdit {{ padding-right: 32px; }}
-        QComboBox::drop-down, QDateEdit::drop-down {{ subcontrol-origin: padding; subcontrol-position: center right; width: 28px; border: none; background: transparent; }}
-        QComboBox::down-arrow, QDateEdit::down-arrow {{ image: {chevron_down}; width: 12px; height: 12px; }}
-        QComboBox::down-arrow:on {{ image: {chevron_up}; }}
-        QComboBox:disabled, QDateEdit:disabled, QSpinBox:disabled {{ color: {muted}; background: {background}; }}
-        QSpinBox {{ padding-right: 28px; }}
-        QSpinBox::up-button, QSpinBox::down-button {{ subcontrol-origin: border; width: 26px; border: none; background: transparent; }}
-        QSpinBox::up-button {{ subcontrol-position: top right; margin-top: 4px; }}
-        QSpinBox::down-button {{ subcontrol-position: bottom right; margin-bottom: 4px; }}
-        QSpinBox::up-arrow {{ image: {chevron_up}; width: 10px; height: 10px; }}
-        QSpinBox::down-arrow {{ image: {chevron_down}; width: 10px; height: 10px; }}
-        QComboBox QAbstractItemView {{ background: {surface}; color: {text}; selection-background-color: {ACCENT}; selection-color: white; }}
-        QTableWidget {{ background: {surface}; color: {text}; border: 1px solid {border}; border-radius: 5px; gridline-color: {border}; selection-background-color: {ACCENT}; selection-color: white; }}
-        QLabel#errorBanner {{ background: {error_background}; color: {danger}; border: 1px solid {danger}; border-radius: 6px; padding: 10px 12px; }}
-        QWidget#sidebar {{ background: {SIDEBAR}; }}
-        QLabel#sidebarLabel {{ color: {SIDEBAR_MUTED}; background: transparent; padding: 8px 22px 4px; font-size: 12px; }}
-        QComboBox#themeSelector {{ background: {SIDEBAR_CONTROL}; color: white; border: 1px solid #4B6280; padding: 8px 10px; }}
-        QComboBox#themeSelector::down-arrow {{ image: {icon("chevron-down-sidebar.svg")}; }}
-        QComboBox#themeSelector::down-arrow:on {{ image: {icon("chevron-up-sidebar.svg")}; }}
-        QComboBox#themeSelector QAbstractItemView {{ background: {SIDEBAR_CONTROL}; color: white; selection-background-color: {ACCENT}; selection-color: white; }}
-        QHeaderView::section {{ background: {background}; color: {muted}; border: none; border-bottom: 1px solid {border}; padding: 6px; font-weight: bold; }}
-    """
+
+def build_stylesheet(theme):
+    """theme.qss with each @name replaced by the theme's colour or icon."""
+    values = theme_values(theme)
+    template = STYLESHEET_PATH.read_text(encoding="utf-8")
+
+    def fill(match):
+        name = match.group(1)
+        if name not in values:
+            raise KeyError(f"theme.qss uses @{name}, which theme.py doesn't define.")
+        return values[name]
+
+    return PLACEHOLDER.sub(fill, template)
+
+
+def set_tone(label, tone=""):
+    """Colour a status label through the stylesheet: "error", "success" or "" for normal text."""
+    label.setProperty("tone", tone)
+    # Qt only re-reads a property-based style when the widget is polished again.
+    label.style().unpolish(label)
+    label.style().polish(label)
 
 
 def page_heading(text):
     """The large title at the top of each page."""
     heading = QLabel(text)
-    heading.setStyleSheet("font-size: 26px; font-weight: bold;")
+    heading.setObjectName("pageHeading")
     return heading
