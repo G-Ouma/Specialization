@@ -12,6 +12,7 @@ class BusinessSettingsPage(QWidget):
     """Business name and reporting currency."""
 
     settings_saved = Signal()
+    setup_requested = Signal()
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -39,6 +40,12 @@ class BusinessSettingsPage(QWidget):
         self.status = QLabel()
         layout.addWidget(self.status)
         layout.addStretch()
+
+        setup_button = QPushButton("Run Setup Wizard Again")
+        setup_button.setObjectName("linkButton")
+        setup_button.setFlat(True)
+        setup_button.clicked.connect(self.setup_requested)
+        layout.addWidget(setup_button, 0, Qt.AlignmentFlag.AlignLeft)
 
         self.data_folder_label = QLabel(f"Settings and report history are saved in: {config_module.CONFIG_PATH.parent}")
         self.data_folder_label.setWordWrap(True)

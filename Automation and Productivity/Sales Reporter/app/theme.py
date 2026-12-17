@@ -25,7 +25,7 @@ def build_stylesheet(theme):
 
     return f"""
         QWidget {{ color: {text}; }}
-        QMainWindow, QStackedWidget, QScrollArea, QScrollArea > QWidget > QWidget {{ background: {background}; }}
+        QMainWindow, QDialog, QStackedWidget, QScrollArea, QScrollArea > QWidget > QWidget {{ background: {background}; }}
         QListWidget {{ background: {SIDEBAR}; color: white; border: none; padding: 12px; font-size: 14px; }}
         QListWidget::item {{ padding: 14px 10px; border-radius: 5px; }}
         QListWidget::item:selected {{ background: {ACCENT}; }}
@@ -34,6 +34,8 @@ def build_stylesheet(theme):
         QLabel#metricValue {{ color: {text}; font-size: 23px; font-weight: bold; }}
         QPushButton {{ background: {ACCENT}; color: white; padding: 9px 18px; border: none; border-radius: 5px; }}
         QPushButton:hover {{ background: {ACCENT_HOVER}; }}
+        QPushButton#linkButton {{ background: transparent; color: {ACCENT}; padding: 4px 0; text-align: left; }}
+        QPushButton#linkButton:hover {{ background: transparent; color: {ACCENT_HOVER}; text-decoration: underline; }}
         QPushButton:disabled {{ background: {border}; color: {muted}; }}
         QLineEdit, QComboBox, QSpinBox, QDateEdit {{ background: {surface}; color: {text}; border: 1px solid {border}; border-radius: 5px; padding: 10px; font-size: 14px; }}
         QComboBox QAbstractItemView {{ background: {surface}; color: {text}; selection-background-color: {ACCENT}; selection-color: white; }}

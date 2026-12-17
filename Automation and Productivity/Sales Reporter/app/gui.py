@@ -4,12 +4,13 @@ from dotenv import load_dotenv
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QApplication, QMainWindow, QWidget, QHBoxLayout, QVBoxLayout, QLabel, QListWidget, QStackedWidget, QFrame, QComboBox, QScrollArea
 
-from app.config import load_config, save_config
+from app.config import load_config, needs_setup, save_config
 from app.pages.business_settings import BusinessSettingsPage
 from app.pages.dashboard import DashboardPage
 from app.pages.email_settings import EmailSettingsPage
 from app.pages.report_history import ReportHistoryPage
 from app.pages.sales_data import SalesDataPage
+from app.setup_wizard import SetupWizard
 from app.theme import ACCENT, SIDEBAR_CONTROL, build_stylesheet, palette
 
 PAGE_NAMES = ["Dashboard", "Business Settings", "Sales Data", "Email Settings", "Report History"]
@@ -41,6 +42,7 @@ class SalesReporterWindow(QMainWindow):
         self.business_settings_page.settings_saved.connect(self.dashboard_page.refresh)
         self.sales_data_page.settings_saved.connect(self.dashboard_page.refresh)
         self.dashboard_page.report_finished.connect(self.report_history_page.refresh)
+        self.business_settings_page.setup_requested.connect(self.run_setup_wizard)
 
         self.pages = QStackedWidget()
         for page in (scrollable(self.dashboard_page), self.business_settings_page, scrollable(self.sales_data_page), self.email_settings_page, self.report_history_page):
@@ -93,6 +95,22 @@ class SalesReporterWindow(QMainWindow):
         sidebar_layout.addLayout(theme_row)
         return sidebar
 
+    def run_setup_wizard(self):
+        wizard = SetupWizard(self)
+        wizard.apply_theme(self.theme_selector.currentText())
+        if wizard.exec() == SetupWizard.DialogCode.Accepted:
+            self.settings_changed(wizard.unmatched_fields)
+
+    def settings_changed(self, unmatched_fields=()):
+        """Reload every page after the wizard saved new settings."""
+        self.business_settings_page.load_settings()
+        self.sales_data_page.reload()
+        self.email_settings_page.load_settings()
+        self.dashboard_page.refresh()
+        if unmatched_fields:
+            self.navigation.setCurrentRow(PAGE_NAMES.index("Sales Data"))
+            self.sales_data_page.sales_file_status.setText("Pick the column for each field the setup couldn't match, then save.")
+
     def page_shown(self, index):
         if self.pages.widget(index) is self.report_history_page:
             self.report_history_page.refresh()
@@ -120,8 +138,20 @@ class SalesReporterWindow(QMainWindow):
 def run_app():
     load_dotenv()
     app = QApplication(sys.argv)
+
+    config = load_config()
+    unmatched_fields = []
+    if needs_setup(config):
+        wizard = SetupWizard()
+        wizard.setStyleSheet(build_stylesheet(config.get("theme", "Light")))
+        wizard.apply_theme(config.get("theme", "Light"))
+        if wizard.exec() == SetupWizard.DialogCode.Accepted:
+            unmatched_fields = wizard.unmatched_fields
+
     window = SalesReporterWindow()
     window.show()
+    if unmatched_fields:
+        window.settings_changed(unmatched_fields)
     sys.exit(app.exec())
 
 

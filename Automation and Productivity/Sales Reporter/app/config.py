@@ -80,6 +80,17 @@ def resolve_sales_file_path(file_path):
     return path if path.is_absolute() else BASE_DIR / path
 
 
+def needs_setup(config):
+    """True for a fresh install: setup was never finished and nothing has been filled in yet.
+
+    People who set the app up before the wizard existed are not sent through it.
+    """
+    if config.get("setup_complete"):
+        return False
+    untouched = config.get("business_name") == DEFAULT_CONFIG["business_name"] and not config.get("sender_email")
+    return untouched
+
+
 def load_config():
     copy_legacy_file(LEGACY_CONFIG_PATH, CONFIG_PATH)
     if not CONFIG_PATH.exists():

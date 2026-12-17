@@ -65,6 +65,10 @@ class SalesDataPage(QWidget):
         layout.addWidget(self.sales_file_status)
         layout.addStretch()
 
+        self.reload()
+
+    def reload(self):
+        """Show the saved sales file and column choices."""
         config = load_config()
         self.sales_file_input.setText(config.get("sales_file", ""))
         self.loaded_columns_path = None
