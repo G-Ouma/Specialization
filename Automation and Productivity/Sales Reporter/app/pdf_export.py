@@ -81,10 +81,9 @@ def generate_pdf_html(report, currency="KES", business_name="My Business", gener
 
     return f"""<html><head><meta charset="utf-8"><title>Sales Report - {escape(str(business_name))}</title></head>
 <body style="font-family: Arial, sans-serif; color: #25364B; font-size: 10pt;">
-<h1 style="color: {GREEN}; margin-top: 0; margin-bottom: 0;">Sales Report</h1>
-<p style="font-size: 12pt; margin-top: 4px;"><b>{escape(str(business_name))}</b><br>
-Period: {escape(str(report.get('period', '')))}<br>
-<span style="color: #64748B;">Generated {generated_at.strftime('%d %B %Y, %H:%M')}</span></p>
+<h1 style="color: {GREEN}; margin-top: 0; margin-bottom: 0;">{escape(str(business_name))} Sales Report</h1>
+<p style="font-size: 12pt; margin-top: 4px; margin-bottom: 0;">Period: {escape(str(report.get('period', '')))}</p>
+<p style="font-size: 8pt; color: #64748B; margin-top: 2px;">Generated {generated_at.strftime('%d %B %Y, %H:%M')}</p>
 <h3 style="color: {GREEN};">Summary</h3>
 {summary}
 <h3 style="color: {GREEN};">Top Items by Revenue</h3>

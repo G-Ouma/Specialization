@@ -33,7 +33,7 @@ def assert_is_pdf(path):
 def test_pdf_layout_has_summary_top_items_and_low_stock():
     html = generate_pdf_html(sample_report(), "KES", "Oludhe Retail", generated_at=datetime(2026, 12, 17, 9, 30))
 
-    assert "Oludhe Retail" in html
+    assert "Oludhe Retail Sales Report</h1>" in html
     assert "Generated 17 December 2026, 09:30" in html
     assert "KES 5,045.00" in html
     assert "KES 2,160.00" in html  # Unga, the top item
