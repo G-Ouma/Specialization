@@ -81,7 +81,7 @@ T002,Milk,2,70,8,10
 T003,Bread,4,65,15,8
 ```
 
-Column names can differ in your own file: map them under `column_mapping` in `config.json` (see [Configuration](#configuration)).
+Column names can differ in your own file: match them to these fields on the desktop app's Sales Data page, or under `column_mapping` in `config.json` (see [Configuration](#configuration)).
 
 Use consistent product names across rows. When a product appears more than once, quantities are added for the best-seller calculation. The inventory check uses the last stock and restock values recorded for that product in the CSV.
 
@@ -115,7 +115,7 @@ The window has a sidebar with these pages:
 |---|---|
 | Dashboard | Shows total revenue, transaction count, top-selling item and number of low-stock products. **Refresh Dashboard** re-reads the CSV. If the file cannot be read, the error is shown under the cards. |
 | Business Settings | Sets the business name and reporting currency (KES, USD, EUR, GBP, TZS, UGX, ZAR). Saving updates the dashboard. |
-| Sales Data | **Browse** picks a CSV file and lists its column headings in a dropdown for each required field. **Save Sales File** makes it the file the dashboard and email report use. |
+| Sales Data | **Browse** picks a CSV file and lists its column headings in a dropdown for each required field. Matching headings are selected for you. **Save Sales Data Settings** checks that every field has its own column, then saves the file and mapping for the dashboard and email report. |
 | Email Settings | Placeholder, not built yet. |
 | Report History | Placeholder, not built yet. |
 
@@ -149,7 +149,7 @@ Settings live in `config.json` in the `Sales Reporter` folder. The file is creat
 ```
 
 - `sales_file` can be relative to the `Sales Reporter` folder or an absolute path.
-- `column_mapping` maps each field the report needs to the heading used in your CSV.
+- `column_mapping` maps each field the report needs to the heading used in your CSV. The Sales Data page sets it for you.
 - `smtp_username` is only needed when it differs from `sender_email`. `smtp_security` is `STARTTLS` or `SSL`.
 
 The email report checks this file before sending and stops with a list of problems if, for example, an email address is invalid or the sales file does not exist.
@@ -221,7 +221,6 @@ Without them, collecting `test_gui.py` fails with `ImportError: libEGL.so.1: can
 
 - The email report is generated when the script is run manually. It cannot be sent from the desktop app yet.
 - The Email Settings and Report History pages are placeholders. Email settings are edited in `config.json` for now.
-- The Sales Data page lists CSV headings for each field, but the chosen mapping is not saved yet. Edit `column_mapping` in `config.json` instead.
 - Automatic daily scheduling with Windows Task Scheduler is not implemented yet.
 - Input is currently read from a CSV file.
 - Email delivery depends on Gmail authentication and recipient mail-server handling; inbox placement is not guaranteed.
