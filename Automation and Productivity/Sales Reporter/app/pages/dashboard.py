@@ -5,6 +5,7 @@ from app.background import BackgroundTask
 from app.config import load_config, resolve_sales_file_path, save_config
 from app.email_service import describe_email_error
 from app.pages.charts import RevenueTrendChart, TopItemsChart
+from app.pages.low_stock import LowStockTable
 from app.report_job import send_report_now
 from app.reporting import generate_sales_report, period_range, PERIODS, ALL_DATA, CUSTOM_RANGE
 from app.theme import ERROR, page_heading
@@ -48,6 +49,9 @@ class DashboardPage(QWidget):
         charts.addWidget(self.trend_chart, 3)
         charts.addWidget(self.top_items_chart, 2)
         layout.addLayout(charts)
+
+        self.low_stock_table = LowStockTable()
+        layout.addWidget(self.low_stock_table)
 
         self.dashboard_error = QLabel()
         self.dashboard_error.setStyleSheet(f"color: {ERROR};")
@@ -167,6 +171,7 @@ class DashboardPage(QWidget):
             self.metric_labels["top_item"].setText(str(metrics["top_selling_item"]))
             self.metric_labels["low_stock"].setText(str(len(report["low_stock"])))
             self.show_charts(report, config)
+            self.low_stock_table.show_items(report["low_stock"])
             self.dashboard_error.clear()
 
         except Exception as error:
@@ -174,6 +179,7 @@ class DashboardPage(QWidget):
                 label.setText("—")
             self.trend_chart.show_data([], [], empty_message="No chart while the sales data can't be read.")
             self.top_items_chart.show_data([], [], empty_message="No chart while the sales data can't be read.")
+            self.low_stock_table.show_items(None, "No stock list while the sales data can't be read.")
             self.period_label.clear()
             self.dashboard_error.setText(f"Could not load sales data: {error}")
 
@@ -194,6 +200,7 @@ class DashboardPage(QWidget):
     def apply_theme(self, colors):
         self.trend_chart.apply_theme(colors)
         self.top_items_chart.apply_theme(colors)
+        self.low_stock_table.apply_theme(colors)
 
     def send_report(self):
         config = load_config()

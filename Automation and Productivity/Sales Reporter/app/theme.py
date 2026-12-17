@@ -10,8 +10,8 @@ SIDEBAR_MUTED = "#B6C2D1"
 ERROR = "#DC2626"
 
 PALETTES = {
-    "Light": {"background": "#F4F6F9", "surface": "white", "text": "#25364B", "muted": "#64748B", "border": "#CBD5E1"},
-    "Dark": {"background": "#1E293B", "surface": "#334155", "text": "#F1F5F9", "muted": "#CBD5E1", "border": "#475569"},
+    "Light": {"background": "#F4F6F9", "surface": "white", "text": "#25364B", "muted": "#64748B", "border": "#CBD5E1", "danger": "#DC2626"},
+    "Dark": {"background": "#1E293B", "surface": "#334155", "text": "#F1F5F9", "muted": "#CBD5E1", "border": "#475569", "danger": "#FCA5A5"},
 }
 
 

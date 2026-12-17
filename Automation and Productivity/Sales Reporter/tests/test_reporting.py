@@ -13,6 +13,7 @@ from app.reporting import (
     generate_sales_report,
     revenue_by_item,
     revenue_over_time,
+    restock_list,
 )
 
 
@@ -358,3 +359,26 @@ def test_revenue_over_time_needs_a_date_column(tmp_path):
 
     assert report["revenue_over_time"] == ("day", [])
     assert list(report["top_items"].index) == ["Unga"]
+
+
+def test_restock_list_puts_out_of_stock_first_then_least_left():
+    low_stock = pd.DataFrame(
+        {"stock_on_hand": [8, 0, 4, 6], "restock_level": [10, 5, 8, 10]},
+        index=["Milk", "Bread", "Cooking Oil", "Sugar"],
+    )
+
+    rows = restock_list(low_stock)
+
+    assert [row["item"] for row in rows] == ["Bread", "Cooking Oil", "Sugar", "Milk"]
+    assert rows[0]["out_of_stock"]
+    assert not rows[1]["out_of_stock"]
+
+
+def test_restock_list_handles_zero_restock_level():
+    low_stock = pd.DataFrame({"stock_on_hand": [0, 2], "restock_level": [0, 3]}, index=["Salt", "Rice"])
+
+    assert [row["item"] for row in restock_list(low_stock)] == ["Salt", "Rice"]
+
+
+def test_restock_list_empty():
+    assert restock_list(pd.DataFrame(columns=["stock_on_hand", "restock_level"])) == []
