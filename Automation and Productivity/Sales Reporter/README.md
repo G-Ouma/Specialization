@@ -1,6 +1,9 @@
 # Daily Sales Reporter
 
-A Python automation tool that turns a sales CSV into a daily business summary and emails it as a formatted HTML report.
+A Python tool that turns a sales CSV into a daily business summary. It has two parts:
+
+- **Desktop app** (PySide6): a dashboard with live sales metrics, business settings, sales file selection and a Light/Dark theme.
+- **Email report** (`main.py`): builds the same summary and emails it as a formatted HTML report.
 
 It is designed for small retailers and distributors who currently calculate sales performance and check stock levels manually.
 
@@ -11,11 +14,12 @@ It is designed for small retailers and distributors who currently calculate sale
 - Identifies the best-selling product and quantity sold.
 - Checks each product's latest recorded stock against its restock level.
 - Builds an HTML email with sales metrics and inventory alerts.
-- Sends the report through Gmail SMTP.
+- Sends the report through Gmail SMTP, or any SMTP server using STARTTLS or SSL.
+- Shows the key metrics in a desktop dashboard that refreshes from the CSV.
 
 ## Example results
 
-The included `sales.csv` contains 12 sample transactions. Processing that dataset produces:
+The included `data/sales.csv` contains 12 sample transactions. Processing that dataset produces:
 
 | Metric | Result |
 |---|---:|
@@ -48,7 +52,7 @@ The screenshots below show a successful run of the script and the formatted emai
 
 ## How it works
 
-1. The user updates `sales.csv` with the latest sales records.
+1. The user updates the sales CSV (by default `data/sales.csv`) with the latest sales records.
 2. The script reads the CSV using pandas.
 3. It calculates revenue, transaction count and product sales totals.
 4. It checks the latest stock value recorded for each product.
@@ -57,7 +61,7 @@ The screenshots below show a successful run of the script and the formatted emai
 
 ## Input format
 
-The script expects `sales.csv` with these columns:
+The report expects a sales CSV with these columns:
 
 | Column | Purpose |
 |---|---|
@@ -77,6 +81,8 @@ T002,Milk,2,70,8,10
 T003,Bread,4,65,15,8
 ```
 
+Column names can differ in your own file: map them under `column_mapping` in `config.json` (see [Configuration](#configuration)).
+
 Use consistent product names across rows. When a product appears more than once, quantities are added for the best-seller calculation. The inventory check uses the last stock and restock values recorded for that product in the CSV.
 
 ## Setup
@@ -86,57 +92,136 @@ This project uses the shared virtual environment at the root of the Specializati
 From the repository root in PowerShell:
 
 ```powershell
-.\\venv\\Scripts\\Activate.ps1
-cd "Automation and Productivity\\Sales Reporter"
+.\venv\Scripts\Activate.ps1
+cd "Automation and Productivity\Sales Reporter"
 pip install -r requirements.txt
 ```
 
 If the shared virtual environment does not exist yet, create it from the repository root using the instructions in the main repository README.
 
-## Email configuration
+`requirements.txt` installs pandas, python-dotenv, keyring and PySide6. On Linux, PySide6 also needs a few system libraries (see [Running the tests](#running-the-tests)).
 
-Create a local `.env` file for this project with:
+## Run the desktop app
 
-```env
-GMAIL_ADDRESS=your_email@gmail.com
-GMAIL_APP_PASSWORD=your_gmail_app_password
-RECIPIENT_EMAIL=recipient@example.com
+From the `Sales Reporter` folder, with the virtual environment active:
+
+```powershell
+python -m app.gui
 ```
 
-The script uses Gmail SMTP:
+The window has a sidebar with these pages:
 
-- Server: `smtp.gmail.com`
-- Port: `587`
-- Encryption: STARTTLS
+| Page | What it does |
+|---|---|
+| Dashboard | Shows total revenue, transaction count, top-selling item and number of low-stock products. **Refresh Dashboard** re-reads the CSV. If the file cannot be read, the error is shown under the cards. |
+| Business Settings | Sets the business name and reporting currency (KES, USD, EUR, GBP, TZS, UGX, ZAR). Saving updates the dashboard. |
+| Sales Data | **Browse** picks a CSV file and lists its column headings in a dropdown for each required field. **Save Sales File** makes it the file the dashboard and email report use. |
+| Email Settings | Placeholder, not built yet. |
+| Report History | Placeholder, not built yet. |
 
-A Gmail App Password is required. Enable 2-Step Verification on the Google account, then create an App Password from [Google Account App Passwords](https://myaccount.google.com/apppasswords).
+The **Appearance** dropdown at the bottom of the sidebar switches between Light and Dark themes. The choice is saved.
+
+## Configuration
+
+Settings live in `config.json` in the `Sales Reporter` folder. The file is created with defaults the first time the app or report runs, and the desktop app updates it as you save settings. It is listed in `.gitignore`, so it stays on your machine.
+
+```json
+{
+    "business_name": "My Business",
+    "sales_file": "data/sales.csv",
+    "currency": "KES",
+    "sender_email": "your_email@gmail.com",
+    "recipient_email": "recipient@example.com",
+    "smtp_host": "smtp.gmail.com",
+    "smtp_port": 587,
+    "smtp_username": "",
+    "smtp_security": "STARTTLS",
+    "theme": "Light",
+    "column_mapping": {
+        "transaction_id": "transaction_id",
+        "item_name": "item_name",
+        "quantity_sold": "quantity_sold",
+        "price": "price",
+        "stock_on_hand": "stock_on_hand",
+        "restock_level": "restock_level"
+    }
+}
+```
+
+- `sales_file` can be relative to the `Sales Reporter` folder or an absolute path.
+- `column_mapping` maps each field the report needs to the heading used in your CSV.
+- `smtp_username` is only needed when it differs from `sender_email`. `smtp_security` is `STARTTLS` or `SSL`.
+
+The email report checks this file before sending and stops with a list of problems if, for example, an email address is invalid or the sales file does not exist.
+
+## Email password
+
+The email report needs an SMTP password. For Gmail this is an App Password: enable 2-Step Verification on the Google account, then create one from [Google Account App Passwords](https://myaccount.google.com/apppasswords).
+
+The report looks for the password in two places, in this order:
+
+1. **The system keyring** (Windows Credential Manager, macOS Keychain or the Linux Secret Service), stored under the service name `SalesReporter` and your SMTP username (or sender email). To store it without leaving it in your shell history:
+
+   ```powershell
+   python -c "import getpass; from app.credentials import save_password; save_password('your_email@gmail.com', getpass.getpass('App Password: '))"
+   ```
+
+2. **`GMAIL_APP_PASSWORD`** in the shared `.env` file at the repository root:
+
+   ```env
+   GMAIL_APP_PASSWORD=your_gmail_app_password
+   ```
 
 Never commit the `.env` file or publish an App Password. Use placeholder values in any example configuration file.
 
-## Run the report
+## Send the email report
 
-Update `sales.csv`, then run:
+Update the sales CSV and set `sender_email` and `recipient_email` in `config.json`, then run:
 
 ```powershell
 python main.py
 ```
 
-The script calculates the report and sends it to the configured recipient. On successful delivery, it prints a confirmation message and the recipient address.
+The script validates the configuration, calculates the report and sends it to the configured recipient. On successful delivery, it prints a confirmation message and the recipient address.
 
 **Important:** Running the script sends a real email. Configure and verify the recipient before executing it.
+
+## Running the tests
+
+Install the development requirements and run pytest from the `Sales Reporter` folder:
+
+```powershell
+pip install -r requirements-dev.txt
+pytest
+```
+
+The tests never send email, and they use a temporary `config.json`, so your own settings are left alone.
+
+The GUI tests in `tests/test_gui.py` run headless: `tests/conftest.py` sets `QT_QPA_PLATFORM=offscreen` so no window opens and no display is needed. To watch them against a real display, set `QT_QPA_PLATFORM` yourself (for example `windows` or `xcb`) before running pytest.
+
+On Windows and macOS nothing else is needed. On a minimal Linux machine, a CI runner or a container, Qt needs some system libraries first. On Debian or Ubuntu:
+
+```bash
+sudo apt-get install -y libegl1 libgl1 libxkbcommon0 libfontconfig1 libdbus-1-3 libglib2.0-0
+```
+
+Without them, collecting `test_gui.py` fails with `ImportError: libEGL.so.1: cannot open shared object file`.
 
 ## Technology
 
 - Python
+- PySide6 (Qt for Python)
 - pandas
 - python-dotenv
-- smtplib
-- email.message
-- Gmail SMTP
+- keyring
+- smtplib and email.message
+- pytest
 
 ## Current scope and limitations
 
-- The report is generated when the script is run manually.
+- The email report is generated when the script is run manually. It cannot be sent from the desktop app yet.
+- The Email Settings and Report History pages are placeholders. Email settings are edited in `config.json` for now.
+- The Sales Data page lists CSV headings for each field, but the chosen mapping is not saved yet. Edit `column_mapping` in `config.json` instead.
 - Automatic daily scheduling with Windows Task Scheduler is not implemented yet.
 - Input is currently read from a CSV file.
 - Email delivery depends on Gmail authentication and recipient mail-server handling; inbox placement is not guaranteed.
@@ -153,4 +238,4 @@ The script calculates the report and sends it to the configured recipient. On su
 
 ---
 
-**Project status:** Core CSV analysis and email delivery implemented; automatic scheduling remains planned.
+**Project status:** CSV analysis, email delivery and the desktop dashboard are implemented. Email settings, report history, sending from the app and automatic scheduling are planned.

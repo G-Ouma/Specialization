@@ -1,7 +1,3 @@
-
-import os
-os.environ["QT_QPA_PLATFORM"] = "offscreen"
-
 import pytest
 from PySide6.QtWidgets import QApplication
 from app.gui import SalesReporterWindow
