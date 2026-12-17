@@ -120,7 +120,7 @@ The window has a sidebar with these pages:
 | Business Settings | Sets the business name and reporting currency (KES, USD, EUR, GBP, TZS, UGX, ZAR). Saving updates the dashboard. |
 | Sales Data | **Browse** picks a CSV file and lists its column headings in a dropdown for each required field. Matching headings are selected for you. An optional **Sale Date** dropdown turns on date filtering. **Save Sales Data Settings** checks that every field has its own column, then saves the file and mapping for the dashboard and email report. |
 | Email Settings | Sender, one or more recipients (separated by commas), SMTP host, port, security and an optional SMTP username. The App Password is saved in your computer's credential store, never in `config.json`. **Test Connection** logs in to the mail server without sending anything, and explains the problem in plain words if it fails. |
-| Report History | Placeholder, not built yet. |
+| Report History | Every report the app has tried to send, newest first: date, sent or failed, period, revenue, transactions, top item, low-stock count and recipients. Filter by Sent or Failed, hover over a failed row to see why, and double-click a row (or use **Open Report**) to see the email exactly as it was sent. |
 
 The **Appearance** dropdown at the bottom of the sidebar switches between Light and Dark themes. The choice is saved.
 
@@ -159,6 +159,8 @@ Settings live in `config.json` in the `Sales Reporter` folder. The file is creat
 - `report_period` is the period last picked on the Dashboard (`All data`, `Today`, `Yesterday`, `This week` or `This month`). `python main.py` reports on this period.
 - `recipient_email` takes one address or several separated by commas.
 - `smtp_username` is only needed when it differs from `sender_email`. `smtp_security` is `STARTTLS` or `SSL`.
+
+Report history is kept in `report_history.db` (SQLite) in the same folder. Both **Send Report Now** and `python main.py` add to it. Like `config.json`, it is listed in `.gitignore`.
 
 The email report checks this file before sending and stops with a list of problems if, for example, an email address is invalid or the sales file does not exist.
 
@@ -228,7 +230,6 @@ Without them, collecting `test_gui.py` fails with `ImportError: libEGL.so.1: can
 ## Current scope and limitations
 
 - Reports are sent only when you click **Send Report Now** or run the script.
-- The Report History page is a placeholder.
 - Automatic daily scheduling with Windows Task Scheduler is not implemented yet.
 - Input is currently read from a CSV file.
 - Email delivery depends on Gmail authentication and recipient mail-server handling; inbox placement is not guaranteed.
@@ -244,4 +245,4 @@ Without them, collecting `test_gui.py` fails with `ImportError: libEGL.so.1: can
 
 ---
 
-**Project status:** CSV analysis, the desktop dashboard, email settings and sending from the app are implemented. Report history and automatic scheduling are planned.
+**Project status:** CSV analysis, the desktop dashboard, date filters, email settings, sending from the app and report history are implemented. Automatic scheduling is planned.

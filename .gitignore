@@ -31,6 +31,9 @@ Football Scouting Intelligence/~$*
 Football Scouting Intelligence/data/raw/
 Football Scouting Intelligence/data/processed/
 
+# Sales Reporter local data
+Automation and Productivity/Sales Reporter/report_history.db
+
 # PDF Q&A generated cache
 Automation and Productivity/PDF Q&A/cache/
 

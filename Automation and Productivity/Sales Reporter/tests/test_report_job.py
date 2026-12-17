@@ -139,3 +139,54 @@ def test_send_report_now_filters_by_period(stub_report, monkeypatch):
     report_job.send_report_now(valid_config(date_column="Date"), custom_range=custom)
 
     generate.assert_called_once_with(BASE_DIR / "data/sales.csv", {}, "Date", custom)
+
+
+from app import history
+
+
+def test_successful_send_is_saved_in_history(stub_report):
+    save_password("sender@example.com", "pw")
+
+    report_job.send_report_now(valid_config())
+
+    [saved] = history.list_reports()
+    assert saved["status"] == "sent"
+    assert saved["recipients"] == "owner@example.com, manager@example.com"
+    assert saved["period"] == "All sales in the file"
+    assert history.get_report(saved["id"])["html"] == "<html>Report</html>"
+
+
+def test_failed_send_is_saved_with_a_readable_error(stub_report):
+    _, send = stub_report
+    send.side_effect = ConnectionRefusedError()
+    save_password("sender@example.com", "pw")
+
+    with pytest.raises(ConnectionRefusedError):
+        report_job.send_report_now(valid_config())
+
+    [saved] = history.list_reports()
+    assert saved["status"] == "failed"
+    assert saved["error"] == "Could not connect to smtp.gmail.com:587. Check the SMTP host, port and security setting."
+
+
+def test_missing_password_is_saved_as_failed(stub_report):
+    with pytest.raises(ValueError):
+        report_job.send_report_now(valid_config())
+
+    assert history.list_reports()[0]["error"].startswith("No email password saved")
+
+
+def test_invalid_settings_are_not_saved_in_history(monkeypatch):
+    monkeypatch.setattr(report_job, "validate_config", lambda config: ["Invalid sender email."])
+
+    with pytest.raises(ValueError):
+        report_job.send_report_now(valid_config())
+
+    assert history.list_reports() == []
+
+
+def test_history_errors_do_not_hide_a_successful_send(stub_report, monkeypatch):
+    save_password("sender@example.com", "pw")
+    monkeypatch.setattr(history, "record_report", MagicMock(side_effect=OSError("disk full")))
+
+    assert report_job.send_report_now(valid_config()) == ["owner@example.com", "manager@example.com"]

@@ -7,13 +7,14 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 import keyring
 import pytest
 
-from app import config
+from app import config, history
 
 
 @pytest.fixture(autouse=True)
 def isolated_config_path(tmp_path, monkeypatch):
     """Keep tests from creating or changing the real config.json."""
     monkeypatch.setattr(config, "CONFIG_PATH", tmp_path / "config.json")
+    monkeypatch.setattr(history, "HISTORY_PATH", tmp_path / "report_history.db")
 
 
 @pytest.fixture(autouse=True)

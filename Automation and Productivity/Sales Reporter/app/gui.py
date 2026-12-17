@@ -7,6 +7,7 @@ from app.background import BackgroundTask
 from app.config import load_config, resolve_sales_file_path, save_config
 from app.email_service import describe_email_error
 from app.email_settings_page import EmailSettingsPage
+from app.report_history_page import ReportHistoryPage
 from app.report_job import send_report_now
 from app.reporting import generate_sales_report, period_range, PERIODS, ALL_DATA, CUSTOM_RANGE
 
@@ -57,18 +58,11 @@ class SalesReporterWindow(QMainWindow):
         self.pages.addWidget(self.email_settings_page)
         self.send_task = None
 
-        for name in ["Report History"]:
-            page = QWidget()
-            page_layout = QVBoxLayout(page)
-            heading = QLabel(name)
-            heading.setStyleSheet("font-size: 24px; font-weight: bold;")
-            description = QLabel(f"Manage your {name.lower()} here.")
-            page_layout.addWidget(heading)
-            page_layout.addWidget(description)
-            page_layout.addStretch()
-            self.pages.addWidget(page)
+        self.report_history_page = ReportHistoryPage()
+        self.pages.addWidget(self.report_history_page)
 
         self.navigation.currentRowChanged.connect(self.pages.setCurrentIndex)
+        self.pages.currentChanged.connect(self.page_shown)
         self.navigation.setCurrentRow(0)
 
         self.theme_selector = QComboBox()
@@ -94,6 +88,10 @@ class SalesReporterWindow(QMainWindow):
         self.apply_theme(load_config().get("theme", "Light"))
 
         self.refresh_dashboard()
+
+    def page_shown(self, index):
+        if self.pages.widget(index) is self.report_history_page:
+            self.report_history_page.refresh()
 
     def change_theme(self, theme):
         config = load_config()
@@ -125,6 +123,8 @@ class SalesReporterWindow(QMainWindow):
             QPushButton:disabled {{ background: {border}; color: {muted}; }}
             QLineEdit, QComboBox, QSpinBox, QDateEdit {{ background: {surface}; color: {text}; border: 1px solid {border}; border-radius: 5px; padding: 10px; font-size: 14px; }}
             QComboBox QAbstractItemView {{ background: {surface}; color: {text}; selection-background-color: #3B82F6; selection-color: white; }}
+            QTableWidget {{ background: {surface}; color: {text}; border: 1px solid {border}; border-radius: 5px; gridline-color: {border}; selection-background-color: #3B82F6; selection-color: white; }}
+            QHeaderView::section {{ background: {background}; color: {muted}; border: none; border-bottom: 1px solid {border}; padding: 6px; font-weight: bold; }}
         """)
 
         if hasattr(self, "currency_input"):
@@ -299,6 +299,7 @@ class SalesReporterWindow(QMainWindow):
         self.send_task.succeeded.connect(lambda recipients: self.send_status.setText(f"Report sent to {', '.join(recipients)}."))
         self.send_task.failed.connect(lambda error: self.show_send_error(error, config))
         self.send_task.finished.connect(lambda: self.send_report_button.setEnabled(True))
+        self.send_task.finished.connect(self.report_history_page.refresh)
         self.send_task.start()
 
     def show_send_error(self, error, config):
