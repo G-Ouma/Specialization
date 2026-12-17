@@ -8,6 +8,7 @@ from PySide6.QtWidgets import (
 )
 
 from app import history
+from app.errors import friendly_error
 from app.theme import page_heading
 
 FILTERS = {"All reports": None, "Sent": history.SENT, "Failed": history.FAILED}
@@ -100,7 +101,7 @@ class ReportHistoryPage(QWidget):
             reports = history.list_reports(FILTERS[self.filter_selector.currentText()])
         except Exception as error:
             reports = []
-            self.status.setText(f"Could not read report history: {error}")
+            self.status.setText(f"Couldn't open the report history. {friendly_error(error, 'read the report history')}")
         else:
             if reports:
                 self.status.setText(f"{len(reports)} report{'s' if len(reports) != 1 else ''}.")

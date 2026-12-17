@@ -10,8 +10,8 @@ SIDEBAR_MUTED = "#B6C2D1"
 ERROR = "#DC2626"
 
 PALETTES = {
-    "Light": {"background": "#F4F6F9", "surface": "white", "text": "#25364B", "muted": "#64748B", "border": "#CBD5E1", "danger": "#DC2626"},
-    "Dark": {"background": "#1E293B", "surface": "#334155", "text": "#F1F5F9", "muted": "#CBD5E1", "border": "#475569", "danger": "#FCA5A5"},
+    "Light": {"background": "#F4F6F9", "surface": "white", "text": "#25364B", "muted": "#64748B", "border": "#CBD5E1", "danger": "#B91C1C", "error_background": "#FEF2F2"},
+    "Dark": {"background": "#1E293B", "surface": "#334155", "text": "#F1F5F9", "muted": "#CBD5E1", "border": "#475569", "danger": "#FCA5A5", "error_background": "#3F1D2B"},
 }
 
 
@@ -22,6 +22,7 @@ def palette(theme):
 def build_stylesheet(theme):
     colors = palette(theme)
     background, surface, text, muted, border = (colors[key] for key in ("background", "surface", "text", "muted", "border"))
+    danger, error_background = colors["danger"], colors["error_background"]
 
     return f"""
         QWidget {{ color: {text}; }}
@@ -40,6 +41,7 @@ def build_stylesheet(theme):
         QLineEdit, QComboBox, QSpinBox, QDateEdit {{ background: {surface}; color: {text}; border: 1px solid {border}; border-radius: 5px; padding: 10px; font-size: 14px; }}
         QComboBox QAbstractItemView {{ background: {surface}; color: {text}; selection-background-color: {ACCENT}; selection-color: white; }}
         QTableWidget {{ background: {surface}; color: {text}; border: 1px solid {border}; border-radius: 5px; gridline-color: {border}; selection-background-color: {ACCENT}; selection-color: white; }}
+        QLabel#errorBanner {{ background: {error_background}; color: {danger}; border: 1px solid {danger}; border-radius: 6px; padding: 10px 12px; }}
         QWidget#sidebar {{ background: {SIDEBAR}; }}
         QLabel#sidebarLabel {{ color: {SIDEBAR_MUTED}; background: transparent; padding: 8px 22px 4px; font-size: 12px; }}
         QComboBox#themeSelector {{ background: {SIDEBAR_CONTROL}; color: white; border: 1px solid #4B6280; padding: 8px 10px; }}

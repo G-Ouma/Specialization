@@ -50,7 +50,7 @@ def read_sales_file(file_path, nrows=None):
     suffix = Path(str(file_path)).suffix.lower()
 
     if suffix == ".csv":
-        df = pd.read_csv(file_path, nrows=nrows)
+        df = read_csv(file_path, nrows)
     elif suffix == ".xlsx":
         df = pd.read_excel(file_path, sheet_name=0, engine="openpyxl", nrows=nrows)
     else:
@@ -59,6 +59,40 @@ def read_sales_file(file_path, nrows=None):
     # Excel headings can be numbers or dates; the column mapping compares text.
     df.columns = [str(column) for column in df.columns]
     return df
+
+
+def read_csv(file_path, nrows=None):
+    """Read a CSV saved as UTF-8 (with or without Excel's marker) or, failing that, Windows' own encoding.
+
+    thousands="," lets prices like "1,180" through, as Excel writes them.
+    """
+    try:
+        return pd.read_csv(file_path, nrows=nrows, encoding="utf-8-sig", thousands=",")
+    except UnicodeDecodeError:
+        return pd.read_csv(file_path, nrows=nrows, encoding="cp1252", thousands=",")
+
+
+FIELD_LABELS = {
+    "transaction_id": "Transaction ID",
+    "item_name": "Product Name",
+    "quantity_sold": "Quantity Sold",
+    "price": "Unit Price",
+    "stock_on_hand": "Stock on Hand",
+    "restock_level": "Restock Level",
+}
+
+
+def to_numbers(values, field, column_name):
+    """Convert a column to numbers, naming the first bad cell if any (row numbers match the spreadsheet)."""
+    numbers = pd.to_numeric(values, errors="coerce")
+    bad = numbers.isna() & values.notna() & (values.astype("string").str.strip() != "")
+    if bad.any():
+        row = bad.idxmax()
+        raise ValueError(
+            f"The {FIELD_LABELS[field]} column ('{column_name}') should only hold numbers, "
+            f"but row {row + 2} has \"{values[row]}\". Fix that cell in your sales file and refresh."
+        )
+    return numbers
 
 
 def read_column_names(file_path):
@@ -120,19 +154,26 @@ def load_sales_data(file_path, column_mapping=None, date_column=None):
     wanted_columns = set(column_mapping.values()) | ({date_column} if date_column else set())
     missing_columns = wanted_columns - set(df.columns)
     if missing_columns:
-        raise ValueError(f"Missing columns in the sales file: {', '.join(sorted(missing_columns))}")
+        raise ValueError(
+            f"Missing columns in the sales file: {', '.join(sorted(missing_columns))}. "
+            "If the headings changed, match them again on the Sales Data page."
+        )
 
     dates = df[date_column] if date_column else None
     df = df.rename(columns={source: target for target, source in column_mapping.items()})
 
     if df.empty:
-        raise ValueError("The sales file contains no records.")
+        raise ValueError("The sales file has headings but no sales yet. Add at least one sale and refresh.")
 
     for column in ["quantity_sold", "price", "stock_on_hand", "restock_level"]:
-        df[column] = pd.to_numeric(df[column], errors="raise")
+        df[column] = to_numbers(df[column], column, column_mapping[column])
 
-    if df["item_name"].isna().any() or df["transaction_id"].isna().any():
-        raise ValueError("Item names and transaction IDs cannot be empty.")
+    for column in ["item_name", "transaction_id"]:
+        empty = df[column].isna()
+        if empty.any():
+            raise ValueError(
+                f"Row {empty.idxmax() + 2} of the sales file has no {FIELD_LABELS[column]}. Fill it in and refresh."
+            )
 
     if dates is not None:
         df["date"] = parse_dates(dates, date_column)

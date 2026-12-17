@@ -3,6 +3,7 @@ from PySide6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QFormLayout, QL
 from app.background import BackgroundTask
 from app.config import load_config, save_config, is_valid_email, parse_recipients
 from app.credentials import save_password, get_password
+from app.errors import friendly_error
 from app.email_service import test_smtp_connection, describe_email_error
 from app.report_job import find_app_password, smtp_login_name
 from app.theme import page_heading
@@ -161,7 +162,7 @@ class EmailSettingsPage(QWidget):
                 save_password(smtp_login_name(config), password)
             save_config(config)
         except Exception as error:
-            self.status.setText(f"Could not save settings: {error}")
+            self.status.setText(friendly_error(error, "save your settings"))
             return
 
         self.recipient_input.setText(settings["recipient_email"])
