@@ -9,6 +9,7 @@ from PySide6.QtWidgets import (
 
 from app import history
 from app.errors import friendly_error
+from app.pdf_export import choose_pdf_path, save_pdf, saved_message
 from app.theme import ERROR, page_heading, set_tone
 
 FILTERS = {"All reports": None, "Sent": history.SENT, "Failed": history.FAILED}
@@ -45,9 +46,35 @@ class ReportViewer(QDialog):
         self.browser.setObjectName("emailPreview")
         layout.addWidget(self.browser, 1)
 
+        self.status = QLabel()
+        self.status.setWordWrap(True)
+        self.status.setOpenExternalLinks(True)
+        layout.addWidget(self.status)
+
+        self.report = report
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
+        self.export_button = buttons.addButton("Export PDF", QDialogButtonBox.ButtonRole.ActionRole)
+        self.export_button.clicked.connect(lambda: self.export_pdf())
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
+
+    def export_pdf(self, path=None):
+        """Save the email exactly as it was sent."""
+        try:
+            sent = datetime.fromisoformat(self.report["sent_at"]).strftime("%d %b %Y")
+        except ValueError:
+            sent = "saved"
+        path = path or choose_pdf_path(self, f"Sales Report - sent {sent}.pdf")
+        if not path:
+            return
+        try:
+            saved = save_pdf(self.report["html"], path)
+        except Exception as error:
+            set_tone(self.status, "error")
+            self.status.setText(f"PDF not saved. {friendly_error(error, 'save the PDF')}")
+            return
+        set_tone(self.status)
+        self.status.setText(saved_message(saved))
 
 
 class ReportHistoryPage(QWidget):
