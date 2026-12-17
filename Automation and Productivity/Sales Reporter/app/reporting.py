@@ -68,6 +68,47 @@ def read_column_names(file_path):
     return columns
 
 
+# Headings people commonly use for each field, compared without case, spaces, dashes or underscores.
+COLUMN_SYNONYMS = {
+    "transaction_id": ["transaction id", "transaction", "receipt", "receipt no", "receipt number", "invoice", "invoice no", "sale id", "id"],
+    "item_name": ["item name", "item", "product", "product name", "name", "description"],
+    "quantity_sold": ["quantity sold", "quantity", "qty", "qty sold", "units", "units sold"],
+    "price": ["price", "unit price", "selling price", "price each"],
+    "stock_on_hand": ["stock on hand", "stock", "in stock", "stock left", "balance", "closing stock"],
+    "restock_level": ["restock level", "reorder level", "reorder at", "reorder", "restock", "restock at", "minimum stock", "min stock"],
+}
+
+
+def normalise_heading(heading):
+    return " ".join(str(heading).lower().replace("_", " ").replace("-", " ").split())
+
+
+def guess_column_mapping(columns):
+    """Match the file's headings to report fields. Returns (mapping, unmatched fields).
+
+    Each heading is used at most once; fields with no likely heading are left out of the mapping.
+    """
+    by_name = {}
+    for column in columns:
+        by_name.setdefault(normalise_heading(column), column)
+
+    mapping, used = {}, set()
+    for field in REQUIRED_COLUMNS:
+        for synonym in COLUMN_SYNONYMS[field]:
+            column = by_name.get(synonym)
+            if column is not None and column not in used:
+                mapping[field] = column
+                used.add(column)
+                break
+
+    unmatched = [field for field in REQUIRED_COLUMNS if field not in mapping]
+    return mapping, unmatched
+
+
+def guess_date_column(columns, exclude=()):
+    return next((column for column in columns if "date" in str(column).lower() and column not in exclude), "")
+
+
 def load_sales_data(file_path, column_mapping=None, date_column=None):
     df = read_sales_file(file_path)
     column_mapping = column_mapping or {column: column for column in REQUIRED_COLUMNS}
