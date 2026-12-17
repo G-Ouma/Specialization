@@ -371,3 +371,10 @@ def test_sales_data_rejects_unsupported_file_type(app, tmp_path):
 
     assert window.sales_file_status.text() == "Please select a .csv or .xlsx sales file."
     window.close()
+
+
+def test_business_settings_shows_data_folder(app):
+    window = SalesReporterWindow()
+
+    assert str(config.CONFIG_PATH.parent) in window.data_folder_label.text()
+    window.close()

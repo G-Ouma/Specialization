@@ -1,11 +1,43 @@
+import os
 import re
 import json
+import shutil
 from pathlib import Path
+
+from platformdirs import user_data_dir
 
 from app.reporting import PERIODS
 
+APP_NAME = "SalesReporter"
+
+# The app's own folder: code and the bundled sample data live here.
 BASE_DIR = Path(__file__).resolve().parent.parent
-CONFIG_PATH = BASE_DIR / "config.json"
+
+
+def get_data_dir():
+    """Where settings and history are kept for the signed-in user.
+
+    Windows: C:\\Users\\<you>\\AppData\\Local\\SalesReporter. Set SALES_REPORTER_DATA_DIR to use
+    another folder, for example a USB drive.
+    """
+    override = os.getenv("SALES_REPORTER_DATA_DIR")
+    return Path(override) if override else Path(user_data_dir(APP_NAME, appauthor=False))
+
+
+DATA_DIR = get_data_dir()
+CONFIG_PATH = DATA_DIR / "config.json"
+
+# Before this change, settings were stored in the app folder. They are copied across once.
+LEGACY_CONFIG_PATH = BASE_DIR / "config.json"
+
+
+def copy_legacy_file(legacy_path, new_path):
+    """Copy a file from the old location if the new one doesn't exist yet. The old file is left in place."""
+    if new_path.exists() or not legacy_path.exists():
+        return False
+    new_path.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(legacy_path, new_path)
+    return True
 
 DEFAULT_CONFIG = {
     "business_name": "My Business",
@@ -49,6 +81,7 @@ def resolve_sales_file_path(file_path):
 
 
 def load_config():
+    copy_legacy_file(LEGACY_CONFIG_PATH, CONFIG_PATH)
     if not CONFIG_PATH.exists():
         save_config(DEFAULT_CONFIG)
         return DEFAULT_CONFIG.copy()
@@ -74,6 +107,7 @@ def load_config():
 
 
 def save_config(config):
+    CONFIG_PATH.parent.mkdir(parents=True, exist_ok=True)
     temp_path = CONFIG_PATH.with_suffix(".tmp")
     with open(temp_path, "w", encoding="utf-8") as file:
         json.dump(config, file, indent=4)

@@ -406,3 +406,50 @@ def test_load_config_adds_date_defaults(tmp_path, monkeypatch):
 
     assert loaded["date_column"] == ""
     assert loaded["report_period"] == "All data"
+
+
+def test_data_dir_defaults_to_user_app_data(monkeypatch):
+    monkeypatch.delenv("SALES_REPORTER_DATA_DIR", raising=False)
+
+    data_dir = config.get_data_dir()
+
+    assert data_dir.name == "SalesReporter"
+    assert data_dir != config.BASE_DIR
+
+
+def test_data_dir_can_be_overridden(monkeypatch, tmp_path):
+    monkeypatch.setenv("SALES_REPORTER_DATA_DIR", str(tmp_path / "usb"))
+
+    assert config.get_data_dir() == tmp_path / "usb"
+
+
+def test_save_config_creates_missing_data_folder(monkeypatch, tmp_path):
+    monkeypatch.setattr(config, "CONFIG_PATH", tmp_path / "new" / "folder" / "config.json")
+
+    config.save_config({"business_name": "Ouma Stores"})
+
+    assert json.loads((tmp_path / "new" / "folder" / "config.json").read_text())["business_name"] == "Ouma Stores"
+
+
+def test_old_config_in_app_folder_is_copied_once(monkeypatch, tmp_path):
+    legacy = tmp_path / "app" / "config.json"
+    legacy.parent.mkdir()
+    legacy.write_text(json.dumps({"business_name": "Old Settings"}), encoding="utf-8")
+    monkeypatch.setattr(config, "LEGACY_CONFIG_PATH", legacy)
+    monkeypatch.setattr(config, "CONFIG_PATH", tmp_path / "appdata" / "config.json")
+
+    assert config.load_config()["business_name"] == "Old Settings"
+    assert legacy.exists()
+
+    legacy.write_text(json.dumps({"business_name": "Changed Later"}), encoding="utf-8")
+    assert config.load_config()["business_name"] == "Old Settings"
+
+
+def test_copy_legacy_file_does_not_overwrite(tmp_path):
+    old, new = tmp_path / "old.txt", tmp_path / "new.txt"
+    old.write_text("old")
+    new.write_text("new")
+
+    assert config.copy_legacy_file(old, new) is False
+    assert new.read_text() == "new"
+    assert config.copy_legacy_file(tmp_path / "missing.txt", tmp_path / "other.txt") is False

@@ -2,9 +2,10 @@ import sqlite3
 from contextlib import closing
 from datetime import datetime
 
-from app.config import BASE_DIR
+from app.config import BASE_DIR, DATA_DIR, copy_legacy_file
 
-HISTORY_PATH = BASE_DIR / "report_history.db"
+HISTORY_PATH = DATA_DIR / "report_history.db"
+LEGACY_HISTORY_PATH = BASE_DIR / "report_history.db"
 
 SENT = "sent"
 FAILED = "failed"
@@ -34,6 +35,8 @@ CREATE TABLE IF NOT EXISTS reports (
 
 
 def _connect():
+    copy_legacy_file(LEGACY_HISTORY_PATH, HISTORY_PATH)
+    HISTORY_PATH.parent.mkdir(parents=True, exist_ok=True)
     connection = sqlite3.connect(HISTORY_PATH)
     connection.row_factory = sqlite3.Row
     connection.execute(SCHEMA)
