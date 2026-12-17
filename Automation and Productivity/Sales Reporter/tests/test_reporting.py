@@ -49,7 +49,7 @@ def test_load_sales_data_missing_columns(tmp_path):
     file_path = tmp_path / "invalid.csv"
     pd.DataFrame({"item_name": ["Unga"]}).to_csv(file_path, index=False)
 
-    with pytest.raises(ValueError, match="Missing CSV columns"):
+    with pytest.raises(ValueError, match="Missing columns in the sales file"):
         load_sales_data(file_path)
 
 
@@ -178,7 +178,7 @@ def test_load_sales_data_reports_unreadable_dates(tmp_path):
 
 
 def test_load_sales_data_requires_date_column_to_exist(dated_csv):
-    with pytest.raises(ValueError, match="Missing CSV columns: Date"):
+    with pytest.raises(ValueError, match="Missing columns in the sales file: Date"):
         load_sales_data(dated_csv, DATED_MAPPING, "Date")
 
 
@@ -227,3 +227,80 @@ def test_load_sales_data_reads_iso_dates_year_month_day(tmp_path):
 
     assert df["date"].dt.date.iloc[0] == date(2026, 11, 7)
     assert df["date"].dt.date.iloc[1] == date(2026, 11, 7)
+
+
+from datetime import datetime
+
+from app.reporting import read_sales_file, read_column_names, is_supported_sales_file
+
+
+def write_xlsx(path, frame, sheet_name="Sales"):
+    frame.to_excel(path, sheet_name=sheet_name, index=False, engine="openpyxl")
+    return path
+
+
+def test_xlsx_report_matches_csv_report(sample_data, tmp_path):
+    csv_path = tmp_path / "sales.csv"
+    sample_data.to_csv(csv_path, index=False)
+    xlsx_path = write_xlsx(tmp_path / "sales.xlsx", sample_data)
+
+    csv_report = generate_sales_report(csv_path)
+    xlsx_report = generate_sales_report(xlsx_path)
+
+    assert xlsx_report["metrics"] == csv_report["metrics"]
+    assert list(xlsx_report["low_stock"].index) == list(csv_report["low_stock"].index)
+
+
+def test_xlsx_uses_first_sheet(sample_data, tmp_path):
+    path = tmp_path / "book.xlsx"
+    with pd.ExcelWriter(path, engine="openpyxl") as writer:
+        sample_data.to_excel(writer, sheet_name="Sales", index=False)
+        pd.DataFrame({"note": ["ignore me"]}).to_excel(writer, sheet_name="Notes", index=False)
+
+    assert read_column_names(path) == REQUIRED_COLUMNS
+
+
+def test_xlsx_with_real_excel_dates_and_custom_headings(tmp_path):
+    frame = pd.DataFrame({
+        "Receipt": ["R1", "R2", "R3"],
+        "Product": ["Unga", "Milk", "Unga"],
+        "Qty": [3, 2, 5],
+        "Price": [180, 70, 180],
+        "Stock": [12, 8, 9],
+        "Reorder": [10, 10, 10],
+        "Sale Date": [datetime(2026, 11, 7), datetime(2026, 12, 16), datetime(2026, 12, 17)],
+    })
+    path = write_xlsx(tmp_path / "dated.xlsx", frame)
+    mapping = {"transaction_id": "Receipt", "item_name": "Product", "quantity_sold": "Qty",
+               "price": "Price", "stock_on_hand": "Stock", "restock_level": "Reorder"}
+
+    report = generate_sales_report(path, mapping, "Sale Date", (date(2026, 11, 7), date(2026, 11, 7)))
+
+    assert report["metrics"]["total_revenue"] == 540
+    assert report["metrics"]["total_transactions"] == 1
+
+
+def test_xlsx_numeric_headings_become_text(tmp_path):
+    path = write_xlsx(tmp_path / "numbers.xlsx", pd.DataFrame({2026: [1], "item": ["Unga"]}))
+
+    assert read_column_names(path) == ["2026", "item"]
+
+
+def test_read_sales_file_rejects_other_formats(tmp_path):
+    path = tmp_path / "sales.xls"
+    path.write_bytes(b"not really excel")
+
+    with pytest.raises(ValueError, match="Use a .csv or .xlsx sales file"):
+        read_sales_file(path)
+
+
+def test_empty_xlsx_has_no_headings(tmp_path):
+    path = write_xlsx(tmp_path / "empty.xlsx", pd.DataFrame())
+
+    with pytest.raises(ValueError, match="no column headings"):
+        read_column_names(path)
+
+
+@pytest.mark.parametrize("name,expected", [("sales.csv", True), ("Sales.XLSX", True), ("sales.xls", False), ("sales.txt", False), ("", False)])
+def test_is_supported_sales_file(name, expected):
+    assert is_supported_sales_file(name) is expected

@@ -92,7 +92,7 @@ def validate_config(config):
 
     sales_file = config.get("sales_file", "")
     if not isinstance(sales_file, str) or not sales_file.strip() or not resolve_sales_file_path(sales_file).is_file():
-        errors.append("Sales CSV file does not exist.")
+        errors.append("Sales file does not exist.")
 
     currency = config.get("currency")
     if not isinstance(currency, str) or not currency.strip():

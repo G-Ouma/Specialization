@@ -1,5 +1,4 @@
 import sys
-import pandas as pd
 from PySide6.QtCore import QDate
 from PySide6.QtWidgets import QApplication, QMainWindow, QWidget, QHBoxLayout, QVBoxLayout, QGridLayout, QLabel, QListWidget, QStackedWidget, QPushButton, QFrame, QLineEdit, QComboBox, QFileDialog, QDateEdit, QScrollArea
 from dotenv import load_dotenv
@@ -9,7 +8,7 @@ from app.email_service import describe_email_error
 from app.email_settings_page import EmailSettingsPage
 from app.report_history_page import ReportHistoryPage
 from app.report_job import send_report_now
-from app.reporting import generate_sales_report, period_range, PERIODS, ALL_DATA, CUSTOM_RANGE
+from app.reporting import generate_sales_report, period_range, read_column_names, is_supported_sales_file, PERIODS, ALL_DATA, CUSTOM_RANGE
 
 COLUMN_FIELDS = [
     ("transaction_id", "Transaction ID"),
@@ -386,10 +385,11 @@ class SalesReporterWindow(QMainWindow):
 
         heading = QLabel("Sales Data")
         heading.setStyleSheet("font-size: 24px; font-weight: bold;")
-        description = QLabel("Select the CSV file containing your sales records, then match each field to a column heading.")
+        description = QLabel("Select the CSV or Excel (.xlsx) file containing your sales records, then match each field to a column heading. For Excel, the first sheet is used.")
+        description.setWordWrap(True)
 
         self.sales_file_input = QLineEdit()
-        self.sales_file_input.setPlaceholderText("Select your sales CSV file")
+        self.sales_file_input.setPlaceholderText("Select your sales file (.csv or .xlsx)")
         self.sales_file_input.textEdited.connect(lambda _: self.save_sales_button.setEnabled(True))
         self.sales_file_status = QLabel("")
         self.sales_file_status.setWordWrap(True)
@@ -439,11 +439,8 @@ class SalesReporterWindow(QMainWindow):
         return page
 
     def load_column_options(self, file_path, auto_match_date=False):
-        """Fill each column dropdown with the CSV's headings and select the saved or matching one."""
-        path = resolve_sales_file_path(file_path)
-        columns = pd.read_csv(path, nrows=0).columns.tolist()
-        if not columns:
-            raise ValueError("The CSV file has no column headings.")
+        """Fill each column dropdown with the file's headings and select the saved or matching one."""
+        columns = read_column_names(resolve_sales_file_path(file_path))
 
         config = load_config()
         saved_mapping = config.get("column_mapping", {})
@@ -466,21 +463,21 @@ class SalesReporterWindow(QMainWindow):
         return columns
 
     def browse_sales_file(self):
-        file_path, _ = QFileDialog.getOpenFileName(self, "Select Sales CSV", "", "CSV Files (*.csv)")
+        file_path, _ = QFileDialog.getOpenFileName(self, "Select Sales File", "", "Sales files (*.csv *.xlsx);;CSV files (*.csv);;Excel workbooks (*.xlsx)")
         if file_path:
             try:
                 self.sales_file_input.setText(file_path)
                 columns = self.load_column_options(file_path, auto_match_date=True)
                 self.save_sales_button.setEnabled(True)
-                self.sales_file_status.setText(f"Found {len(columns)} CSV columns. Map each field to the correct heading.")
+                self.sales_file_status.setText(f"Found {len(columns)} columns. Map each field to the correct heading.")
 
             except Exception as error:
-                self.sales_file_status.setText(f"Could not read CSV file: {error}")
+                self.sales_file_status.setText(f"Could not read the sales file: {error}")
 
     def save_sales_file(self):
         file_path = self.sales_file_input.text().strip()
-        if not file_path or not file_path.lower().endswith(".csv"):
-            self.sales_file_status.setText("Please select a valid CSV file.")
+        if not file_path or not is_supported_sales_file(file_path):
+            self.sales_file_status.setText("Please select a .csv or .xlsx sales file.")
             return
         if not resolve_sales_file_path(file_path).is_file():
             self.sales_file_status.setText("The selected file does not exist.")
@@ -490,7 +487,7 @@ class SalesReporterWindow(QMainWindow):
             try:
                 self.load_column_options(file_path, auto_match_date=True)
             except Exception as error:
-                self.sales_file_status.setText(f"Could not read CSV file: {error}")
+                self.sales_file_status.setText(f"Could not read the sales file: {error}")
                 return
 
         mapping = {field: selector.currentText() for field, selector in self.column_selectors.items()}

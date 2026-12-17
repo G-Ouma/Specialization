@@ -123,7 +123,7 @@ def test_validate_config_rejects_missing_csv(tmp_path):
 
     errors = config.validate_config(settings)
 
-    assert "Sales CSV file does not exist." in errors
+    assert "Sales file does not exist." in errors
 
 
 def test_validate_config_rejects_missing_column_mapping(tmp_path):
