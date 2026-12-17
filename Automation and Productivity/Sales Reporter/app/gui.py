@@ -1,7 +1,12 @@
 import sys
 import pandas as pd
 from PySide6.QtWidgets import QApplication, QMainWindow, QWidget, QHBoxLayout, QVBoxLayout, QGridLayout, QLabel, QListWidget, QStackedWidget, QPushButton, QFrame, QLineEdit, QComboBox, QFileDialog
+from dotenv import load_dotenv
+from app.background import BackgroundTask
 from app.config import load_config, resolve_sales_file_path, save_config
+from app.email_service import describe_email_error
+from app.email_settings_page import EmailSettingsPage
+from app.report_job import send_report_now
 from app.reporting import generate_sales_report
 
 COLUMN_FIELDS = [
@@ -37,8 +42,11 @@ class SalesReporterWindow(QMainWindow):
         self.pages.addWidget(self.business_settings_page)
         self.sales_data_page = self.create_sales_data_page()
         self.pages.addWidget(self.sales_data_page)
+        self.email_settings_page = EmailSettingsPage()
+        self.pages.addWidget(self.email_settings_page)
+        self.send_task = None
 
-        for name in ["Email Settings", "Report History"]:
+        for name in ["Report History"]:
             page = QWidget()
             page_layout = QVBoxLayout(page)
             heading = QLabel(name)
@@ -103,7 +111,8 @@ class SalesReporterWindow(QMainWindow):
             QLabel#metricValue {{ color: {text}; font-size: 23px; font-weight: bold; }}
             QPushButton {{ background: #3B82F6; color: white; padding: 9px 18px; border: none; border-radius: 5px; }}
             QPushButton:hover {{ background: #2563EB; }}
-            QLineEdit, QComboBox {{ background: {surface}; color: {text}; border: 1px solid {border}; border-radius: 5px; padding: 10px; font-size: 14px; }}
+            QPushButton:disabled {{ background: {border}; color: {muted}; }}
+            QLineEdit, QComboBox, QSpinBox {{ background: {surface}; color: {text}; border: 1px solid {border}; border-radius: 5px; padding: 10px; font-size: 14px; }}
             QComboBox QAbstractItemView {{ background: {surface}; color: {text}; selection-background-color: #3B82F6; selection-color: white; }}
         """)
 
@@ -156,9 +165,19 @@ class SalesReporterWindow(QMainWindow):
         self.dashboard_error.setWordWrap(True)
         layout.addWidget(self.dashboard_error)
 
+        buttons = QHBoxLayout()
         refresh_button = QPushButton("Refresh Dashboard")
         refresh_button.clicked.connect(self.refresh_dashboard)
-        layout.addWidget(refresh_button)
+        self.send_report_button = QPushButton("Send Report Now")
+        self.send_report_button.clicked.connect(self.send_report)
+        buttons.addWidget(refresh_button)
+        buttons.addWidget(self.send_report_button)
+        buttons.addStretch()
+        layout.addLayout(buttons)
+
+        self.send_status = QLabel()
+        self.send_status.setWordWrap(True)
+        layout.addWidget(self.send_status)
         layout.addStretch()
 
         return page
@@ -180,6 +199,33 @@ class SalesReporterWindow(QMainWindow):
             for label in self.metric_labels.values():
                 label.setText("—")
             self.dashboard_error.setText(f"Could not load sales data: {error}")
+
+    def send_report(self):
+        config = load_config()
+        self.send_report_button.setEnabled(False)
+        self.send_status.setText("Sending report...")
+
+        self.send_task = BackgroundTask(send_report_now, config, parent=self)
+        self.send_status.setStyleSheet("")
+        self.send_task.succeeded.connect(lambda recipients: self.send_status.setText(f"Report sent to {', '.join(recipients)}."))
+        self.send_task.failed.connect(lambda error: self.show_send_error(error, config))
+        self.send_task.finished.connect(lambda: self.send_report_button.setEnabled(True))
+        self.send_task.start()
+
+    def show_send_error(self, error, config):
+        if isinstance(error, ValueError):
+            message = f"{error}\nCheck the Email Settings and Sales Data pages."
+        else:
+            message = describe_email_error(error, config.get("smtp_host", ""), config.get("smtp_port", ""))
+        self.send_status.setStyleSheet("color: #DC2626;")
+        self.send_status.setText(f"Report not sent.\n{message}")
+
+    def closeEvent(self, event):
+        # Let a send or connection test finish so Qt doesn't destroy a running thread.
+        for task in (self.send_task, self.email_settings_page.test_task):
+            if task is not None and task.isRunning():
+                task.wait()
+        super().closeEvent(event)
 
     def create_business_settings_page(self):
         page = QWidget()
@@ -369,6 +415,7 @@ class SalesReporterWindow(QMainWindow):
         self.refresh_dashboard()
 
 def run_app():
+    load_dotenv()
     app = QApplication(sys.argv)
     window = SalesReporterWindow()
     window.show()

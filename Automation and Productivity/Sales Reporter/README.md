@@ -3,7 +3,7 @@
 A Python tool that turns a sales CSV into a daily business summary. It has two parts:
 
 - **Desktop app** (PySide6): a dashboard with live sales metrics, business settings, sales file selection and a Light/Dark theme.
-- **Email report** (`main.py`): builds the same summary and emails it as a formatted HTML report.
+- **Email report**: builds the same summary and emails it as a formatted HTML report, either from the app's **Send Report Now** button or with `python main.py`.
 
 It is designed for small retailers and distributors who currently calculate sales performance and check stock levels manually.
 
@@ -57,7 +57,7 @@ The screenshots below show a successful run of the script and the formatted emai
 3. It calculates revenue, transaction count and product sales totals.
 4. It checks the latest stock value recorded for each product.
 5. It creates a plain-text and HTML email report.
-6. It connects to Gmail using SMTP with STARTTLS and sends the report to the configured recipient.
+6. It connects to the mail server (Gmail by default) over STARTTLS or SSL and sends the report to the configured recipients.
 
 ## Input format
 
@@ -113,10 +113,10 @@ The window has a sidebar with these pages:
 
 | Page | What it does |
 |---|---|
-| Dashboard | Shows total revenue, transaction count, top-selling item and number of low-stock products. **Refresh Dashboard** re-reads the CSV. If the file cannot be read, the error is shown under the cards. |
+| Dashboard | Shows total revenue, transaction count, top-selling item and number of low-stock products. **Refresh Dashboard** re-reads the CSV. If the file cannot be read, the error is shown under the cards. **Send Report Now** emails the report in the background, so the window stays usable, and shows who it went to or what went wrong. |
 | Business Settings | Sets the business name and reporting currency (KES, USD, EUR, GBP, TZS, UGX, ZAR). Saving updates the dashboard. |
 | Sales Data | **Browse** picks a CSV file and lists its column headings in a dropdown for each required field. Matching headings are selected for you. **Save Sales Data Settings** checks that every field has its own column, then saves the file and mapping for the dashboard and email report. |
-| Email Settings | Placeholder, not built yet. |
+| Email Settings | Sender, one or more recipients (separated by commas), SMTP host, port, security and an optional SMTP username. The App Password is saved in your computer's credential store, never in `config.json`. **Test Connection** logs in to the mail server without sending anything, and explains the problem in plain words if it fails. |
 | Report History | Placeholder, not built yet. |
 
 The **Appearance** dropdown at the bottom of the sidebar switches between Light and Dark themes. The choice is saved.
@@ -131,7 +131,7 @@ Settings live in `config.json` in the `Sales Reporter` folder. The file is creat
     "sales_file": "data/sales.csv",
     "currency": "KES",
     "sender_email": "your_email@gmail.com",
-    "recipient_email": "recipient@example.com",
+    "recipient_email": "owner@example.com, manager@example.com",
     "smtp_host": "smtp.gmail.com",
     "smtp_port": 587,
     "smtp_username": "",
@@ -150,6 +150,7 @@ Settings live in `config.json` in the `Sales Reporter` folder. The file is creat
 
 - `sales_file` can be relative to the `Sales Reporter` folder or an absolute path.
 - `column_mapping` maps each field the report needs to the heading used in your CSV. The Sales Data page sets it for you.
+- `recipient_email` takes one address or several separated by commas.
 - `smtp_username` is only needed when it differs from `sender_email`. `smtp_security` is `STARTTLS` or `SSL`.
 
 The email report checks this file before sending and stops with a list of problems if, for example, an email address is invalid or the sales file does not exist.
@@ -160,7 +161,7 @@ The email report needs an SMTP password. For Gmail this is an App Password: enab
 
 The report looks for the password in two places, in this order:
 
-1. **The system keyring** (Windows Credential Manager, macOS Keychain or the Linux Secret Service), stored under the service name `SalesReporter` and your SMTP username (or sender email). To store it without leaving it in your shell history:
+1. **The system keyring** (Windows Credential Manager, macOS Keychain or the Linux Secret Service), stored under the service name `SalesReporter` and your SMTP username (or sender email). The easiest way to save it is the **App password** field on the Email Settings page. From a terminal, without leaving it in your shell history:
 
    ```powershell
    python -c "import getpass; from app.credentials import save_password; save_password('your_email@gmail.com', getpass.getpass('App Password: '))"
@@ -176,15 +177,15 @@ Never commit the `.env` file or publish an App Password. Use placeholder values 
 
 ## Send the email report
 
-Update the sales CSV and set `sender_email` and `recipient_email` in `config.json`, then run:
+Set up the Email Settings page first. Then click **Send Report Now** on the Dashboard, or run this from the `Sales Reporter` folder:
 
 ```powershell
 python main.py
 ```
 
-The script validates the configuration, calculates the report and sends it to the configured recipient. On successful delivery, it prints a confirmation message and the recipient address.
+Both validate the configuration, calculate the report and send it to the configured recipients. The script prints the recipient addresses when delivery succeeds.
 
-**Important:** Running the script sends a real email. Configure and verify the recipient before executing it.
+**Important:** Both send a real email. Configure and verify the recipient before executing it.
 
 ## Running the tests
 
@@ -219,8 +220,8 @@ Without them, collecting `test_gui.py` fails with `ImportError: libEGL.so.1: can
 
 ## Current scope and limitations
 
-- The email report is generated when the script is run manually. It cannot be sent from the desktop app yet.
-- The Email Settings and Report History pages are placeholders. Email settings are edited in `config.json` for now.
+- Reports are sent only when you click **Send Report Now** or run the script.
+- The Report History page is a placeholder.
 - Automatic daily scheduling with Windows Task Scheduler is not implemented yet.
 - Input is currently read from a CSV file.
 - Email delivery depends on Gmail authentication and recipient mail-server handling; inbox placement is not guaranteed.
@@ -231,10 +232,9 @@ Without them, collecting `test_gui.py` fails with `ImportError: libEGL.so.1: can
 - Schedule daily or weekly report delivery.
 - Add weekly and monthly summaries.
 - Track historical sales and trends.
-- Support multiple recipients.
 - Add report attachments or dashboard exports.
 - Improve input validation and delivery logging.
 
 ---
 
-**Project status:** CSV analysis, email delivery and the desktop dashboard are implemented. Email settings, report history, sending from the app and automatic scheduling are planned.
+**Project status:** CSV analysis, the desktop dashboard, email settings and sending from the app are implemented. Report history and automatic scheduling are planned.
