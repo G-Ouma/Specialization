@@ -15,7 +15,7 @@ It is designed for small retailers and distributors who currently calculate sale
 - Checks each product's latest recorded stock against its restock level.
 - Builds an HTML email with sales metrics and inventory alerts.
 - Sends the report through Gmail SMTP, or any SMTP server using STARTTLS or SSL.
-- Shows the key metrics in a desktop dashboard that refreshes from the sales file.
+- Shows the key metrics in a desktop dashboard that refreshes from the sales file, with charts of revenue by day (or month) and the top 5 items by revenue.
 
 ## Example results
 

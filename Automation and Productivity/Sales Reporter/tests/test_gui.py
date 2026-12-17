@@ -378,3 +378,44 @@ def test_business_settings_shows_data_folder(app):
 
     assert str(config.CONFIG_PATH.parent) in window.business_settings_page.data_folder_label.text()
     window.close()
+
+
+def test_dashboard_charts_show_sales_for_the_period(app, tmp_path):
+    use_dated_csv(tmp_path, period="This month" if date.today().day > 1 else "All data")
+    window = SalesReporterWindow()
+    dashboard = window.dashboard_page
+
+    dashboard.period_selector.setCurrentText("All data")
+
+    assert dashboard.top_items_chart.items() == ["Unga", "Bread", "Milk"]
+    assert dashboard.trend_chart.title_label.text() == "Revenue by Month"
+    assert not dashboard.trend_chart.view.isHidden()
+
+    dashboard.period_selector.setCurrentText("Today")
+
+    assert dashboard.top_items_chart.items() == ["Bread"]
+    assert dashboard.trend_chart.title_label.text() == "Revenue by Day"
+    assert dashboard.trend_chart.labels == [date.today().strftime("%d %b")]
+    window.close()
+
+
+def test_dashboard_trend_chart_asks_for_a_date_column(app):
+    window = SalesReporterWindow()
+
+    assert window.dashboard_page.trend_chart.view.isHidden()
+    assert "Choose a date column" in window.dashboard_page.trend_chart.empty_label.text()
+    assert window.dashboard_page.top_items_chart.items()[0] == "Unga"
+    window.close()
+
+
+def test_appearance_dropdown_is_readable_on_the_sidebar(app):
+    window = SalesReporterWindow()
+
+    for theme in ("Light", "Dark"):
+        window.theme_selector.setCurrentText(theme)
+        # The dropdown sits on the dark sidebar in both themes, so it needs light text on its own background.
+        assert "QComboBox#themeSelector" in window.styleSheet()
+        window.theme_selector.ensurePolished()
+        assert window.theme_selector.palette().color(window.theme_selector.foregroundRole()).name() == "#ffffff"
+    assert window.theme_selector.parentWidget().objectName() == "sidebar"
+    window.close()

@@ -5,6 +5,8 @@ from PySide6.QtWidgets import QLabel
 ACCENT = "#3B82F6"
 ACCENT_HOVER = "#2563EB"
 SIDEBAR = "#25364B"
+SIDEBAR_CONTROL = "#34485F"
+SIDEBAR_MUTED = "#B6C2D1"
 ERROR = "#DC2626"
 
 PALETTES = {
@@ -36,6 +38,10 @@ def build_stylesheet(theme):
         QLineEdit, QComboBox, QSpinBox, QDateEdit {{ background: {surface}; color: {text}; border: 1px solid {border}; border-radius: 5px; padding: 10px; font-size: 14px; }}
         QComboBox QAbstractItemView {{ background: {surface}; color: {text}; selection-background-color: {ACCENT}; selection-color: white; }}
         QTableWidget {{ background: {surface}; color: {text}; border: 1px solid {border}; border-radius: 5px; gridline-color: {border}; selection-background-color: {ACCENT}; selection-color: white; }}
+        QWidget#sidebar {{ background: {SIDEBAR}; }}
+        QLabel#sidebarLabel {{ color: {SIDEBAR_MUTED}; background: transparent; padding: 8px 22px 4px; font-size: 12px; }}
+        QComboBox#themeSelector {{ background: {SIDEBAR_CONTROL}; color: white; border: 1px solid #4B6280; padding: 8px 10px; }}
+        QComboBox#themeSelector QAbstractItemView {{ background: {SIDEBAR_CONTROL}; color: white; selection-background-color: {ACCENT}; selection-color: white; }}
         QHeaderView::section {{ background: {background}; color: {muted}; border: none; border-bottom: 1px solid {border}; padding: 6px; font-weight: bold; }}
     """
 

@@ -1,6 +1,7 @@
 import sys
 
 from dotenv import load_dotenv
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QApplication, QMainWindow, QWidget, QHBoxLayout, QVBoxLayout, QLabel, QListWidget, QStackedWidget, QFrame, QComboBox, QScrollArea
 
 from app.config import load_config, save_config
@@ -9,7 +10,7 @@ from app.pages.dashboard import DashboardPage
 from app.pages.email_settings import EmailSettingsPage
 from app.pages.report_history import ReportHistoryPage
 from app.pages.sales_data import SalesDataPage
-from app.theme import SIDEBAR, build_stylesheet, palette
+from app.theme import ACCENT, SIDEBAR_CONTROL, build_stylesheet, palette
 
 PAGE_NAMES = ["Dashboard", "Business Settings", "Sales Data", "Email Settings", "Report History"]
 
@@ -42,7 +43,7 @@ class SalesReporterWindow(QMainWindow):
         self.dashboard_page.report_finished.connect(self.report_history_page.refresh)
 
         self.pages = QStackedWidget()
-        for page in (self.dashboard_page, self.business_settings_page, scrollable(self.sales_data_page), self.email_settings_page, self.report_history_page):
+        for page in (scrollable(self.dashboard_page), self.business_settings_page, scrollable(self.sales_data_page), self.email_settings_page, self.report_history_page):
             self.pages.addWidget(page)
 
         self.navigation = QListWidget()
@@ -54,6 +55,10 @@ class SalesReporterWindow(QMainWindow):
 
         theme = load_config().get("theme", "Light")
         self.theme_selector = QComboBox()
+        self.theme_selector.setObjectName("themeSelector")
+        # The popup list ignores the window stylesheet on some platforms (Windows), so style it directly.
+        self.theme_selector.view().setStyleSheet(f"background: {SIDEBAR_CONTROL}; color: white; selection-background-color: {ACCENT}; selection-color: white;")
+        self.theme_selector.view().parentWidget().setStyleSheet(f"background: {SIDEBAR_CONTROL};")
         self.theme_selector.addItems(["Light", "Dark"])
         self.theme_selector.setCurrentText(theme)
         self.theme_selector.currentTextChanged.connect(self.change_theme)
@@ -70,16 +75,22 @@ class SalesReporterWindow(QMainWindow):
         self.dashboard_page.refresh()
 
     def create_sidebar(self):
+        # Colours live in the theme stylesheet (QWidget#sidebar, QComboBox#themeSelector). A plain
+        # setStyleSheet here would also paint the dropdown sidebar-blue, hiding its dark text.
         sidebar = QWidget()
+        sidebar.setObjectName("sidebar")
+        sidebar.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         sidebar.setFixedWidth(210)
-        sidebar.setStyleSheet(f"background: {SIDEBAR};")
         sidebar_layout = QVBoxLayout(sidebar)
-        sidebar_layout.setContentsMargins(0, 0, 0, 10)
+        sidebar_layout.setContentsMargins(0, 0, 0, 12)
         sidebar_layout.addWidget(self.navigation, 1)
         appearance_label = QLabel("Appearance")
-        appearance_label.setStyleSheet("color: white; padding: 8px 10px;")
+        appearance_label.setObjectName("sidebarLabel")
         sidebar_layout.addWidget(appearance_label)
-        sidebar_layout.addWidget(self.theme_selector)
+        theme_row = QHBoxLayout()
+        theme_row.setContentsMargins(12, 0, 12, 0)
+        theme_row.addWidget(self.theme_selector)
+        sidebar_layout.addLayout(theme_row)
         return sidebar
 
     def page_shown(self, index):
@@ -94,7 +105,9 @@ class SalesReporterWindow(QMainWindow):
 
     def apply_theme(self, theme):
         self.setStyleSheet(build_stylesheet(theme))
-        self.business_settings_page.apply_theme(palette(theme))
+        colors = palette(theme)
+        self.business_settings_page.apply_theme(colors)
+        self.dashboard_page.apply_theme(colors)
 
     def closeEvent(self, event):
         # Let a send or connection test finish so Qt doesn't destroy a running thread.
