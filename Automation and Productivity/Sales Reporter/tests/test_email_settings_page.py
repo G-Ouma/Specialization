@@ -165,7 +165,7 @@ def test_window_shows_email_settings_page(app):
 def test_send_report_now_runs_in_background(app, monkeypatch):
     threads = []
 
-    def fake_send(config):
+    def fake_send(config, **kwargs):
         threads.append(threading.current_thread() is threading.main_thread())
         return ["owner@example.com", "manager@example.com"]
 
@@ -184,7 +184,7 @@ def test_send_report_now_runs_in_background(app, monkeypatch):
 
 
 def test_send_report_now_shows_setup_errors(app, monkeypatch):
-    def fail(config):
+    def fail(config, **kwargs):
         raise ValueError("Invalid sender email.")
 
     monkeypatch.setattr(gui, "send_report_now", fail)
@@ -198,7 +198,7 @@ def test_send_report_now_shows_setup_errors(app, monkeypatch):
 
 
 def test_send_report_now_explains_connection_errors(app, monkeypatch):
-    def fail(config):
+    def fail(config, **kwargs):
         raise ConnectionRefusedError()
 
     monkeypatch.setattr(gui, "send_report_now", fail)

@@ -1,13 +1,14 @@
 import sys
 import pandas as pd
-from PySide6.QtWidgets import QApplication, QMainWindow, QWidget, QHBoxLayout, QVBoxLayout, QGridLayout, QLabel, QListWidget, QStackedWidget, QPushButton, QFrame, QLineEdit, QComboBox, QFileDialog
+from PySide6.QtCore import QDate
+from PySide6.QtWidgets import QApplication, QMainWindow, QWidget, QHBoxLayout, QVBoxLayout, QGridLayout, QLabel, QListWidget, QStackedWidget, QPushButton, QFrame, QLineEdit, QComboBox, QFileDialog, QDateEdit, QScrollArea
 from dotenv import load_dotenv
 from app.background import BackgroundTask
 from app.config import load_config, resolve_sales_file_path, save_config
 from app.email_service import describe_email_error
 from app.email_settings_page import EmailSettingsPage
 from app.report_job import send_report_now
-from app.reporting import generate_sales_report
+from app.reporting import generate_sales_report, period_range, PERIODS, ALL_DATA, CUSTOM_RANGE
 
 COLUMN_FIELDS = [
     ("transaction_id", "Transaction ID"),
@@ -17,6 +18,16 @@ COLUMN_FIELDS = [
     ("stock_on_hand", "Stock on Hand"),
     ("restock_level", "Restock Level"),
 ]
+NO_DATE_COLUMN = "(No date column)"
+
+
+def scrollable(page):
+    """Wrap a page so it scrolls instead of cutting off content on small windows."""
+    area = QScrollArea()
+    area.setWidgetResizable(True)
+    area.setFrameShape(QFrame.Shape.NoFrame)
+    area.setWidget(page)
+    return area
 
 
 class SalesReporterWindow(QMainWindow):
@@ -41,7 +52,7 @@ class SalesReporterWindow(QMainWindow):
         self.pages.addWidget(self.dashboard_page)
         self.pages.addWidget(self.business_settings_page)
         self.sales_data_page = self.create_sales_data_page()
-        self.pages.addWidget(self.sales_data_page)
+        self.pages.addWidget(scrollable(self.sales_data_page))
         self.email_settings_page = EmailSettingsPage()
         self.pages.addWidget(self.email_settings_page)
         self.send_task = None
@@ -101,7 +112,7 @@ class SalesReporterWindow(QMainWindow):
 
         self.setStyleSheet(f"""
             QWidget {{ color: {text}; }}
-            QMainWindow, QStackedWidget {{ background: {background}; }}
+            QMainWindow, QStackedWidget, QScrollArea, QScrollArea > QWidget > QWidget {{ background: {background}; }}
             QListWidget {{ background: #25364B; color: white; border: none; padding: 12px; font-size: 14px; }}
             QListWidget::item {{ padding: 14px 10px; border-radius: 5px; }}
             QListWidget::item:selected {{ background: #3B82F6; }}
@@ -112,7 +123,7 @@ class SalesReporterWindow(QMainWindow):
             QPushButton {{ background: #3B82F6; color: white; padding: 9px 18px; border: none; border-radius: 5px; }}
             QPushButton:hover {{ background: #2563EB; }}
             QPushButton:disabled {{ background: {border}; color: {muted}; }}
-            QLineEdit, QComboBox, QSpinBox {{ background: {surface}; color: {text}; border: 1px solid {border}; border-radius: 5px; padding: 10px; font-size: 14px; }}
+            QLineEdit, QComboBox, QSpinBox, QDateEdit {{ background: {surface}; color: {text}; border: 1px solid {border}; border-radius: 5px; padding: 10px; font-size: 14px; }}
             QComboBox QAbstractItemView {{ background: {surface}; color: {text}; selection-background-color: #3B82F6; selection-color: white; }}
         """)
 
@@ -132,6 +143,34 @@ class SalesReporterWindow(QMainWindow):
 
         description = QLabel("Overview of your sales performance and inventory.")
         layout.addWidget(description)
+
+        period_row = QHBoxLayout()
+        period_row.addWidget(QLabel("Period"))
+        self.period_selector = QComboBox()
+        self.period_selector.addItems(PERIODS + [CUSTOM_RANGE])
+        saved_period = load_config().get("report_period", ALL_DATA)
+        self.period_selector.setCurrentText(saved_period if saved_period in PERIODS else ALL_DATA)
+        self.period_selector.currentTextChanged.connect(self.change_period)
+        period_row.addWidget(self.period_selector)
+
+        today = QDate.currentDate()
+        self.start_date = QDateEdit(today.addDays(-6))
+        self.end_date = QDateEdit(today)
+        self.range_to_label = QLabel("to")
+        for date_edit in (self.start_date, self.end_date):
+            date_edit.setCalendarPopup(True)
+            date_edit.setDisplayFormat("dd MMM yyyy")
+            date_edit.dateChanged.connect(lambda _: self.refresh_dashboard())
+        period_row.addWidget(self.start_date)
+        period_row.addWidget(self.range_to_label)
+        period_row.addWidget(self.end_date)
+        period_row.addStretch()
+        layout.addLayout(period_row)
+
+        self.period_label = QLabel()
+        self.period_label.setWordWrap(True)
+        layout.addWidget(self.period_label)
+        self.show_custom_range(False)
 
         grid = QGridLayout()
         grid.setSpacing(15)
@@ -182,12 +221,55 @@ class SalesReporterWindow(QMainWindow):
 
         return page
 
+    def show_custom_range(self, visible):
+        for widget in (self.start_date, self.range_to_label, self.end_date):
+            widget.setVisible(visible)
+
+    def change_period(self, period):
+        self.show_custom_range(period == CUSTOM_RANGE)
+        if period in PERIODS:
+            config = load_config()
+            config["report_period"] = period
+            save_config(config)
+        self.refresh_dashboard()
+
+    def update_period_controls(self, config):
+        has_date_column = bool(config.get("date_column"))
+        self.period_selector.setEnabled(has_date_column)
+        if not has_date_column:
+            self.show_custom_range(False)
+        else:
+            self.show_custom_range(self.period_selector.currentText() == CUSTOM_RANGE)
+
+    def selected_period(self, config):
+        """Return (period name or None, custom range or None) for the dashboard's current choice."""
+        if not config.get("date_column"):
+            return None, None
+
+        period = self.period_selector.currentText()
+        if period != CUSTOM_RANGE:
+            return period, None
+
+        start, end = self.start_date.date().toPython(), self.end_date.date().toPython()
+        if start > end:
+            raise ValueError("The start date is after the end date.")
+        return None, (start, end)
+
     def refresh_dashboard(self):
         try:
             config = load_config()
+            self.update_period_controls(config)
+            period, custom_range = self.selected_period(config)
+            date_range = custom_range or (period_range(period) if period else None)
+
             file_path = resolve_sales_file_path(config["sales_file"])
-            report = generate_sales_report(file_path, config["column_mapping"])
+            report = generate_sales_report(file_path, config["column_mapping"], config.get("date_column") or None, date_range)
             metrics = report["metrics"]
+
+            if config.get("date_column"):
+                self.period_label.setText(f"Showing {report.get('period', '')}.")
+            else:
+                self.period_label.setText("Showing all sales in the file. Choose a date column on the Sales Data page to filter by date.")
 
             self.metric_labels["revenue"].setText(f'{config["currency"]} {metrics["total_revenue"]:,.2f}')
             self.metric_labels["transactions"].setText(f'{metrics["total_transactions"]:,}')
@@ -198,14 +280,21 @@ class SalesReporterWindow(QMainWindow):
         except Exception as error:
             for label in self.metric_labels.values():
                 label.setText("—")
+            self.period_label.clear()
             self.dashboard_error.setText(f"Could not load sales data: {error}")
 
     def send_report(self):
         config = load_config()
+        try:
+            period, custom_range = self.selected_period(config)
+        except ValueError as error:
+            self.show_send_error(error, config)
+            return
+
         self.send_report_button.setEnabled(False)
         self.send_status.setText("Sending report...")
 
-        self.send_task = BackgroundTask(send_report_now, config, parent=self)
+        self.send_task = BackgroundTask(send_report_now, config, period=period, custom_range=custom_range, parent=self)
         self.send_status.setStyleSheet("")
         self.send_task.succeeded.connect(lambda recipients: self.send_status.setText(f"Report sent to {', '.join(recipients)}."))
         self.send_task.failed.connect(lambda error: self.show_send_error(error, config))
@@ -327,6 +416,12 @@ class SalesReporterWindow(QMainWindow):
             self.column_selectors[field] = selector
             layout.addWidget(selector)
 
+        layout.addWidget(QLabel("Sale Date (optional, lets you report on Today, This week and so on)"))
+        self.date_selector = QComboBox()
+        self.date_selector.addItem(NO_DATE_COLUMN)
+        self.date_selector.currentIndexChanged.connect(lambda _: self.save_sales_button.setEnabled(True))
+        layout.addWidget(self.date_selector)
+
         layout.addWidget(self.save_sales_button)
         layout.addWidget(self.sales_file_status)
         layout.addStretch()
@@ -342,14 +437,15 @@ class SalesReporterWindow(QMainWindow):
 
         return page
 
-    def load_column_options(self, file_path):
+    def load_column_options(self, file_path, auto_match_date=False):
         """Fill each column dropdown with the CSV's headings and select the saved or matching one."""
         path = resolve_sales_file_path(file_path)
         columns = pd.read_csv(path, nrows=0).columns.tolist()
         if not columns:
             raise ValueError("The CSV file has no column headings.")
 
-        saved_mapping = load_config().get("column_mapping", {})
+        config = load_config()
+        saved_mapping = config.get("column_mapping", {})
         for field, selector in self.column_selectors.items():
             selector.clear()
             selector.addItems(columns)
@@ -357,6 +453,13 @@ class SalesReporterWindow(QMainWindow):
             if choice not in columns:
                 choice = field if field in columns else ""
             selector.setCurrentIndex(columns.index(choice) if choice else -1)
+
+        self.date_selector.clear()
+        self.date_selector.addItems([NO_DATE_COLUMN] + columns)
+        date_choice = config.get("date_column", "")
+        if date_choice not in columns:
+            date_choice = next((column for column in columns if "date" in column.lower()), "") if auto_match_date else ""
+        self.date_selector.setCurrentText(date_choice or NO_DATE_COLUMN)
 
         self.loaded_columns_path = file_path
         return columns
@@ -366,7 +469,7 @@ class SalesReporterWindow(QMainWindow):
         if file_path:
             try:
                 self.sales_file_input.setText(file_path)
-                columns = self.load_column_options(file_path)
+                columns = self.load_column_options(file_path, auto_match_date=True)
                 self.save_sales_button.setEnabled(True)
                 self.sales_file_status.setText(f"Found {len(columns)} CSV columns. Map each field to the correct heading.")
 
@@ -384,7 +487,7 @@ class SalesReporterWindow(QMainWindow):
 
         if file_path != self.loaded_columns_path:
             try:
-                self.load_column_options(file_path)
+                self.load_column_options(file_path, auto_match_date=True)
             except Exception as error:
                 self.sales_file_status.setText(f"Could not read CSV file: {error}")
                 return
@@ -395,7 +498,8 @@ class SalesReporterWindow(QMainWindow):
             self.sales_file_status.setText(f"Select a column for: {', '.join(unmapped)}.")
             return
 
-        chosen = list(mapping.values())
+        date_column = "" if self.date_selector.currentText() == NO_DATE_COLUMN else self.date_selector.currentText()
+        chosen = list(mapping.values()) + ([date_column] if date_column else [])
         duplicates = sorted({column for column in chosen if chosen.count(column) > 1})
         if duplicates:
             self.sales_file_status.setText(f"Each field needs its own column. Used more than once: {', '.join(duplicates)}.")
@@ -404,6 +508,7 @@ class SalesReporterWindow(QMainWindow):
         config = load_config()
         config["sales_file"] = file_path
         config["column_mapping"] = mapping
+        config["date_column"] = date_column
         try:
             save_config(config)
         except Exception as error:
