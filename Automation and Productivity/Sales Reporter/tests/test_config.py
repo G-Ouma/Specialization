@@ -453,3 +453,21 @@ def test_copy_legacy_file_does_not_overwrite(tmp_path):
     assert config.copy_legacy_file(old, new) is False
     assert new.read_text() == "new"
     assert config.copy_legacy_file(tmp_path / "missing.txt", tmp_path / "other.txt") is False
+
+
+def test_broken_settings_are_set_aside_so_the_app_can_start():
+    config.CONFIG_PATH.parent.mkdir(parents=True, exist_ok=True)
+    config.CONFIG_PATH.write_text("{ not json", encoding="utf-8")
+
+    backup = config.set_aside_broken_config()
+
+    assert backup.name.startswith("config.broken-")
+    assert backup.read_text(encoding="utf-8") == "{ not json"
+    assert config.load_config() == config.DEFAULT_CONFIG
+
+
+def test_good_settings_are_left_alone():
+    config.save_config({**config.DEFAULT_CONFIG, "business_name": "Oludhe Retail"})
+
+    assert config.set_aside_broken_config() is None
+    assert config.load_config()["business_name"] == "Oludhe Retail"

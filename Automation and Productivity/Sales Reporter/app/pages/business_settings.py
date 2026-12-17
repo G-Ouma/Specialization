@@ -2,6 +2,7 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import QWidget, QVBoxLayout, QLabel, QLineEdit, QComboBox, QPushButton
 
 from app import config as config_module
+from app.errors import friendly_error
 from app.config import load_config, save_config
 from app.theme import ACCENT, page_heading
 
@@ -82,7 +83,7 @@ class BusinessSettingsPage(QWidget):
         try:
             save_config(config)
         except Exception as error:
-            self.status.setText(f"Could not save settings: {error}")
+            self.status.setText(friendly_error(error, "save your settings"))
             return
 
         self.status.setText("Business settings saved successfully.")

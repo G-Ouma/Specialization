@@ -2,6 +2,7 @@ import os
 import re
 import json
 import shutil
+from datetime import datetime
 from pathlib import Path
 
 from platformdirs import user_data_dir
@@ -115,6 +116,20 @@ def load_config():
     config["column_mapping"] = {**DEFAULT_CONFIG["column_mapping"], **column_mapping}
 
     return config
+
+
+def set_aside_broken_config():
+    """If config.json can't be read, rename it so the app can start with default settings.
+
+    Returns the new path of the broken file, or None if the settings were fine.
+    """
+    try:
+        load_config()
+        return None
+    except ValueError:
+        backup = CONFIG_PATH.with_name(f"config.broken-{datetime.now():%Y%m%d-%H%M%S}.json")
+        CONFIG_PATH.replace(backup)
+        return backup
 
 
 def save_config(config):

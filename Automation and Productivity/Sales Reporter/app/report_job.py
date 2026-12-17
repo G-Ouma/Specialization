@@ -5,6 +5,7 @@ from app.config import load_config, validate_config, resolve_sales_file_path, pa
 from app.credentials import get_password
 from app import history
 from app.email_service import send_email, describe_email_error
+from app.errors import friendly_error
 from app.report_template import generate_html_report, generate_text_report
 from app.reporting import generate_sales_report, period_range
 
@@ -42,12 +43,16 @@ def send_report_now(config=None, period=None, custom_range=None):
     if errors:
         raise ValueError("\n".join(errors))
 
-    report = generate_sales_report(
-        resolve_sales_file_path(config["sales_file"]),
-        config["column_mapping"],
-        config.get("date_column") or None,
-        report_date_range(config, period, custom_range),
-    )
+    try:
+        report = generate_sales_report(
+            resolve_sales_file_path(config["sales_file"]),
+            config["column_mapping"],
+            config.get("date_column") or None,
+            report_date_range(config, period, custom_range),
+        )
+    except Exception as error:
+        # A missing or locked sales file is an OSError too; keep it from being reported as a mail-server problem.
+        raise ValueError(friendly_error(error)) from error
     report_parts = (report["metrics"], report["low_stock"], config["currency"], config["business_name"], report["period"])
     html_content = generate_html_report(*report_parts)
     text_content = generate_text_report(*report_parts)

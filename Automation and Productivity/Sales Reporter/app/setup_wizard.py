@@ -10,6 +10,7 @@ from PySide6.QtWidgets import (
 
 from app.config import DEFAULT_CONFIG, load_config, parse_recipients, resolve_sales_file_path, save_config
 from app.credentials import save_password
+from app.errors import friendly_error
 from app.pages.business_settings import CURRENCIES
 from app.pages.email_settings import APP_PASSWORD_HELP, validate_email_settings
 from app.pages.sales_data import FILE_FILTER
@@ -255,7 +256,7 @@ class SetupWizard(QDialog):
             columns = read_column_names(path)
         except Exception as error:
             self.file_summary.setStyleSheet(f"color: {ERROR};")
-            self.file_summary.setText(f"Couldn't read this file. {error}")
+            self.file_summary.setText(friendly_error(error))
             return
 
         mapping, unmatched = guess_column_mapping(columns)
@@ -296,14 +297,14 @@ class SetupWizard(QDialog):
                 try:
                     save_password(smtp_login_name(config), password)
                 except Exception as error:
-                    self.error_label.setText(f"Couldn't save the App Password: {error}")
+                    self.error_label.setText(friendly_error(error, "save the App Password"))
                     return
 
         config["setup_complete"] = True
         try:
             save_config(config)
         except Exception as error:
-            self.error_label.setText(f"Couldn't save your settings: {error}")
+            self.error_label.setText(friendly_error(error, "save your settings"))
             return
         self.accept()
 

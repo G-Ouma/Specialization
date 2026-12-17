@@ -4,6 +4,7 @@ from PySide6.QtWidgets import QWidget, QHBoxLayout, QVBoxLayout, QGridLayout, QL
 from app.background import BackgroundTask
 from app.config import load_config, resolve_sales_file_path, save_config
 from app.email_service import describe_email_error
+from app.errors import friendly_error
 from app.pages.charts import RevenueTrendChart, TopItemsChart
 from app.pages.low_stock import LowStockTable
 from app.report_job import send_report_now
@@ -40,6 +41,13 @@ class DashboardPage(QWidget):
         layout.addWidget(self.period_label)
         self.show_custom_range(False)
 
+        # Shown above the figures so a problem with the sales file is the first thing people see.
+        self.dashboard_error = QLabel()
+        self.dashboard_error.setObjectName("errorBanner")
+        self.dashboard_error.setWordWrap(True)
+        self.dashboard_error.setVisible(False)
+        layout.addWidget(self.dashboard_error)
+
         layout.addLayout(self.create_metric_cards())
 
         charts = QHBoxLayout()
@@ -53,10 +61,6 @@ class DashboardPage(QWidget):
         self.low_stock_table = LowStockTable()
         layout.addWidget(self.low_stock_table)
 
-        self.dashboard_error = QLabel()
-        self.dashboard_error.setStyleSheet(f"color: {ERROR};")
-        self.dashboard_error.setWordWrap(True)
-        layout.addWidget(self.dashboard_error)
 
         buttons = QHBoxLayout()
         refresh_button = QPushButton("Refresh Dashboard")
@@ -173,6 +177,7 @@ class DashboardPage(QWidget):
             self.show_charts(report, config)
             self.low_stock_table.show_items(report["low_stock"])
             self.dashboard_error.clear()
+            self.dashboard_error.setVisible(False)
 
         except Exception as error:
             for label in self.metric_labels.values():
@@ -181,7 +186,8 @@ class DashboardPage(QWidget):
             self.top_items_chart.show_data([], [], empty_message="No chart while the sales data can't be read.")
             self.low_stock_table.show_items(None, "No stock list while the sales data can't be read.")
             self.period_label.clear()
-            self.dashboard_error.setText(f"Could not load sales data: {error}")
+            self.dashboard_error.setText(f"Couldn't load your sales data. {friendly_error(error)}")
+            self.dashboard_error.setVisible(True)
 
     def show_charts(self, report, config):
         currency = config.get("currency", "")

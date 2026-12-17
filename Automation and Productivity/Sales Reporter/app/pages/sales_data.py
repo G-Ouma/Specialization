@@ -1,6 +1,7 @@
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import QWidget, QHBoxLayout, QVBoxLayout, QLabel, QLineEdit, QComboBox, QPushButton, QFileDialog
 
+from app.errors import friendly_error
 from app.config import load_config, resolve_sales_file_path, save_config
 from app.reporting import read_column_names, is_supported_sales_file
 from app.theme import page_heading
@@ -115,7 +116,7 @@ class SalesDataPage(QWidget):
             self.save_sales_button.setEnabled(True)
             self.sales_file_status.setText(f"Found {len(columns)} columns. Map each field to the correct heading.")
         except Exception as error:
-            self.sales_file_status.setText(f"Could not read the sales file: {error}")
+            self.sales_file_status.setText(friendly_error(error))
 
     def save_sales_file(self):
         file_path = self.sales_file_input.text().strip()
@@ -130,7 +131,7 @@ class SalesDataPage(QWidget):
             try:
                 self.load_column_options(file_path, auto_match_date=True)
             except Exception as error:
-                self.sales_file_status.setText(f"Could not read the sales file: {error}")
+                self.sales_file_status.setText(friendly_error(error))
                 return
 
         mapping = {field: selector.currentText() for field, selector in self.column_selectors.items()}
@@ -153,7 +154,7 @@ class SalesDataPage(QWidget):
         try:
             save_config(config)
         except Exception as error:
-            self.sales_file_status.setText(f"Could not save settings: {error}")
+            self.sales_file_status.setText(friendly_error(error, "save your settings"))
             return
 
         self.sales_file_status.setText("Sales data settings saved successfully.")

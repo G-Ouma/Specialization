@@ -82,7 +82,10 @@ def test_dashboard_handles_reporting_error(app, monkeypatch):
     window = SalesReporterWindow()
 
     assert all(label.text() == "—" for label in window.dashboard_page.metric_labels.values())
-    assert "Sales file missing" in window.dashboard_page.dashboard_error.text()
+    message = window.dashboard_page.dashboard_error.text()
+    assert message.startswith("Couldn't load your sales data. Can't find")
+    assert "Sales Data page" in message
+    assert "Errno" not in message
     window.close()
 
 
