@@ -1,6 +1,6 @@
 import pandas as pd
 
-from app.report_template import generate_html_report
+from app.report_template import generate_html_report, generate_text_report
 
 
 def test_generate_html_report():
@@ -107,3 +107,34 @@ def test_generate_html_report_shows_period():
     html = generate_html_report(metrics, pd.DataFrame(columns=["stock_on_hand", "restock_level"]), period="17 December 2026")
 
     assert "Period: 17 December 2026" in html
+
+
+def test_generate_text_report_matches_html_content():
+    metrics = {"total_revenue": 5045, "total_transactions": 12, "top_selling_item": "Unga", "top_selling_quantity": 12}
+    low_stock = pd.DataFrame({"stock_on_hand": [8], "restock_level": [10]}, index=["Milk"])
+
+    text = generate_text_report(metrics, low_stock, "KES", "Ouma Stores", "17 December 2026")
+
+    assert "Ouma Stores" in text
+    assert "Period: 17 December 2026" in text
+    assert "Total Revenue: KES 5,045.00" in text
+    assert "Top Selling Item: Unga (12 units)" in text
+    assert "- Milk: 8 in stock (restock at 10)" in text
+    assert "<" not in text
+
+
+def test_generate_text_report_without_low_stock():
+    metrics = {"total_revenue": 0, "total_transactions": 0, "top_selling_item": "No sales", "top_selling_quantity": 0}
+
+    text = generate_text_report(metrics, pd.DataFrame(columns=["stock_on_hand", "restock_level"]))
+
+    assert "No items require restocking." in text
+
+
+def test_html_report_is_a_complete_document():
+    metrics = {"total_revenue": 1, "total_transactions": 1, "top_selling_item": "Unga", "top_selling_quantity": 1}
+
+    html = generate_html_report(metrics, pd.DataFrame(columns=["stock_on_hand", "restock_level"]))
+
+    assert html.startswith("<!DOCTYPE html>")
+    assert '<meta charset="utf-8">' in html

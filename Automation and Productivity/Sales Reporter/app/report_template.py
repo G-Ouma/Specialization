@@ -9,8 +9,12 @@ def generate_html_report(metrics, low_stock, currency="KES", business_name="My B
     if not low_stock_rows:
         low_stock_rows = "<tr><td colspan='3'>No items require restocking.</td></tr>"
 
-    return f"""
-    <html>
+    return f"""<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <title>Daily Sales Report</title>
+    </head>
         <body style="font-family: Arial, sans-serif; color: #333;">
             <h2 style="color:#176B45;"> Daily Sales Report</h2>
             <p><b>{escape(str(business_name))}</b></p>
@@ -27,3 +31,25 @@ def generate_html_report(metrics, low_stock, currency="KES", business_name="My B
         </body>
     </html>
     """
+
+
+def generate_text_report(metrics, low_stock, currency="KES", business_name="My Business", period=None):
+    """Plain-text version of the report, sent alongside the HTML so both parts say the same thing."""
+    lines = ["Daily Sales Report", str(business_name)]
+    if period:
+        lines.append(f"Period: {period}")
+    lines += [
+        "",
+        "Sales Summary",
+        f"Total Revenue: {currency} {metrics['total_revenue']:,.2f}",
+        f"Total Transactions: {metrics['total_transactions']}",
+        f"Top Selling Item: {metrics['top_selling_item']} ({metrics['top_selling_quantity']} units)",
+        "",
+        "Low Stock Alert",
+    ]
+    if low_stock.empty:
+        lines.append("No items require restocking.")
+    else:
+        for item, row in low_stock.iterrows():
+            lines.append(f"- {item}: {row['stock_on_hand']} in stock (restock at {row['restock_level']})")
+    return "\n".join(lines) + "\n"

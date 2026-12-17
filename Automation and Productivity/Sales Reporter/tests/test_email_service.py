@@ -5,7 +5,7 @@ import pytest
 import smtplib
 import socket
 
-from app.email_service import send_email, test_smtp_connection, describe_email_error, CONNECTION_TIMEOUT_SECONDS
+from app.email_service import build_message, send_email, test_smtp_connection, describe_email_error, CONNECTION_TIMEOUT_SECONDS
 
 
 @patch("app.email_service.smtplib.SMTP")
@@ -92,3 +92,32 @@ def test_smtp_connection_raises_login_errors(mock_smtp_ssl):
 ])
 def test_describe_email_error(error, expected):
     assert expected in describe_email_error(error, "smtp.example.com", 587)
+
+
+def test_message_has_headers_spam_filters_expect():
+    message = build_message("shop@gmail.com", ["owner@example.com"], "Daily Sales Report", "<p>Hi</p>", "Hi", "Ouma Stores Reports")
+
+    assert message["From"] == "Ouma Stores Reports <shop@gmail.com>"
+    assert message["Date"]
+    assert message["Message-ID"].endswith("@gmail.com>")
+    assert message.get_body(preferencelist=("plain",)).get_content().strip() == "Hi"
+    assert message.get_body(preferencelist=("html",)).get_content().strip() == "<p>Hi</p>"
+
+
+def test_message_without_sender_name_uses_bare_address():
+    message = build_message("shop@gmail.com", ["owner@example.com"], "Report", "<p>Hi</p>")
+
+    assert message["From"] == "shop@gmail.com"
+    assert "HTML" in message.get_body(preferencelist=("plain",)).get_content()
+
+
+@patch("app.email_service.smtplib.SMTP")
+def test_send_email_passes_text_and_sender_name(mock_smtp):
+    mock_server = MagicMock()
+    mock_smtp.return_value.__enter__.return_value = mock_server
+
+    send_email("shop@gmail.com", "pw", "owner@example.com", "Report", "<p>Hi</p>", text_content="Plain report", sender_name="Ouma Stores Reports")
+
+    message = mock_server.send_message.call_args[0][0]
+    assert message["From"] == "Ouma Stores Reports <shop@gmail.com>"
+    assert message.get_body(preferencelist=("plain",)).get_content().strip() == "Plain report"

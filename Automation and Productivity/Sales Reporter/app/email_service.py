@@ -3,6 +3,7 @@ import socket
 import ssl
 from contextlib import contextmanager
 from email.message import EmailMessage
+from email.utils import formataddr, formatdate, make_msgid
 
 from app.config import parse_recipients
 
@@ -26,15 +27,22 @@ def _open_smtp(smtp_host, smtp_port, smtp_security):
         raise ValueError("SMTP security must be STARTTLS or SSL.")
 
 
-def send_email(sender, app_password, recipient, subject, html_content, smtp_host="smtp.gmail.com", smtp_port=587, smtp_security="STARTTLS", smtp_username=None):
-    recipients = parse_recipients(recipient) if isinstance(recipient, str) else list(recipient)
-
+def build_message(sender, recipients, subject, html_content, text_content=None, sender_name=None):
+    """Build a multipart email with the headers spam filters expect from a real mail client."""
     message = EmailMessage()
     message["Subject"] = subject
-    message["From"] = sender
+    message["From"] = formataddr((sender_name, sender)) if sender_name else sender
     message["To"] = ", ".join(recipients)
-    message.set_content("Your sales report is available in HTML format.")
+    message["Date"] = formatdate(localtime=True)
+    message["Message-ID"] = make_msgid(domain=sender.rpartition("@")[2] or None)
+    message.set_content(text_content or "This report is best viewed in an email app that shows HTML.")
     message.add_alternative(html_content, subtype="html")
+    return message
+
+
+def send_email(sender, app_password, recipient, subject, html_content, smtp_host="smtp.gmail.com", smtp_port=587, smtp_security="STARTTLS", smtp_username=None, text_content=None, sender_name=None):
+    recipients = parse_recipients(recipient) if isinstance(recipient, str) else list(recipient)
+    message = build_message(sender, recipients, subject, html_content, text_content, sender_name)
 
     with _open_smtp(smtp_host, smtp_port, smtp_security) as server:
         server.login(smtp_username or sender, app_password)
