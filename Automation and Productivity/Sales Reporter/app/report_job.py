@@ -5,7 +5,7 @@ from app.config import load_config, validate_config, resolve_sales_file_path, pa
 from app.credentials import get_password
 from app import history
 from app.email_service import send_email, describe_email_error
-from app.report_template import generate_html_report
+from app.report_template import generate_html_report, generate_text_report
 from app.reporting import generate_sales_report, period_range
 
 
@@ -48,7 +48,9 @@ def send_report_now(config=None, period=None, custom_range=None):
         config.get("date_column") or None,
         report_date_range(config, period, custom_range),
     )
-    html_content = generate_html_report(report["metrics"], report["low_stock"], config["currency"], config["business_name"], report["period"])
+    report_parts = (report["metrics"], report["low_stock"], config["currency"], config["business_name"], report["period"])
+    html_content = generate_html_report(*report_parts)
+    text_content = generate_text_report(*report_parts)
     recipients = parse_recipients(config["recipient_email"])
     subject = f"Daily Sales Report - {datetime.now().strftime('%d %B %Y')}"
 
@@ -83,7 +85,9 @@ def send_report_now(config=None, period=None, custom_range=None):
             smtp_host=config["smtp_host"],
             smtp_port=config["smtp_port"],
             smtp_security=config["smtp_security"],
-            smtp_username=config["smtp_username"]
+            smtp_username=config["smtp_username"],
+            text_content=text_content,
+            sender_name=f"{config['business_name']} Reports",
         )
     except Exception as error:
         message = str(error) if isinstance(error, ValueError) else describe_email_error(error, config["smtp_host"], config["smtp_port"])

@@ -32,6 +32,7 @@ def stub_report(monkeypatch):
     generate = MagicMock(return_value={"metrics": {}, "low_stock": pd.DataFrame(), "period": "All sales in the file"})
     monkeypatch.setattr(report_job, "generate_sales_report", generate)
     monkeypatch.setattr(report_job, "generate_html_report", lambda *args: "<html>Report</html>")
+    monkeypatch.setattr(report_job, "generate_text_report", lambda *args: "Report")
     send = MagicMock()
     monkeypatch.setattr(report_job, "send_email", send)
     return generate, send
@@ -51,6 +52,8 @@ def test_send_report_now_builds_and_sends(stub_report):
     assert args[2] == ["owner@example.com", "manager@example.com"]
     assert args[3].startswith("Daily Sales Report - ")
     assert kwargs["smtp_host"] == "smtp.gmail.com"
+    assert kwargs["text_content"] == "Report"
+    assert kwargs["sender_name"] == "My Store Reports"
 
 
 def test_send_report_now_uses_smtp_username_for_password(stub_report):
