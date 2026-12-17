@@ -1,8 +1,11 @@
 from datetime import date, timedelta
+from pathlib import Path
 
 import pandas as pd
 
 REQUIRED_COLUMNS = ["transaction_id", "item_name", "quantity_sold", "price", "stock_on_hand", "restock_level"]
+
+SUPPORTED_EXTENSIONS = (".csv", ".xlsx")
 
 ALL_DATA = "All data"
 CUSTOM_RANGE = "Custom range"
@@ -38,8 +41,35 @@ def describe_period(date_range):
     return f"{start.strftime('%d %B %Y')} to {end.strftime('%d %B %Y')}"
 
 
+def is_supported_sales_file(file_path):
+    return Path(str(file_path)).suffix.lower() in SUPPORTED_EXTENSIONS
+
+
+def read_sales_file(file_path, nrows=None):
+    """Read a CSV or the first sheet of an Excel .xlsx workbook into a DataFrame."""
+    suffix = Path(str(file_path)).suffix.lower()
+
+    if suffix == ".csv":
+        df = pd.read_csv(file_path, nrows=nrows)
+    elif suffix == ".xlsx":
+        df = pd.read_excel(file_path, sheet_name=0, engine="openpyxl", nrows=nrows)
+    else:
+        raise ValueError("Use a .csv or .xlsx sales file.")
+
+    # Excel headings can be numbers or dates; the column mapping compares text.
+    df.columns = [str(column) for column in df.columns]
+    return df
+
+
+def read_column_names(file_path):
+    columns = read_sales_file(file_path, nrows=0).columns.tolist()
+    if not columns:
+        raise ValueError("The sales file has no column headings.")
+    return columns
+
+
 def load_sales_data(file_path, column_mapping=None, date_column=None):
-    df = pd.read_csv(file_path)
+    df = read_sales_file(file_path)
     column_mapping = column_mapping or {column: column for column in REQUIRED_COLUMNS}
 
     missing_mappings = set(REQUIRED_COLUMNS) - set(column_mapping)
@@ -49,13 +79,13 @@ def load_sales_data(file_path, column_mapping=None, date_column=None):
     wanted_columns = set(column_mapping.values()) | ({date_column} if date_column else set())
     missing_columns = wanted_columns - set(df.columns)
     if missing_columns:
-        raise ValueError(f"Missing CSV columns: {', '.join(sorted(missing_columns))}")
+        raise ValueError(f"Missing columns in the sales file: {', '.join(sorted(missing_columns))}")
 
     dates = df[date_column] if date_column else None
     df = df.rename(columns={source: target for target, source in column_mapping.items()})
 
     if df.empty:
-        raise ValueError("The sales CSV contains no records.")
+        raise ValueError("The sales file contains no records.")
 
     for column in ["quantity_sold", "price", "stock_on_hand", "restock_level"]:
         df[column] = pd.to_numeric(df[column], errors="raise")

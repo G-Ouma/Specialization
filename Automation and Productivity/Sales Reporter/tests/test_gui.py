@@ -1,3 +1,6 @@
+import io
+
+import pandas as pd
 import pytest
 from PySide6.QtCore import QDate
 from PySide6.QtWidgets import QApplication
@@ -339,4 +342,32 @@ def test_send_report_uses_dashboard_period(app, tmp_path, monkeypatch):
     QApplication.processEvents()
 
     assert calls == [{"period": "This week", "custom_range": None}]
+    window.close()
+
+
+def test_sales_data_accepts_xlsx_file(app, tmp_path):
+    xlsx_path = tmp_path / "custom_sales.xlsx"
+    pd.read_csv(io.StringIO(CUSTOM_CSV)).to_excel(xlsx_path, index=False, engine="openpyxl")
+    window = SalesReporterWindow()
+    window.sales_file_input.setText(str(xlsx_path))
+    window.load_column_options(str(xlsx_path))
+    select_mapping(window, CUSTOM_MAPPING)
+
+    window.save_sales_file()
+
+    assert window.sales_file_status.text() == "Sales data settings saved successfully."
+    assert config.load_config()["sales_file"] == str(xlsx_path)
+    assert window.metric_labels["revenue"].text() == "KES 680.00"
+    window.close()
+
+
+def test_sales_data_rejects_unsupported_file_type(app, tmp_path):
+    other = tmp_path / "sales.xls"
+    other.write_bytes(b"old excel")
+    window = SalesReporterWindow()
+    window.sales_file_input.setText(str(other))
+
+    window.save_sales_file()
+
+    assert window.sales_file_status.text() == "Please select a .csv or .xlsx sales file."
     window.close()

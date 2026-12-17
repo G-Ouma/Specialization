@@ -1,6 +1,6 @@
 # Daily Sales Reporter
 
-A Python tool that turns a sales CSV into a daily business summary. It has two parts:
+A Python tool that turns a sales spreadsheet (CSV or Excel `.xlsx`) into a daily business summary. It has two parts:
 
 - **Desktop app** (PySide6): a dashboard with live sales metrics, business settings, sales file selection and a Light/Dark theme.
 - **Email report**: builds the same summary and emails it as a formatted HTML report, either from the app's **Send Report Now** button or with `python main.py`.
@@ -15,7 +15,7 @@ It is designed for small retailers and distributors who currently calculate sale
 - Checks each product's latest recorded stock against its restock level.
 - Builds an HTML email with sales metrics and inventory alerts.
 - Sends the report through Gmail SMTP, or any SMTP server using STARTTLS or SSL.
-- Shows the key metrics in a desktop dashboard that refreshes from the CSV.
+- Shows the key metrics in a desktop dashboard that refreshes from the sales file.
 
 ## Example results
 
@@ -52,8 +52,8 @@ The screenshots below show a successful run of the script and the formatted emai
 
 ## How it works
 
-1. The user updates the sales CSV (by default `data/sales.csv`) with the latest sales records.
-2. The script reads the CSV using pandas.
+1. The user updates the sales file (by default `data/sales.csv`) with the latest sales records.
+2. The app reads the CSV, or the first sheet of an Excel workbook, using pandas.
 3. It calculates revenue, transaction count and product sales totals.
 4. It checks the latest stock value recorded for each product.
 5. It creates a plain-text and HTML email report.
@@ -61,7 +61,7 @@ The screenshots below show a successful run of the script and the formatted emai
 
 ## Input format
 
-The report expects a sales CSV with these columns:
+The report expects a sales file, either a `.csv` or an Excel `.xlsx` workbook (first sheet, headings in the first row), with these columns:
 
 | Column | Purpose |
 |---|---|
@@ -86,7 +86,9 @@ Column names can differ in your own file: match them to these fields on the desk
 
 Dates can be day-first (`17/12/2026`) or year-first (`2026-12-17`). With a date column, sales figures cover only the chosen period, and the stock check uses the latest record up to the end of that period.
 
-Use consistent product names across rows. When a product appears more than once, quantities are added for the best-seller calculation. The inventory check uses the last stock and restock values recorded for that product in the CSV.
+Use consistent product names across rows. When a product appears more than once, quantities are added for the best-seller calculation. The inventory check uses the last stock and restock values recorded for that product in the file.
+
+In Excel, date cells formatted as dates work as they are. The older `.xls` format is not supported: save it as `.xlsx` first.
 
 ## Setup
 
@@ -102,7 +104,7 @@ pip install -r requirements.txt
 
 If the shared virtual environment does not exist yet, create it from the repository root using the instructions in the main repository README.
 
-`requirements.txt` installs pandas, python-dotenv, keyring and PySide6. On Linux, PySide6 also needs a few system libraries (see [Running the tests](#running-the-tests)).
+`requirements.txt` installs pandas, openpyxl, python-dotenv, keyring and PySide6. On Linux, PySide6 also needs a few system libraries (see [Running the tests](#running-the-tests)).
 
 ## Run the desktop app
 
@@ -116,9 +118,9 @@ The window has a sidebar with these pages:
 
 | Page | What it does |
 |---|---|
-| Dashboard | Pick a **Period** (All data, Today, Yesterday, This week, This month or a custom range) once a date column is chosen. Shows total revenue, transaction count, top-selling item and number of low-stock products. **Refresh Dashboard** re-reads the CSV. If the file cannot be read, the error is shown under the cards. **Send Report Now** emails the report for the period on screen in the background, so the window stays usable, and shows who it went to or what went wrong. |
+| Dashboard | Pick a **Period** (All data, Today, Yesterday, This week, This month or a custom range) once a date column is chosen. Shows total revenue, transaction count, top-selling item and number of low-stock products. **Refresh Dashboard** re-reads the sales file. If the file cannot be read, the error is shown under the cards. **Send Report Now** emails the report for the period on screen in the background, so the window stays usable, and shows who it went to or what went wrong. |
 | Business Settings | Sets the business name and reporting currency (KES, USD, EUR, GBP, TZS, UGX, ZAR). Saving updates the dashboard. |
-| Sales Data | **Browse** picks a CSV file and lists its column headings in a dropdown for each required field. Matching headings are selected for you. An optional **Sale Date** dropdown turns on date filtering. **Save Sales Data Settings** checks that every field has its own column, then saves the file and mapping for the dashboard and email report. |
+| Sales Data | **Browse** picks a CSV or Excel file and lists its column headings in a dropdown for each required field. Matching headings are selected for you. An optional **Sale Date** dropdown turns on date filtering. **Save Sales Data Settings** checks that every field has its own column, then saves the file and mapping for the dashboard and email report. |
 | Email Settings | Sender, one or more recipients (separated by commas), SMTP host, port, security and an optional SMTP username. The App Password is saved in your computer's credential store, never in `config.json`. **Test Connection** logs in to the mail server without sending anything, and explains the problem in plain words if it fails. |
 | Report History | Every report the app has tried to send, newest first: date, sent or failed, period, revenue, transactions, top item, low-stock count and recipients. Filter by Sent or Failed, hover over a failed row to see why, and double-click a row (or use **Open Report**) to see the email exactly as it was sent. |
 
@@ -153,9 +155,9 @@ Settings live in `config.json` in the `Sales Reporter` folder. The file is creat
 }
 ```
 
-- `sales_file` can be relative to the `Sales Reporter` folder or an absolute path.
-- `column_mapping` maps each field the report needs to the heading used in your CSV. The Sales Data page sets it for you.
-- `date_column` is the CSV heading that holds the sale date. Leave it empty to report on the whole file.
+- `sales_file` is a `.csv` or `.xlsx` file. It can be relative to the `Sales Reporter` folder or an absolute path.
+- `column_mapping` maps each field the report needs to the heading used in your file. The Sales Data page sets it for you.
+- `date_column` is the heading that holds the sale date. Leave it empty to report on the whole file.
 - `report_period` is the period last picked on the Dashboard (`All data`, `Today`, `Yesterday`, `This week` or `This month`). `python main.py` reports on this period.
 - `recipient_email` takes one address or several separated by commas.
 - `smtp_username` is only needed when it differs from `sender_email`. `smtp_security` is `STARTTLS` or `SSL`.
@@ -221,7 +223,7 @@ Without them, collecting `test_gui.py` fails with `ImportError: libEGL.so.1: can
 
 - Python
 - PySide6 (Qt for Python)
-- pandas
+- pandas and openpyxl (Excel files)
 - python-dotenv
 - keyring
 - smtplib and email.message
@@ -231,7 +233,7 @@ Without them, collecting `test_gui.py` fails with `ImportError: libEGL.so.1: can
 
 - Reports are sent only when you click **Send Report Now** or run the script.
 - Automatic daily scheduling with Windows Task Scheduler is not implemented yet.
-- Input is currently read from a CSV file.
+- Input is read from a CSV or `.xlsx` file. Only the first sheet of a workbook is used.
 - Email delivery depends on Gmail authentication and recipient mail-server handling; inbox placement is not guaranteed.
 - The sample dataset is demonstration data, not a live business feed.
 
@@ -245,4 +247,4 @@ Without them, collecting `test_gui.py` fails with `ImportError: libEGL.so.1: can
 
 ---
 
-**Project status:** CSV analysis, the desktop dashboard, date filters, email settings, sending from the app and report history are implemented. Automatic scheduling is planned.
+**Project status:** CSV and Excel analysis, the desktop dashboard, date filters, email settings, sending from the app and report history are implemented. Automatic scheduling is planned.
