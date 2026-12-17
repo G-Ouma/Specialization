@@ -1,8 +1,9 @@
 import sys
-from PySide6.QtCore import QDate
+from PySide6.QtCore import QDate, Qt
 from PySide6.QtWidgets import QApplication, QMainWindow, QWidget, QHBoxLayout, QVBoxLayout, QGridLayout, QLabel, QListWidget, QStackedWidget, QPushButton, QFrame, QLineEdit, QComboBox, QFileDialog, QDateEdit, QScrollArea
 from dotenv import load_dotenv
 from app.background import BackgroundTask
+from app import config as config_module
 from app.config import load_config, resolve_sales_file_path, save_config
 from app.email_service import describe_email_error
 from app.email_settings_page import EmailSettingsPage
@@ -349,6 +350,12 @@ class SalesReporterWindow(QMainWindow):
         self.business_settings_status = QLabel()
         layout.addWidget(self.business_settings_status)
         layout.addStretch()
+
+        self.data_folder_label = QLabel(f"Settings and report history are saved in: {config_module.CONFIG_PATH.parent}")
+        self.data_folder_label.setWordWrap(True)
+        self.data_folder_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        self.data_folder_label.setObjectName("metricTitle")
+        layout.addWidget(self.data_folder_label)
 
         self.load_business_settings()
         return page

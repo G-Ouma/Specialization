@@ -63,3 +63,16 @@ def test_history_is_stored_in_the_configured_file(tmp_path):
 
     assert history.HISTORY_PATH.exists()
     assert history.HISTORY_PATH.parent == tmp_path
+
+
+def test_old_history_in_app_folder_is_copied(monkeypatch, tmp_path):
+    legacy = tmp_path / "app" / "report_history.db"
+    legacy.parent.mkdir()
+    monkeypatch.setattr(history, "HISTORY_PATH", legacy)
+    history.record_report(history.SENT, metrics=METRICS, period="Old report")
+
+    monkeypatch.setattr(history, "LEGACY_HISTORY_PATH", legacy)
+    monkeypatch.setattr(history, "HISTORY_PATH", tmp_path / "appdata" / "report_history.db")
+
+    assert [report["period"] for report in history.list_reports()] == ["Old report"]
+    assert history.HISTORY_PATH.exists()

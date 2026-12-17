@@ -104,7 +104,7 @@ pip install -r requirements.txt
 
 If the shared virtual environment does not exist yet, create it from the repository root using the instructions in the main repository README.
 
-`requirements.txt` installs pandas, openpyxl, python-dotenv, keyring and PySide6. On Linux, PySide6 also needs a few system libraries (see [Running the tests](#running-the-tests)).
+`requirements.txt` installs pandas, openpyxl, platformdirs, python-dotenv, keyring and PySide6. On Linux, PySide6 also needs a few system libraries (see [Running the tests](#running-the-tests)).
 
 ## Run the desktop app
 
@@ -128,7 +128,17 @@ The **Appearance** dropdown at the bottom of the sidebar switches between Light 
 
 ## Configuration
 
-Settings live in `config.json` in the `Sales Reporter` folder. The file is created with defaults the first time the app or report runs, and the desktop app updates it as you save settings. It is listed in `.gitignore`, so it stays on your machine.
+Settings live in `config.json` in your user's app-data folder, so an installed copy of the app can always save them and they never end up in git:
+
+| System | Folder |
+|---|---|
+| Windows | `C:\Users\<you>\AppData\Local\SalesReporter` |
+| macOS | `~/Library/Application Support/SalesReporter` |
+| Linux | `~/.local/share/SalesReporter` |
+
+The exact path is shown at the bottom of the Business Settings page. To keep the data somewhere else (for example on a USB drive), set the `SALES_REPORTER_DATA_DIR` environment variable to that folder.
+
+The file is created with defaults the first time the app or report runs, and the desktop app updates it as you save settings. Older versions kept `config.json` and `report_history.db` in the `Sales Reporter` folder. They are copied to the new folder the first time you run this version, and the old files are left where they are, so you can delete them once everything looks right.
 
 ```json
 {
@@ -155,14 +165,14 @@ Settings live in `config.json` in the `Sales Reporter` folder. The file is creat
 }
 ```
 
-- `sales_file` is a `.csv` or `.xlsx` file. It can be relative to the `Sales Reporter` folder or an absolute path.
+- `sales_file` is a `.csv` or `.xlsx` file. It can be relative to the `Sales Reporter` app folder (as with the bundled `data/sales.csv`) or an absolute path.
 - `column_mapping` maps each field the report needs to the heading used in your file. The Sales Data page sets it for you.
 - `date_column` is the heading that holds the sale date. Leave it empty to report on the whole file.
 - `report_period` is the period last picked on the Dashboard (`All data`, `Today`, `Yesterday`, `This week` or `This month`). `python main.py` reports on this period.
 - `recipient_email` takes one address or several separated by commas.
 - `smtp_username` is only needed when it differs from `sender_email`. `smtp_security` is `STARTTLS` or `SSL`.
 
-Report history is kept in `report_history.db` (SQLite) in the same folder. Both **Send Report Now** and `python main.py` add to it. Like `config.json`, it is listed in `.gitignore`.
+Report history is kept in `report_history.db` (SQLite) in the same app-data folder. Both **Send Report Now** and `python main.py` add to it.
 
 The email report checks this file before sending and stops with a list of problems if, for example, an email address is invalid or the sales file does not exist.
 
@@ -209,7 +219,7 @@ pip install -r requirements-dev.txt
 pytest
 ```
 
-The tests never send email, and they use a temporary `config.json`, so your own settings are left alone.
+The tests never send email, and they use a temporary data folder, so your own settings and history are left alone.
 
 The GUI tests in `tests/test_gui.py` run headless: `tests/conftest.py` sets `QT_QPA_PLATFORM=offscreen` so no window opens and no display is needed. To watch them against a real display, set `QT_QPA_PLATFORM` yourself (for example `windows` or `xcb`) before running pytest.
 
@@ -226,6 +236,7 @@ Without them, collecting `test_gui.py` fails with `ImportError: libEGL.so.1: can
 - Python
 - PySide6 (Qt for Python)
 - pandas and openpyxl (Excel files)
+- platformdirs (finds the app-data folder)
 - python-dotenv
 - keyring
 - smtplib and email.message
