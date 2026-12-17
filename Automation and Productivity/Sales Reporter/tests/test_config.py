@@ -367,3 +367,19 @@ def test_validate_config_rejects_non_string_smtp_username():
 
 def test_validate_config_rejects_non_dictionary_config():
     assert "Configuration must be a JSON object." in validate_config(None)
+
+def test_validate_config_accepts_several_recipients(tmp_path):
+    settings = {**make_valid_settings(tmp_path), "recipient_email": "owner@example.com, manager@example.com; clerk@example.com"}
+
+    assert config.validate_config(settings) == []
+
+
+@pytest.mark.parametrize("recipients", ["", " , ", "owner@example.com, not-an-email"])
+def test_validate_config_rejects_bad_recipient_lists(tmp_path, recipients):
+    settings = {**make_valid_settings(tmp_path), "recipient_email": recipients}
+
+    assert "Invalid recipient email." in config.validate_config(settings)
+
+
+def test_parse_recipients_splits_and_trims():
+    assert config.parse_recipients(" a@example.com ;b@example.com,, ") == ["a@example.com", "b@example.com"]

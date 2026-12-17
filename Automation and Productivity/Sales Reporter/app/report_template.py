@@ -17,7 +17,7 @@ def generate_html_report(metrics, low_stock, currency="KES", business_name="My B
             <h3>Sales Summary</h3>
             <p><strong>Total Revenue:</strong> {currency} {metrics['total_revenue']:,.2f}</p>
             <p><strong>Total Transactions:</strong> {metrics['total_transactions']}</p>
-            <p><strong>Top Selling Item:</strong> {escape(str(metrics['top_selling_item']))} ({escape(str(metrics['top_selling_item']))} units)</p>
+            <p><strong>Top Selling Item:</strong> {escape(str(metrics['top_selling_item']))} ({metrics['top_selling_quantity']} units)</p>
             <h3>Low Stock Alert</h3>
             <table border="1" cellpadding="8" cellspacing="0">
                 <tr><th>Item</th><th>Stock on Hand</th><th>Restock Level</th></tr>
