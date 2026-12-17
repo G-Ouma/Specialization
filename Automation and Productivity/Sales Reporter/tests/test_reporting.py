@@ -10,7 +10,9 @@ from app.reporting import (
     load_sales_data,
     calculate_sales_metrics,
     check_inventory,
-    generate_sales_report
+    generate_sales_report,
+    revenue_by_item,
+    revenue_over_time,
 )
 
 
@@ -304,3 +306,55 @@ def test_empty_xlsx_has_no_headings(tmp_path):
 @pytest.mark.parametrize("name,expected", [("sales.csv", True), ("Sales.XLSX", True), ("sales.xls", False), ("sales.txt", False), ("", False)])
 def test_is_supported_sales_file(name, expected):
     assert is_supported_sales_file(name) is expected
+
+
+def test_revenue_by_item_ranks_by_revenue_not_quantity():
+    df = pd.DataFrame({"item_name": ["Milk", "Unga", "Milk", "Bread"], "quantity_sold": [10, 3, 2, 1], "price": [70, 180, 70, 65]})
+
+    top = revenue_by_item(df)
+
+    assert list(top.index) == ["Milk", "Unga", "Bread"]
+    assert list(top.values) == [840, 540, 65]
+
+
+def test_revenue_by_item_keeps_top_five():
+    df = pd.DataFrame({"item_name": list("ABCDEFG"), "quantity_sold": [1] * 7, "price": [7, 6, 5, 4, 3, 2, 1]})
+
+    assert list(revenue_by_item(df).index) == list("ABCDE")
+
+
+def test_revenue_by_item_empty():
+    assert revenue_by_item(pd.DataFrame(columns=["item_name", "quantity_sold", "price"])).empty
+
+
+def test_revenue_over_time_fills_quiet_days_with_zero(dated_csv):
+    report = generate_sales_report(dated_csv, DATED_MAPPING, "Sale Date", (date(2026, 12, 14), date(2026, 12, 17)))
+
+    grouping, points = report["revenue_over_time"]
+
+    assert grouping == "day"
+    assert points == [("14 Dec", 140.0), ("15 Dec", 0.0), ("16 Dec", 900.0), ("17 Dec", 330.0)]
+
+
+def test_revenue_over_time_groups_long_ranges_by_month():
+    df = pd.DataFrame({
+        "quantity_sold": [1, 2, 3],
+        "price": [100, 100, 100],
+        "date": pd.to_datetime(["2026-10-05", "2026-10-20", "2026-12-01"]),
+    })
+
+    grouping, points = revenue_over_time(df)
+
+    assert grouping == "month"
+    assert points == [("Oct 2026", 300.0), ("Nov 2026", 0.0), ("Dec 2026", 300.0)]
+
+
+def test_revenue_over_time_needs_a_date_column(tmp_path):
+    # The sample file has a text column called "date"; without choosing it as the date column there's no trend.
+    path = tmp_path / "sales.csv"
+    path.write_text("transaction_id,item_name,quantity_sold,price,stock_on_hand,restock_level,date\nT1,Unga,1,180,5,10,2026-12-01\n", encoding="utf-8")
+
+    report = generate_sales_report(path)
+
+    assert report["revenue_over_time"] == ("day", [])
+    assert list(report["top_items"].index) == ["Unga"]

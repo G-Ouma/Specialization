@@ -4,6 +4,7 @@ from PySide6.QtWidgets import QWidget, QHBoxLayout, QVBoxLayout, QGridLayout, QL
 from app.background import BackgroundTask
 from app.config import load_config, resolve_sales_file_path, save_config
 from app.email_service import describe_email_error
+from app.pages.charts import RevenueTrendChart, TopItemsChart
 from app.report_job import send_report_now
 from app.reporting import generate_sales_report, period_range, PERIODS, ALL_DATA, CUSTOM_RANGE
 from app.theme import ERROR, page_heading
@@ -39,6 +40,14 @@ class DashboardPage(QWidget):
         self.show_custom_range(False)
 
         layout.addLayout(self.create_metric_cards())
+
+        charts = QHBoxLayout()
+        charts.setSpacing(15)
+        self.trend_chart = RevenueTrendChart()
+        self.top_items_chart = TopItemsChart()
+        charts.addWidget(self.trend_chart, 3)
+        charts.addWidget(self.top_items_chart, 2)
+        layout.addLayout(charts)
 
         self.dashboard_error = QLabel()
         self.dashboard_error.setStyleSheet(f"color: {ERROR};")
@@ -157,13 +166,34 @@ class DashboardPage(QWidget):
             self.metric_labels["transactions"].setText(f'{metrics["total_transactions"]:,}')
             self.metric_labels["top_item"].setText(str(metrics["top_selling_item"]))
             self.metric_labels["low_stock"].setText(str(len(report["low_stock"])))
+            self.show_charts(report, config)
             self.dashboard_error.clear()
 
         except Exception as error:
             for label in self.metric_labels.values():
                 label.setText("—")
+            self.trend_chart.show_data([], [], empty_message="No chart while the sales data can't be read.")
+            self.top_items_chart.show_data([], [], empty_message="No chart while the sales data can't be read.")
             self.period_label.clear()
             self.dashboard_error.setText(f"Could not load sales data: {error}")
+
+    def show_charts(self, report, config):
+        currency = config.get("currency", "")
+
+        grouping, points = report.get("revenue_over_time", ("day", []))
+        self.trend_chart.title_label.setText("Revenue by Month" if grouping == "month" else "Revenue by Day")
+        no_dates = None if config.get("date_column") else "Choose a date column on the Sales Data page to see revenue by day."
+        self.trend_chart.show_data([label for label, _ in points], [value for _, value in points], currency, no_dates)
+
+        top_items = report.get("top_items")
+        if top_items is None or len(top_items) == 0:
+            self.top_items_chart.show_data([], [], currency)
+        else:
+            self.top_items_chart.show_data(list(top_items.index), list(top_items.values), currency)
+
+    def apply_theme(self, colors):
+        self.trend_chart.apply_theme(colors)
+        self.top_items_chart.apply_theme(colors)
 
     def send_report(self):
         config = load_config()

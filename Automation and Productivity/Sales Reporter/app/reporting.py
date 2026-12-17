@@ -142,6 +142,40 @@ def calculate_sales_metrics(df):
     }
 
 
+def revenue_by_item(df, limit=5):
+    """The items that earned the most in df, highest first, as a Series of revenue by item name."""
+    if df.empty:
+        return pd.Series(dtype="float64")
+
+    revenue = (df["quantity_sold"] * df["price"]).groupby(df["item_name"].astype(str)).sum()
+    return revenue.sort_values(ascending=False, kind="stable").head(limit)
+
+
+def revenue_over_time(df, max_days=31):
+    """Revenue over time as ("day" or "month", [(label, revenue), ...]), oldest first.
+
+    Ranges longer than max_days are grouped by month so the chart stays readable.
+    The list is empty when there is no date column or no sales.
+    """
+    # A sales file can have its own "date" column of text; only a parsed date column counts.
+    if df.empty or "date" not in df.columns or not pd.api.types.is_datetime64_any_dtype(df["date"]):
+        return "day", []
+
+    revenue = (df["quantity_sold"] * df["price"]).groupby(df["date"]).sum().sort_index()
+    first, last = revenue.index.min(), revenue.index.max()
+
+    if (last - first).days < max_days:
+        # Fill missing days with zero so a quiet day shows as a gap, not as a skipped bar.
+        days = pd.date_range(first, last, freq="D")
+        revenue = revenue.reindex(days, fill_value=0)
+        return "day", [(day.strftime("%d %b"), float(value)) for day, value in revenue.items()]
+
+    monthly = revenue.groupby(revenue.index.to_period("M")).sum()
+    months = pd.period_range(monthly.index.min(), monthly.index.max(), freq="M")
+    monthly = monthly.reindex(months, fill_value=0)
+    return "month", [(month.strftime("%b %Y"), float(value)) for month, value in monthly.items()]
+
+
 def check_inventory(df):
     if "date" in df.columns:
         df = df.sort_values("date", kind="stable")
@@ -175,4 +209,6 @@ def generate_sales_report(file_path, column_mapping=None, date_column=None, date
         "metrics": calculate_sales_metrics(period_sales),
         "low_stock": check_inventory(stock_records),
         "period": describe_period(date_range),
+        "top_items": revenue_by_item(period_sales),
+        "revenue_over_time": revenue_over_time(period_sales) if date_column else ("day", []),
     }
