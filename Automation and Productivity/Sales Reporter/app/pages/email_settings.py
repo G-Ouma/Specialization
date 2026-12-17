@@ -5,6 +5,7 @@ from app.config import load_config, save_config, is_valid_email, parse_recipient
 from app.credentials import save_password, get_password
 from app.email_service import test_smtp_connection, describe_email_error
 from app.report_job import find_app_password, smtp_login_name
+from app.theme import page_heading
 
 DEFAULT_PORTS = {"STARTTLS": 587, "SSL": 465}
 APP_PASSWORD_HELP = "https://myaccount.google.com/apppasswords"
@@ -38,9 +39,7 @@ class EmailSettingsPage(QWidget):
         layout.setContentsMargins(30, 25, 30, 25)
         layout.setSpacing(15)
 
-        heading = QLabel("Email Settings")
-        heading.setStyleSheet("font-size: 26px; font-weight: bold;")
-        layout.addWidget(heading)
+        layout.addWidget(page_heading("Email Settings"))
         layout.addWidget(QLabel("Choose who sends and receives the daily report, and how to reach your mail server."))
 
         form = QFormLayout()

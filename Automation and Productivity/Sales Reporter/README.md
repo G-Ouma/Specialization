@@ -126,6 +126,8 @@ The window has a sidebar with these pages:
 
 The **Appearance** dropdown at the bottom of the sidebar switches between Light and Dark themes. The choice is saved.
 
+Each page lives in its own file under `app/pages/` (`dashboard.py`, `business_settings.py`, `sales_data.py`, `email_settings.py`, `report_history.py`). `app/gui.py` only builds the window, the sidebar and the theme, and `app/theme.py` holds the colours and stylesheet. To change one page, open its file.
+
 ## Configuration
 
 Settings live in `config.json` in your user's app-data folder, so an installed copy of the app can always save them and they never end up in git:
