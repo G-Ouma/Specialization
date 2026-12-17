@@ -92,3 +92,10 @@ def test_generate_html_report_escapes_business_name():
 
     assert "<script>" not in html
     assert "&lt;script&gt;" in html
+
+def test_generate_html_report_shows_top_item_quantity():
+    metrics = {"total_revenue": 100, "total_transactions": 2, "top_selling_item": "Unga", "top_selling_quantity": 7}
+
+    html = generate_html_report(metrics, pd.DataFrame(columns=["stock_on_hand", "restock_level"]))
+
+    assert "Unga (7 units)" in html

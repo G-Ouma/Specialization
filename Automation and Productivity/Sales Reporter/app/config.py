@@ -27,6 +27,18 @@ DEFAULT_CONFIG = {
 }
 
 
+EMAIL_PATTERN = r"^[\w.+-]+@[\w-]+\.[\w.-]+$"
+
+
+def is_valid_email(email):
+    return isinstance(email, str) and re.match(EMAIL_PATTERN, email.strip()) is not None
+
+
+def parse_recipients(value):
+    """Split a comma- or semicolon-separated list of addresses into a clean list."""
+    return [email.strip() for email in re.split(r"[,;]", value or "") if email.strip()]
+
+
 def resolve_sales_file_path(file_path):
     path = Path(file_path)
     return path if path.is_absolute() else BASE_DIR / path
@@ -82,12 +94,14 @@ def validate_config(config):
     if not isinstance(currency, str) or not currency.strip():
         errors.append("Currency is required.")
 
-    email_pattern = r"^[\w.+-]+@[\w-]+\.[\w.-]+$"
+    sender_email = config.get("sender_email", "")
+    if not is_valid_email(sender_email):
+        errors.append("Invalid sender email.")
 
-    for field in ["sender_email", "recipient_email"]:
-        email = config.get(field, "")
-        if not isinstance(email, str) or not re.match(email_pattern, email.strip()):
-            errors.append(f"Invalid {field.replace('_', ' ')}.")
+    recipient_email = config.get("recipient_email", "")
+    recipients = parse_recipients(recipient_email) if isinstance(recipient_email, str) else []
+    if not recipients or not all(is_valid_email(email) for email in recipients):
+        errors.append("Invalid recipient email.")
 
     mapping = config.get("column_mapping", {})
     required_fields = {"transaction_id", "item_name", "quantity_sold", "price", "stock_on_hand", "restock_level"}
