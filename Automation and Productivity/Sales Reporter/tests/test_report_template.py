@@ -99,3 +99,11 @@ def test_generate_html_report_shows_top_item_quantity():
     html = generate_html_report(metrics, pd.DataFrame(columns=["stock_on_hand", "restock_level"]))
 
     assert "Unga (7 units)" in html
+
+
+def test_generate_html_report_shows_period():
+    metrics = {"total_revenue": 100, "total_transactions": 2, "top_selling_item": "Unga", "top_selling_quantity": 7}
+
+    html = generate_html_report(metrics, pd.DataFrame(columns=["stock_on_hand", "restock_level"]), period="17 December 2026")
+
+    assert "Period: 17 December 2026" in html
