@@ -1,9 +1,17 @@
 import sys
-import os
 import pandas as pd
 from PySide6.QtWidgets import QApplication, QMainWindow, QWidget, QHBoxLayout, QVBoxLayout, QGridLayout, QLabel, QListWidget, QStackedWidget, QPushButton, QFrame, QLineEdit, QComboBox, QFileDialog
 from app.config import load_config, resolve_sales_file_path, save_config
 from app.reporting import generate_sales_report
+
+COLUMN_FIELDS = [
+    ("transaction_id", "Transaction ID"),
+    ("item_name", "Product Name"),
+    ("quantity_sold", "Quantity Sold"),
+    ("price", "Unit Price"),
+    ("stock_on_hand", "Stock on Hand"),
+    ("restock_level", "Restock Level"),
+]
 
 
 class SalesReporterWindow(QMainWindow):
@@ -21,7 +29,6 @@ class SalesReporterWindow(QMainWindow):
         self.navigation.setFixedWidth(210)
         self.navigation.addItems(["Dashboard", "Business Settings", "Sales Data", "Email Settings", "Report History"])
 
-        self.pages = QStackedWidget()
         self.pages = QStackedWidget()
         self.dashboard_page = self.create_dashboard_page()
         self.business_settings_page = self.create_business_settings_page()
@@ -243,16 +250,18 @@ class SalesReporterWindow(QMainWindow):
 
         heading = QLabel("Sales Data")
         heading.setStyleSheet("font-size: 24px; font-weight: bold;")
-        description = QLabel("Select the CSV file containing your sales records.")
+        description = QLabel("Select the CSV file containing your sales records, then match each field to a column heading.")
 
         self.sales_file_input = QLineEdit()
         self.sales_file_input.setPlaceholderText("Select your sales CSV file")
+        self.sales_file_input.textEdited.connect(lambda _: self.save_sales_button.setEnabled(True))
         self.sales_file_status = QLabel("")
+        self.sales_file_status.setWordWrap(True)
 
         browse_button = QPushButton("Browse")
         browse_button.clicked.connect(self.browse_sales_file)
 
-        self.save_sales_button = QPushButton("Save Sales File")
+        self.save_sales_button = QPushButton("Save Sales Data Settings")
         self.save_sales_button.clicked.connect(self.save_sales_file)
 
         file_layout = QHBoxLayout()
@@ -262,42 +271,56 @@ class SalesReporterWindow(QMainWindow):
         layout.addWidget(heading)
         layout.addWidget(description)
         layout.addLayout(file_layout)
-        layout.addWidget(self.save_sales_button)
-        layout.addWidget(self.sales_file_status)
 
         self.column_selectors = {}
-        for field, label in [("transaction_id", "Transaction ID"), ("item_name", "Product Name"), ("quantity_sold", "Quantity Sold"), ("price", "Unit Price"), ("stock_on_hand", "Stock on Hand"), ("restock_level", "Restock Level")]:
+        for field, label in COLUMN_FIELDS:
             layout.addWidget(QLabel(label))
             selector = QComboBox()
+            selector.setPlaceholderText("Select a column")
+            selector.currentIndexChanged.connect(lambda _: self.save_sales_button.setEnabled(True))
             self.column_selectors[field] = selector
             layout.addWidget(selector)
-            
+
+        layout.addWidget(self.save_sales_button)
+        layout.addWidget(self.sales_file_status)
         layout.addStretch()
 
         config = load_config()
         self.sales_file_input.setText(config.get("sales_file", ""))
-        self.sales_file_status = QLabel("")
+        self.loaded_columns_path = None
+        try:
+            self.load_column_options(config.get("sales_file", ""))
+        except Exception:
+            pass
+        self.save_sales_button.setEnabled(False)
 
         return page
+
+    def load_column_options(self, file_path):
+        """Fill each column dropdown with the CSV's headings and select the saved or matching one."""
+        path = resolve_sales_file_path(file_path)
+        columns = pd.read_csv(path, nrows=0).columns.tolist()
+        if not columns:
+            raise ValueError("The CSV file has no column headings.")
+
+        saved_mapping = load_config().get("column_mapping", {})
+        for field, selector in self.column_selectors.items():
+            selector.clear()
+            selector.addItems(columns)
+            choice = saved_mapping.get(field, "")
+            if choice not in columns:
+                choice = field if field in columns else ""
+            selector.setCurrentIndex(columns.index(choice) if choice else -1)
+
+        self.loaded_columns_path = file_path
+        return columns
 
     def browse_sales_file(self):
         file_path, _ = QFileDialog.getOpenFileName(self, "Select Sales CSV", "", "CSV Files (*.csv)")
         if file_path:
             try:
-                columns = pd.read_csv(file_path, nrows=0).columns.tolist()
-                if not columns:
-                    raise ValueError("The CSV file has no column headings.")
-
-                config = load_config()
                 self.sales_file_input.setText(file_path)
-
-                for field, selector in self.column_selectors.items():
-                    selector.clear()
-                    selector.addItems(columns)
-                    saved_mapping = config.get("column_mapping", {}).get(field, "")
-                    if saved_mapping in columns:
-                        selector.setCurrentText(saved_mapping)
-
+                columns = self.load_column_options(file_path)
                 self.save_sales_button.setEnabled(True)
                 self.sales_file_status.setText(f"Found {len(columns)} CSV columns. Map each field to the correct heading.")
 
@@ -309,13 +332,39 @@ class SalesReporterWindow(QMainWindow):
         if not file_path or not file_path.lower().endswith(".csv"):
             self.sales_file_status.setText("Please select a valid CSV file.")
             return
-        if not os.path.isfile(file_path):
+        if not resolve_sales_file_path(file_path).is_file():
             self.sales_file_status.setText("The selected file does not exist.")
             return
+
+        if file_path != self.loaded_columns_path:
+            try:
+                self.load_column_options(file_path)
+            except Exception as error:
+                self.sales_file_status.setText(f"Could not read CSV file: {error}")
+                return
+
+        mapping = {field: selector.currentText() for field, selector in self.column_selectors.items()}
+        unmapped = [label for field, label in COLUMN_FIELDS if not mapping[field]]
+        if unmapped:
+            self.sales_file_status.setText(f"Select a column for: {', '.join(unmapped)}.")
+            return
+
+        chosen = list(mapping.values())
+        duplicates = sorted({column for column in chosen if chosen.count(column) > 1})
+        if duplicates:
+            self.sales_file_status.setText(f"Each field needs its own column. Used more than once: {', '.join(duplicates)}.")
+            return
+
         config = load_config()
         config["sales_file"] = file_path
-        save_config(config)
-        self.sales_file_status.setText("Sales file saved successfully.")
+        config["column_mapping"] = mapping
+        try:
+            save_config(config)
+        except Exception as error:
+            self.sales_file_status.setText(f"Could not save settings: {error}")
+            return
+
+        self.sales_file_status.setText("Sales data settings saved successfully.")
         self.save_sales_button.setEnabled(False)
         self.refresh_dashboard()
 

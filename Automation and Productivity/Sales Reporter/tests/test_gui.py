@@ -1,9 +1,6 @@
-
-import os
-os.environ["QT_QPA_PLATFORM"] = "offscreen"
-
 import pytest
 from PySide6.QtWidgets import QApplication
+from app import config
 from app.gui import SalesReporterWindow
 
 
@@ -80,3 +77,118 @@ def test_dashboard_handles_reporting_error(app, monkeypatch):
     assert "Sales file missing" in window.dashboard_error.text()
     window.close()
 
+
+
+CUSTOM_CSV = (
+    "Receipt,Product,Qty,Unit Price,In Stock,Reorder At\n"
+    "R1,Unga,3,180,12,10\n"
+    "R2,Milk,2,70,8,10\n"
+)
+CUSTOM_MAPPING = {
+    "transaction_id": "Receipt",
+    "item_name": "Product",
+    "quantity_sold": "Qty",
+    "price": "Unit Price",
+    "stock_on_hand": "In Stock",
+    "restock_level": "Reorder At",
+}
+
+
+def write_custom_csv(tmp_path):
+    csv_path = tmp_path / "custom_sales.csv"
+    csv_path.write_text(CUSTOM_CSV, encoding="utf-8")
+    return csv_path
+
+
+def select_mapping(window, mapping):
+    for field, column in mapping.items():
+        window.column_selectors[field].setCurrentText(column)
+
+
+def test_sales_data_dropdowns_load_saved_file_on_startup(app):
+    window = SalesReporterWindow()
+
+    for field, selector in window.column_selectors.items():
+        assert selector.count() == 6
+        assert selector.currentText() == field
+    assert not window.save_sales_button.isEnabled()
+    window.close()
+
+
+def test_sales_data_status_label_is_shown_on_page(app):
+    window = SalesReporterWindow()
+    assert window.sales_file_status.parent() is not None
+    window.close()
+
+
+def test_save_sales_data_persists_column_mapping(app, tmp_path):
+    csv_path = write_custom_csv(tmp_path)
+    window = SalesReporterWindow()
+    window.sales_file_input.setText(str(csv_path))
+    window.load_column_options(str(csv_path))
+
+    assert all(selector.currentIndex() == -1 for selector in window.column_selectors.values())
+
+    select_mapping(window, CUSTOM_MAPPING)
+    window.save_sales_file()
+
+    saved = config.load_config()
+    assert saved["sales_file"] == str(csv_path)
+    assert saved["column_mapping"] == CUSTOM_MAPPING
+    assert window.sales_file_status.text() == "Sales data settings saved successfully."
+    assert window.metric_labels["revenue"].text() == "KES 680.00"
+    assert window.metric_labels["top_item"].text() == "Unga"
+    window.close()
+
+
+def test_saved_mapping_is_selected_when_app_reopens(app, tmp_path):
+    csv_path = write_custom_csv(tmp_path)
+    settings = config.load_config()
+    settings["sales_file"] = str(csv_path)
+    settings["column_mapping"] = CUSTOM_MAPPING
+    config.save_config(settings)
+
+    window = SalesReporterWindow()
+
+    assert {field: selector.currentText() for field, selector in window.column_selectors.items()} == CUSTOM_MAPPING
+    window.close()
+
+
+def test_save_sales_data_rejects_duplicate_columns(app, tmp_path):
+    csv_path = write_custom_csv(tmp_path)
+    window = SalesReporterWindow()
+    window.sales_file_input.setText(str(csv_path))
+    window.load_column_options(str(csv_path))
+    select_mapping(window, {**CUSTOM_MAPPING, "price": "Qty"})
+
+    window.save_sales_file()
+
+    assert "Used more than once: Qty" in window.sales_file_status.text()
+    assert config.load_config()["sales_file"] == "data/sales.csv"
+    window.close()
+
+
+def test_save_sales_data_requires_every_field(app, tmp_path):
+    csv_path = write_custom_csv(tmp_path)
+    window = SalesReporterWindow()
+    window.sales_file_input.setText(str(csv_path))
+    window.load_column_options(str(csv_path))
+    select_mapping(window, {field: column for field, column in CUSTOM_MAPPING.items() if field != "restock_level"})
+
+    window.save_sales_file()
+
+    assert window.sales_file_status.text() == "Select a column for: Restock Level."
+    assert config.load_config()["column_mapping"]["restock_level"] == "restock_level"
+    window.close()
+
+
+def test_save_sales_data_reads_columns_for_typed_path(app, tmp_path):
+    csv_path = write_custom_csv(tmp_path)
+    window = SalesReporterWindow()
+    window.sales_file_input.setText(str(csv_path))
+
+    window.save_sales_file()
+
+    assert window.column_selectors["item_name"].findText("Product") != -1
+    assert window.sales_file_status.text().startswith("Select a column for: Transaction ID")
+    window.close()
