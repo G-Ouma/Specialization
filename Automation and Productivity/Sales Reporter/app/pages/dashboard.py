@@ -261,7 +261,9 @@ class DashboardPage(QWidget):
         self.send_status.setText(saved_message(saved))
 
     def show_send_error(self, error, config):
-        if isinstance(error, ValueError):
+        if isinstance(error, ValueError) and "Licence page" in str(error):
+            message = str(error)
+        elif isinstance(error, ValueError):
             message = f"{error}\nCheck the Email Settings and Sales Data pages."
         else:
             message = describe_email_error(error, config.get("smtp_host", ""), config.get("smtp_port", ""))

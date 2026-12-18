@@ -4,7 +4,7 @@ from datetime import datetime
 
 from dotenv import load_dotenv
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QSystemTrayIcon, QMessageBox, QApplication, QMainWindow, QWidget, QHBoxLayout, QVBoxLayout, QLabel, QListWidget, QStackedWidget, QFrame, QComboBox, QScrollArea
+from PySide6.QtWidgets import QSystemTrayIcon, QMessageBox, QApplication, QMainWindow, QWidget, QHBoxLayout, QVBoxLayout, QLabel, QListWidget, QPushButton, QStackedWidget, QFrame, QComboBox, QScrollArea
 
 from app.config import load_config, needs_setup, save_config, set_aside_broken_config
 from app.errors import friendly_error
@@ -12,6 +12,7 @@ from app.logs import log_unhandled, setup_logging
 from app.pages.business_settings import BusinessSettingsPage
 from app.pages.dashboard import DashboardPage
 from app.pages.email_settings import EmailSettingsPage
+from app.pages.licence_page import LicencePage
 from app.pages.report_history import ReportHistoryPage
 from app.pages.sales_data import SalesDataPage
 from app.scheduler import ReportScheduler, describe_next_send
@@ -21,7 +22,7 @@ from app.tray import TrayIcon, app_icon
 
 BACKGROUND_FLAG = "--background"
 
-PAGE_NAMES = ["Dashboard", "Business Settings", "Sales Data", "Email Settings", "Report History"]
+PAGE_NAMES = ["Dashboard", "Business Settings", "Sales Data", "Email Settings", "Report History", "Licence"]
 
 
 def scrollable(page):
@@ -49,6 +50,7 @@ class SalesReporterWindow(QMainWindow):
         self.sales_data_page = SalesDataPage()
         self.email_settings_page = EmailSettingsPage()
         self.report_history_page = ReportHistoryPage()
+        self.licence_page = LicencePage()
 
         self.business_settings_page.settings_saved.connect(self.dashboard_page.refresh)
         self.sales_data_page.settings_saved.connect(self.dashboard_page.refresh)
@@ -56,7 +58,7 @@ class SalesReporterWindow(QMainWindow):
         self.business_settings_page.setup_requested.connect(self.run_setup_wizard)
 
         self.pages = QStackedWidget()
-        for page in (scrollable(self.dashboard_page), self.business_settings_page, scrollable(self.sales_data_page), self.email_settings_page, self.report_history_page):
+        for page in (scrollable(self.dashboard_page), self.business_settings_page, scrollable(self.sales_data_page), self.email_settings_page, self.report_history_page, scrollable(self.licence_page)):
             self.pages.addWidget(page)
 
         self.navigation = QListWidget()
@@ -88,6 +90,8 @@ class SalesReporterWindow(QMainWindow):
             tray_available = QSystemTrayIcon.isSystemTrayAvailable()
         self.tray = self.create_tray() if tray_available else None
         self.email_settings_page.settings_saved.connect(self.update_schedule_status)
+        self.licence_page.licence_changed.connect(self.update_licence_label)
+        self.update_licence_label()
 
         self.scheduler = ReportScheduler(self)
         self.scheduler.sending.connect(self.scheduled_report_sending)
@@ -95,6 +99,17 @@ class SalesReporterWindow(QMainWindow):
         self.scheduler.report_failed.connect(self.scheduled_report_failed)
         self.scheduler.timer.timeout.connect(self.update_schedule_status)
         self.update_schedule_status()
+
+    def show_licence_page(self):
+        self.navigation.setCurrentRow(PAGE_NAMES.index("Licence"))
+
+    def update_licence_label(self):
+        try:
+            text = self.licence_page.refresh().short_text()
+        except Exception:
+            text = ""
+        self.licence_label.setText(text)
+        self.licence_label.setVisible(bool(text))
 
     def create_tray(self):
         tray = TrayIcon(self)
@@ -158,6 +173,11 @@ class SalesReporterWindow(QMainWindow):
         sidebar_layout = QVBoxLayout(sidebar)
         sidebar_layout.setContentsMargins(0, 0, 0, 12)
         sidebar_layout.addWidget(self.navigation, 1)
+        self.licence_label = QPushButton()
+        self.licence_label.setObjectName("sidebarLicence")
+        self.licence_label.setFlat(True)
+        self.licence_label.clicked.connect(self.show_licence_page)
+        sidebar_layout.addWidget(self.licence_label)
         appearance_label = QLabel("Appearance")
         appearance_label.setObjectName("sidebarLabel")
         sidebar_layout.addWidget(appearance_label)

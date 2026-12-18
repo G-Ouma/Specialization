@@ -7,6 +7,7 @@ from app.credentials import get_password
 from app import history
 from app.email_service import send_email, describe_email_error
 from app.errors import friendly_error
+from app.licence import check_can_send
 from app.report_template import generate_html_report, generate_text_report
 from app.reporting import generate_sales_report, period_range
 
@@ -46,6 +47,12 @@ def send_report_now(config=None, period=None, custom_range=None):
     if errors:
         logger.warning("Report not sent, settings incomplete: %s", "; ".join(errors))
         raise ValueError("\n".join(errors))
+
+    try:
+        check_can_send(config)
+    except ValueError as error:
+        logger.warning("Report not sent: %s", error)
+        raise
 
     try:
         report = generate_sales_report(
