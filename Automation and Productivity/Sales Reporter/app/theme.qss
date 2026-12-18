@@ -38,11 +38,20 @@ QListWidget {
     background: @sidebar;
     color: white;
     border: none;
-    padding: 12px;
+    outline: none; /* no dotted/white focus box around the chosen page */
+    padding: 8px 12px;
     font-size: 14px;
 }
-QListWidget::item { padding: 14px 10px; border-radius: 5px; }
-QListWidget::item:selected { background: @accent; }
+QListWidget::item { padding: 12px 10px; margin: 2px 0; border: none; border-radius: 6px; }
+QListWidget::item:hover { background: @sidebar_control; }
+QListWidget::item:selected, QListWidget::item:selected:active, QListWidget::item:selected:!active { background: @accent; color: white; border: none; }
+QListWidget::item:focus { border: none; outline: none; }
+QListWidget[collapsed="true"] { padding: 8px 8px; }
+QListWidget[collapsed="true"]::item { padding: 12px 0 12px 12px; }
+
+QLabel#sidebarTitle { color: white; background: transparent; font-size: 16px; font-weight: bold; }
+QPushButton#sidebarToggle { background: transparent; border: none; border-radius: 6px; padding: 0; }
+QPushButton#sidebarToggle:hover { background: @sidebar_control; }
 
 QLabel#sidebarLabel {
     color: @sidebar_muted;
