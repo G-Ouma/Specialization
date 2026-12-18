@@ -6,7 +6,7 @@ A portfolio of practical Python projects focused on automation, AI integration, 
 
 | Project | What it demonstrates |
 |---|---|
-| [Daily Sales Reporter](Automation%20and%20Productivity/Sales%20Reporter/README.md) | A sellable Windows app: daily emailed sales reports, low-stock alerts, dashboard, installer and licensing |
+| [Daily Sales Reporter](Automation%20and%20Productivity/Sales%20Reporter/README.md) | A sellable Windows app: daily emailed sales reports, low-stock alerts, dashboard, installer and licensing. [Website](https://g-ouma.github.io/Specialization/) |
 | [Research Brief Generator](Automation%20and%20Productivity/Research%20Brief%20Generator/README.md) | Research collection, AI-assisted analysis and automated PDF report generation |
 | [PDF Q&A](Automation%20and%20Productivity/PDF%20Q%26A/README.md) | PDF text extraction, semantic retrieval and document question answering |
 | [Football Scouting Intelligence](Football%20Scouting%20Intelligence/) | Player statistics, performance comparison and scouting analytics using FastAPI and PostgreSQL |
