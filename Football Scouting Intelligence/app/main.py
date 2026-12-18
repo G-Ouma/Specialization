@@ -9,6 +9,7 @@ from app.queries import calculate_player_percentiles, is_qualified, DEFAULT_MINI
 
 from app.schemas import PlayerResponse, PlayerProfileResponse
 from app.report import get_scout_report
+from app.similarity import find_similar_players, SIMILAR_MINIMUM_MINUTES
 from app.scouting import find_candidates, list_roles, SCOUTING_MINIMUM_MINUTES
 from fastapi.staticfiles import StaticFiles
 
@@ -163,6 +164,34 @@ def player_leaderboard(
 def player_suggestions(q: str = "", limit: int = Query(default=8, ge=1, le=20), session_factory=Depends(get_session_factory)):
     """Player names for a type-ahead box. Accents and case are ignored."""
     return suggest_players(q, limit=limit, session_factory=session_factory)
+
+
+@app.get("/players/{player_name}/similar")
+def similar_players(
+    player_name: str,
+    limit: int = Query(default=10, ge=1, le=50),
+    competition: str | None = None,
+    exclude_competition: str | None = None,
+    include_same_team: bool = False,
+    minimum_minutes: int = Query(default=SIMILAR_MINIMUM_MINUTES, ge=0),
+    session_factory=Depends(get_session_factory),
+):
+    """Players with the closest style, from any league. Each match says why in plain words."""
+    try:
+        result = find_similar_players(
+            player_name,
+            limit=limit,
+            competition=competition,
+            exclude_competition=exclude_competition,
+            include_same_team=include_same_team,
+            minimum_minutes=minimum_minutes,
+            session_factory=session_factory,
+        )
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error))
+    if result is None:
+        raise HTTPException(status_code=404, detail="Player not found")
+    return result
 
 
 @app.get("/players/{player_name}/report")
