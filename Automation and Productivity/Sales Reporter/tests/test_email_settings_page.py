@@ -159,7 +159,20 @@ def test_connection_test_needs_a_password(app):
 def test_window_shows_email_settings_page(app):
     window = SalesReporterWindow()
     window.navigation.setCurrentRow(3)
-    assert window.pages.currentWidget() is window.email_settings_page
+    assert window.pages.currentWidget().widget() is window.email_settings_page
+    window.close()
+
+
+def test_email_settings_fields_keep_their_height_in_a_small_window(app):
+    # The page scrolls instead of squashing its fields when the window is short.
+    window = SalesReporterWindow(tray_available=False)
+    window.navigation.setCurrentRow(3)
+    window.resize(1000, 650)
+    window.show()
+    QApplication.processEvents()
+    page = window.email_settings_page
+    for field in (page.sender_input, page.sender_name_input, page.host_input, page.port_input, page.security_input, page.password_input):
+        assert field.height() >= field.sizeHint().height()
     window.close()
 
 
