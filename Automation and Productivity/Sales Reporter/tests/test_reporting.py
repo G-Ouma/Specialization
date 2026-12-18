@@ -382,3 +382,11 @@ def test_restock_list_handles_zero_restock_level():
 
 def test_restock_list_empty():
     assert restock_list(pd.DataFrame(columns=["stock_on_hand", "restock_level"])) == []
+
+
+def test_date_column_warning_only_for_dated_periods_without_a_date_column():
+    from app.reporting import date_column_warning
+
+    assert date_column_warning({"date_column": ""}, "All data") == ""
+    assert date_column_warning({"date_column": "Date"}, "Today") == ""
+    assert "\"Today\" will cover every sale" in date_column_warning({"date_column": ""}, "Today")

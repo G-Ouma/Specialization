@@ -246,3 +246,26 @@ def test_sender_name_placeholder_follows_business_name(app):
     window.business_settings_page.business_name_input.setText("Mama Mboga Shop")
     window.business_settings_page.save_settings()
     assert window.email_settings_page.sender_name_input.placeholderText() == "Mama Mboga Shop Reports (default)"
+
+
+def test_schedule_warns_when_the_period_needs_a_date_column(app):
+    settings = config.load_config()
+    settings["date_column"] = ""
+    config.save_config(settings)
+    page = EmailSettingsPage()
+    page.schedule_enabled_input.setChecked(True)
+    page.schedule_period_input.setCurrentText("Yesterday")
+    assert page.date_warning.isVisibleTo(page)
+    assert "no date column" in page.date_warning.text()
+
+    page.schedule_period_input.setCurrentText("All data")
+    assert not page.date_warning.isVisibleTo(page)
+
+    page.schedule_period_input.setCurrentText("Today")
+    page.daily_contents_input.setCurrentIndex(page.daily_contents_input.findData("todo"))
+    assert not page.date_warning.isVisibleTo(page)  # a to-do email has no period
+
+    settings["date_column"] = "Date"
+    config.save_config(settings)
+    page.daily_contents_input.setCurrentIndex(page.daily_contents_input.findData("report"))
+    assert not page.date_warning.isVisibleTo(page)

@@ -11,7 +11,8 @@ from app.email_service import test_smtp_connection, describe_email_error
 from app.report_job import find_app_password, smtp_login_name
 from app.daily_job import BOTH, CONTENTS, REPORT
 from app.scheduler import SCHEDULE_PERIODS, SCHEDULE_TIMES, describe_next_send
-from app.theme import ACCENT, page_heading
+from app.reporting import date_column_warning
+from app.theme import ACCENT, page_heading, set_tone
 
 DEFAULT_PORTS = {"STARTTLS": 587, "SSL": 465}
 APP_PASSWORD_HELP = "https://myaccount.google.com/apppasswords"
@@ -148,7 +149,14 @@ class EmailSettingsPage(QWidget):
         self.schedule_period_input.addItems(SCHEDULE_PERIODS)
         self.schedule_period_input.setToolTip("Which sales to include. Needs a date column (Sales Data page); without one the report covers the whole file.")
         form.addRow("Report on", self.schedule_period_input)
+        self.schedule_period_input.currentTextChanged.connect(self.contents_changed)
         section_layout.addLayout(form)
+
+        self.date_warning = QLabel()
+        self.date_warning.setWordWrap(True)
+        set_tone(self.date_warning, "error")
+        self.date_warning.hide()
+        section_layout.addWidget(self.date_warning)
 
         note = QLabel(
             "The app sends the report while it is open or sitting in the system tray. Closing the window "
@@ -173,6 +181,16 @@ class EmailSettingsPage(QWidget):
         self.schedule_time_input.setEnabled(enabled)
         self.schedule_period_input.setEnabled(enabled and contents != "todo")
         self.daily_combine_input.setEnabled(enabled and contents == BOTH)
+        self.refresh_date_warning(enabled)
+
+    def refresh_date_warning(self, enabled=None):
+        """Point out that the scheduled period can't be honoured without a date column."""
+        enabled = self.schedule_enabled_input.isChecked() if enabled is None else enabled
+        warning = ""
+        if enabled and self.daily_contents_input.currentData() != "todo":
+            warning = date_column_warning(load_config(), self.schedule_period_input.currentText())
+        self.date_warning.setText(warning)
+        self.date_warning.setVisible(bool(warning))
 
     def show_schedule_status(self, config, now=None):
         self.schedule_status.setText(describe_next_send(config, now or datetime.now()))

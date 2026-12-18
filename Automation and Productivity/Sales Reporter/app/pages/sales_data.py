@@ -3,7 +3,7 @@ from PySide6.QtWidgets import QWidget, QHBoxLayout, QVBoxLayout, QLabel, QLineEd
 
 from app.errors import friendly_error
 from app.config import load_config, resolve_sales_file_path, save_config
-from app.reporting import read_column_names, is_supported_sales_file
+from app.reporting import guess_date_column, read_column_names, is_supported_sales_file
 from app.theme import page_heading
 
 COLUMN_FIELDS = [
@@ -106,6 +106,17 @@ class SalesDataPage(QWidget):
         self.loaded_columns_path = file_path
         return columns
 
+    def no_date_hint(self, date_column, mapping):
+        """After saving without a date column: say what that means, and suggest one if a heading looks like it."""
+        if date_column:
+            return ""
+        columns = [self.date_selector.itemText(i) for i in range(1, self.date_selector.count())]
+        likely = guess_date_column(columns, exclude=set(mapping.values()))
+        hint = " No sale date column is chosen, so reports cover every sale in the file, whatever period you pick."
+        if likely:
+            hint += f" \"{likely}\" looks like it holds dates: choose it as the sale date column to report on Today or Yesterday."
+        return hint
+
     def browse_sales_file(self):
         file_path, _ = QFileDialog.getOpenFileName(self, "Select Sales File", "", FILE_FILTER)
         if not file_path:
@@ -157,6 +168,6 @@ class SalesDataPage(QWidget):
             self.sales_file_status.setText(friendly_error(error, "save your settings"))
             return
 
-        self.sales_file_status.setText("Sales data settings saved successfully.")
+        self.sales_file_status.setText("Sales data settings saved successfully." + self.no_date_hint(date_column, mapping))
         self.save_sales_button.setEnabled(False)
         self.settings_saved.emit()

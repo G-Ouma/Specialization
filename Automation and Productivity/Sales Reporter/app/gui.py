@@ -302,6 +302,8 @@ class SalesReporterWindow(QMainWindow):
             self.report_history_page.refresh()
         elif index == PAGE_NAMES.index("Help"):
             self.help_page.refresh()
+        elif index == PAGE_NAMES.index("Email Settings"):
+            self.email_settings_page.refresh_date_warning()  # the date column may have changed on Sales Data
 
     def change_theme(self, theme):
         config = load_config()
