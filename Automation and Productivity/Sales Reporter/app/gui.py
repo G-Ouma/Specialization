@@ -3,9 +3,9 @@ import sys
 from datetime import datetime
 
 from dotenv import load_dotenv
-from PySide6.QtCore import Qt, QSize
+from PySide6.QtCore import Qt, QRect, QSize
 from PySide6.QtGui import QIcon
-from PySide6.QtWidgets import QSystemTrayIcon, QMessageBox, QApplication, QMainWindow, QWidget, QHBoxLayout, QVBoxLayout, QLabel, QListWidget, QListWidgetItem, QPushButton, QStackedWidget, QFrame, QComboBox, QScrollArea
+from PySide6.QtWidgets import QSystemTrayIcon, QMessageBox, QApplication, QMainWindow, QWidget, QHBoxLayout, QVBoxLayout, QLabel, QListWidget, QListWidgetItem, QPushButton, QStackedWidget, QFrame, QComboBox, QScrollArea, QStyle, QStyledItemDelegate, QStyleOptionViewItem
 
 from app.config import load_config, needs_setup, save_config, set_aside_broken_config
 from app.errors import friendly_error
@@ -25,6 +25,7 @@ from app.theme import ASSETS, build_stylesheet, palette
 from app.tray import TrayIcon, app_icon
 
 BACKGROUND_FLAG = "--background"
+NAV_ICON_SIZE = 20
 
 SIDEBAR_WIDTH = 210
 SIDEBAR_COLLAPSED_WIDTH = 64
@@ -40,6 +41,30 @@ def scrollable(page):
     area.setFrameShape(QFrame.Shape.NoFrame)
     area.setWidget(page)
     return area
+
+
+class NavigationDelegate(QStyledItemDelegate):
+    """Draws each page icon centred under the hamburger button, whatever the Windows style's own margins.
+
+    The style still paints the row (hover, selected colour, page name); only the icon is placed here.
+    `icon_left` returns the x, in the list's own coordinates, where the icon starts.
+    """
+
+    def __init__(self, icon_left, parent=None):
+        super().__init__(parent)
+        self.icon_left = icon_left
+
+    def paint(self, painter, option, index):
+        row = QStyleOptionViewItem(option)
+        self.initStyleOption(row, index)
+        icon = QIcon(row.icon)  # a copy: the next line would otherwise empty it too
+        row.icon = QIcon()
+        row.features &= ~QStyleOptionViewItem.ViewItemFeature.HasDecoration
+        style = row.widget.style() if row.widget else QApplication.style()
+        style.drawControl(QStyle.ControlElement.CE_ItemViewItem, row, painter, row.widget)
+        size = NAV_ICON_SIZE
+        target = QRect(self.icon_left(), option.rect.top() + (option.rect.height() - size) // 2, size, size)
+        icon.paint(painter, target, Qt.AlignmentFlag.AlignCenter)  # white on navy and on the blue pick alike
 
 
 class SalesReporterWindow(QMainWindow):
@@ -72,7 +97,8 @@ class SalesReporterWindow(QMainWindow):
             self.pages.addWidget(page)
 
         self.navigation = QListWidget()
-        self.navigation.setIconSize(QSize(20, 20))
+        self.navigation.setIconSize(QSize(NAV_ICON_SIZE, NAV_ICON_SIZE))
+        self.navigation.setItemDelegate(NavigationDelegate(self.navigation_icon_left, self.navigation))
         # The list never needs to scroll sideways; without this a scrollbar shows when the sidebar is collapsed.
         self.navigation.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.navigation.setTextElideMode(Qt.TextElideMode.ElideNone)
@@ -225,6 +251,11 @@ class SalesReporterWindow(QMainWindow):
         theme_row.addWidget(self.theme_selector)
         sidebar_layout.addLayout(theme_row)
         return sidebar
+
+    def navigation_icon_left(self):
+        """Where a page icon starts, as an x in the page list, so it sits centred under the hamburger."""
+        toggle_left = self.navigation.viewport().mapFrom(self.sidebar, self.sidebar_toggle.mapTo(self.sidebar, self.sidebar_toggle.rect().topLeft())).x()
+        return toggle_left + (self.sidebar_toggle.width() - NAV_ICON_SIZE) // 2
 
     def toggle_sidebar(self):
         self.set_sidebar_collapsed(not self.sidebar_collapsed)
