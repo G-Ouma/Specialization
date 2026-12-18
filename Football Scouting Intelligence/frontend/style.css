@@ -849,3 +849,20 @@ a.primary-button:hover { background: var(--accent-hover); }
 @media print {
     .h2h-form, .h2h-picks, .h2h-swap, .h2h-card-actions { display: none; }
 }
+
+/* ---------- Similar players on the scout report ---------- */
+.similar-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 14px; }
+.similar-head .report-note { margin-top: 4px; max-width: 640px; }
+.similar-league { min-height: 40px; border-radius: 10px; padding: 0 10px; margin: 0; }
+.similar-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
+.similar-card { display: flex; flex-direction: column; gap: 6px; padding: 16px; border: 1px solid var(--border); border-radius: 14px; background: var(--bg); }
+.similar-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.similar-name { font-size: 17px; }
+.similar-club { font-size: 13px; color: var(--muted-2); }
+.similar-score { flex-shrink: 0; padding: 4px 10px; border-radius: 999px; background: rgba(22, 125, 86, 0.12); color: var(--accent); font-weight: 700; font-size: 13px; }
+.similar-record { font-size: 14px; }
+.similar-reason { font-size: 14px; color: var(--text); }
+.similar-difference { font-size: 13px; color: var(--muted-2); }
+.similar-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; padding-top: 6px; }
+.similar-actions .ghost-button, .similar-actions button { display: inline-flex; align-items: center; min-height: 36px; padding: 0 12px; font-size: 13px; text-decoration: none; border-radius: 9px; }
+@media print { .similar-section { display: none; } }

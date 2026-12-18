@@ -30,7 +30,7 @@ POSITION_PLURALS = {
     "Attacking Midfielder": "attacking midfielders",
     "Midfielder": "midfielders",
     "Centre Back": "centre-backs",
-    "Full Back": "full-backs",
+    "Fullback": "full-backs",
     "Goalkeeper": "goalkeepers",
 }
 

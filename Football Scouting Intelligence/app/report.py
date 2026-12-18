@@ -24,7 +24,7 @@ REPORT_METRICS = {
         "tackles_won_per_90", "interceptions_per_90", "ball_won_opponent_per_90", "pass_accuracy",
         "progressive_passes_complete_per_90", "chances_created_per_90", "assists_per_90", "dribbles_per_90",
     ],
-    "Full Back": [
+    "Fullback": [
         "tackles_won_per_90", "interceptions_per_90", "crosses_complete_per_90", "progressive_passes_complete_per_90",
         "chances_created_per_90", "dribbles_per_90", "aerial_duels_success_rate", "pass_accuracy",
     ],

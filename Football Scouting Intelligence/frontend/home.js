@@ -249,6 +249,8 @@ function renderReport(data) {
     compare.append(el("p", "report-note", `The line in the middle is an average ${data.peers.replace(/s$/, "")} in ${data.competition}.`));
     parts.push(compare);
 
+    if (data.ratings.length > 2) parts.push(similarSection(data));
+
     content.replaceChildren(...parts);
 }
 
