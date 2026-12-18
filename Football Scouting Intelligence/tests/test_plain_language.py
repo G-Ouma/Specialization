@@ -60,6 +60,8 @@ def test_describe_returns_headline_facts_and_ratings():
 def test_peers_name_the_positions_a_player_was_ranked_against():
     assert peers_for(("Winger",)) == "wingers"
     assert peers_for(("Striker", "Winger", "Attacking Midfielder")) == "attacking players"
+    assert peers_for(("Fullback", "Winger")) == "full-backs and wingers"
+    assert peers_for(("Midfielder", "Fullback", "Centre Back")) == "defenders and midfielders"
     assert peers_for(("Attacking Midfielder", "Winger", "Striker", "Midfielder")) == "attackers and midfielders"
 
 

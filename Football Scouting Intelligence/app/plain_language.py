@@ -20,6 +20,7 @@ METRIC_LABELS = {
     "clearances_per_90": "Clearing danger",
     "tackle_success_rate": "Tackling cleanly",
     "crosses_complete_per_90": "Crossing",
+    "cross_accuracy": "Crossing accurately",
     "blocks_per_90": "Blocking shots",
     "passes_complete_per_90": "Getting on the ball",
 }
@@ -84,6 +85,10 @@ def peers_for(positions):
     """What to call the players a candidate was ranked against."""
     if len(positions) == 1:
         return POSITION_PLURALS.get(positions[0], "players")
+    if len(positions) == 2 and all(position in POSITION_PLURALS for position in positions):
+        return " and ".join(POSITION_PLURALS[position] for position in positions)
+    if {"Centre Back", "Fullback"} & set(positions):
+        return "defenders and midfielders" if "Midfielder" in positions else "defenders"
     if "Midfielder" in positions:
         return "attackers and midfielders"
     return "attacking players"
@@ -120,8 +125,11 @@ def facts(statistics):
         items.append(f"Scores every {round(minutes / goals)} minutes")
     if statistics.shots and minutes >= 90:
         shots_per_game = statistics.shots / minutes * 90
-        conversion = round(goals / statistics.shots * 100)
-        items.append(f"Takes {shots_per_game:.1f} shots a game and scores {conversion}% of them")
+        if goals:
+            conversion = round(goals / statistics.shots * 100)
+            items.append(f"Takes {shots_per_game:.1f} shots a game and scores {conversion}% of them")
+        else:
+            items.append(f"Takes {shots_per_game:.1f} shots a game but hasn't scored yet")
     return items
 
 
