@@ -111,3 +111,26 @@ def test_search_endpoint_returns_candidates_with_league():
     assert data["label"] == "Goal-scoring forward"
     assert data["candidates"][0]["competition"] == "Super League"
     assert set(data["candidates"][0]["metrics"]) == {"goals_per_90", "shots_per_90", "box_touches_per_90"}
+
+
+def test_candidates_come_with_a_plain_language_summary():
+    add_forward("Clear Finisher", "Super League", "Kenya", 0.9)
+    add_forward("Squad Forward", "Super League", "Kenya", 0.3)
+
+    top = find_candidates("goalscorer", competition="Super League", session_factory=TestSessionLocal)["candidates"][0]
+
+    assert top["headline"] == "Scoring goals: better than almost all attacking players in Super League."
+    assert [item["label"] for item in top["ratings"]] == ["Scoring goals", "Shooting", "Getting into the box"]
+    assert top["ratings"][0]["dots"] == 10
+
+
+def test_a_position_narrows_the_role_pool():
+    add_forward("Wide Man", "Super League", "Kenya", 0.5, position="Winger")
+    add_forward("Other Winger", "Super League", "Kenya", 0.2, position="Winger")
+    add_forward("Number Nine", "Super League", "Kenya", 0.5)
+
+    result = find_candidates("goalscorer", competition="Super League", position="Winger", session_factory=TestSessionLocal)
+
+    assert names(result) == ["Wide Man", "Other Winger"]
+    response = client.get("/scouting/search", params={"role": "goalscorer", "position": "Centre Back"})
+    assert response.status_code == 400

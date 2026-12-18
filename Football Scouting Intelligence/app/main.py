@@ -8,6 +8,7 @@ from app.queries import get_player_leaderboard
 from app.queries import calculate_player_percentiles, is_qualified, DEFAULT_MINIMUM_MINUTES
 
 from app.schemas import PlayerResponse, PlayerProfileResponse
+from app.report import get_scout_report
 from app.scouting import find_candidates, list_roles, SCOUTING_MINIMUM_MINUTES
 from fastapi.staticfiles import StaticFiles
 
@@ -158,6 +159,15 @@ def player_leaderboard(
         raise HTTPException(status_code=400, detail=str(error))
 
 
+@app.get("/players/{player_name}/report")
+def player_report(player_name: str, session_factory=Depends(get_session_factory)):
+    """A one-page scout report in plain words: summary, strengths, watch-outs and ratings."""
+    report = get_scout_report(player_name, session_factory=session_factory)
+    if report is None:
+        raise HTTPException(status_code=404, detail="Player not found")
+    return report
+
+
 @app.get("/scouting/roles")
 def scouting_roles():
     """Roles a club can search for, with the positions and metrics behind each."""
@@ -171,6 +181,7 @@ def scouting_search(
     season: str | None = None,
     exclude_competition: str | None = None,
     nationality: str | None = None,
+    position: str | None = None,
     minimum_minutes: int = Query(default=SCOUTING_MINIMUM_MINUTES, ge=0),
     limit: int = Query(default=20, ge=1, le=100),
     session_factory=Depends(get_session_factory)
@@ -179,7 +190,7 @@ def scouting_search(
     try:
         return find_candidates(
             role, competition=competition, season=season, exclude_competition=exclude_competition,
-            nationality=nationality, minimum_minutes=minimum_minutes, limit=limit, session_factory=session_factory
+            nationality=nationality, position=position, minimum_minutes=minimum_minutes, limit=limit, session_factory=session_factory
         )
     except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error))
