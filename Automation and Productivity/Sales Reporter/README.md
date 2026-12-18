@@ -1,79 +1,91 @@
 # Daily Sales Reporter
 
-A Python tool that turns a sales spreadsheet (CSV or Excel `.xlsx`) into a daily business summary. It has two parts:
+**Know yesterday's sales before you open the shop.** Daily Sales Reporter is a Windows app that reads the sales spreadsheet a shop already keeps and emails the owner a clear summary every morning: revenue, best sellers, and what needs restocking.
 
-- **Desktop app** (PySide6): a dashboard with live sales metrics, business settings, sales file selection and a Light/Dark theme.
-- **Email report**: builds the same summary and emails it as a formatted HTML report, either from the app's **Send Report Now** button or with `python main.py`.
+![Daily Sales Reporter dashboard](screenshots/dashboard-charts-light.png)
 
-It is designed for small retailers and distributors who currently calculate sales performance and check stock levels manually.
+## The problem it solves
 
-## What it does
+Many small shops and distributors record sales in Excel or a CSV export from their till. The owner then has to open the file, add up the day's takings, work out what sold best and check stock levels by eye. That takes time every day, and it's easy to miss an item until a customer asks for it and it has run out. Owners who aren't in the shop every day often have no quick view of how it's doing.
 
-- Calculates total sales revenue from quantity sold and unit price.
-- Counts unique transactions.
-- Identifies the best-selling product and quantity sold.
-- Checks each product's latest recorded stock against its restock level.
-- Builds an HTML email with sales metrics and inventory alerts.
-- Sends the report through Gmail SMTP, or any SMTP server using STARTTLS or SSL.
-- Exports the Dashboard as a printable A4 PDF (summary, top items, low stock), and any saved report from Report History.
-- Walks new users through setup on first launch (business name, sales file with automatic column matching, email), with a Run Setup Wizard Again button on Business Settings.
-- Shows the key metrics in a desktop dashboard that refreshes from the sales file, with charts of revenue by day (or month) and the top 5 items by revenue, and a table of low-stock products with the most urgent first.
+Daily Sales Reporter does that work automatically:
 
-## Example results
+- It **adds up the figures** for any day, week or month: total revenue, number of transactions and the top-selling items.
+- It **flags low stock**, listing every item below its restock level with the most urgent first.
+- It **emails the report** to the owner and anyone else they choose, every day at a set time, with no button to press.
+- It **keeps a history** of every report and can save any of them as a PDF for records or the accountant.
 
-The included `data/sales.csv` contains 12 sample transactions. Processing that dataset produces:
+## Who it's for
 
-| Metric | Result |
-|---|---:|
-| Total revenue | KES 5,045.00 |
-| Unique transactions | 12 |
-| Best-selling product | Unga |
-| Quantity of best-selling product | 12 units |
+Small retailers, mini-markets, wholesalers and distributors, especially in Kenya and East Africa, who:
 
-**Products requiring restocking**
+- already record sales in Excel or CSV (or can export them from a till), and
+- want a daily summary in their inbox without paying for a full point-of-sale or accounting system.
 
-| Product | Stock on hand | Restock level |
-|---|---:|---:|
-| Milk | 8 | 10 |
-| Sugar | 6 | 10 |
-| Cooking Oil | 4 | 8 |
+It suits owners who manage a shop remotely, managers who report to an owner, and anyone who wants restocking alerts without checking the sheet by hand.
 
-These figures are calculated from the sample CSV included in this repository.
+## Features
 
-## Sample output
-
-The screenshots below show a successful run of the script and the formatted email report delivered to the configured test recipient.
-
-**Terminal execution**
-
-![Daily Sales Reporter terminal output](screenshots/terminal%20shot.png)
-
-**Generated email report**
-
-![Daily Sales Reporter email report](screenshots/gmail%20shot.png)
-
-## How it works
-
-1. The user updates the sales file (by default `data/sales.csv`) with the latest sales records.
-2. The app reads the CSV, or the first sheet of an Excel workbook, using pandas.
-3. It calculates revenue, transaction count and product sales totals.
-4. It checks the latest stock value recorded for each product.
-5. It creates a plain-text and HTML email report.
-6. It connects to the mail server (Gmail by default) over STARTTLS or SSL and sends the report to the configured recipients.
-
-## Input format
-
-The report expects a sales file, either a `.csv` or an Excel `.xlsx` workbook (first sheet, headings in the first row), with these columns:
-
-| Column | Purpose |
+| | |
 |---|---|
-| `transaction_id` | Transaction identifier |
-| `item_name` | Product name |
-| `quantity_sold` | Quantity sold |
-| `price` | Selling price per unit |
-| `stock_on_hand` | Latest recorded stock level |
-| `restock_level` | Minimum desired stock level |
-| `date` (optional) | Sale date, such as `17/12/2026` or `2026-12-17`. Lets you report on Today, This week and so on. |
+| **Daily emailed report** | Pick a time, and the report goes out every day while the app runs in the system tray. If the PC was off at that time, it sends as soon as the app is running again. Failed sends retry every 30 minutes, up to 3 times a day. |
+| **Dashboard and charts** | Revenue, transactions and the best seller for All data, Today, Yesterday, This week, This month or a custom range. Includes a revenue-by-day (or by-month) chart and the top 5 items. |
+| **Low-stock table** | Items below their restock level, most urgent first. Out-of-stock items stand out. |
+| **Works with your existing file** | Excel `.xlsx` or CSV. A setup wizard matches your column names for you, so there's no need to change how you record sales. |
+| **Report History and PDF export** | Every report, sent or failed, with the reason for any failure. Open any report as it was emailed, or export it as an A4 PDF. |
+| **Friendly by design** | First-run setup wizard, plain-language error messages, Light and Dark themes, and a sidebar that collapses to icons. |
+| **Private** | Everything runs on your computer. Your email password is kept in Windows Credential Manager, never in a file. |
+| **Free trial, then a licence** | 14 days free. After that, a licence key keeps reports sending. It's checked offline, so no internet is needed. |
+
+## Install
+
+1. Download `SalesReporter-Setup-<version>.exe` (see [Build the Windows installer](#build-the-windows-installer) for where builds come from).
+2. Run it. It installs for your Windows user without needing an administrator. If Windows shows "Windows protected your PC", click **More info**, then **Run anyway** (the installer isn't code-signed yet).
+3. Accept the licence agreement, and leave **Start in the system tray when I sign in** ticked if you want the daily report to send automatically.
+4. Open **Daily Sales Reporter** from the Start menu.
+
+Needs Windows 10 or 11 (64-bit). Uninstalling keeps your settings and history, so reinstalling or upgrading never loses your setup.
+
+## First-time setup
+
+The setup wizard opens on first launch and takes about ten minutes:
+
+![Setup wizard](screenshots/setup-wizard-light.png)
+
+1. **Business**: your business name and currency (KES, USD, EUR, GBP, TZS, UGX or ZAR).
+2. **Sales file**: choose your Excel or CSV file. The wizard matches its columns to the fields the report needs, and you pick any it couldn't match.
+3. **Email**: the address to send from, who receives the report, and an App Password.
+
+**Gmail App Password:** turn on 2-Step Verification for the Google account, then create an App Password at [myaccount.google.com/apppasswords](https://myaccount.google.com/apppasswords) and paste it into the app. Other email providers work too if they offer SMTP (STARTTLS or SSL).
+
+Then, on the **Email Settings** page, tick **Send the report automatically every day**, pick a time and save:
+
+![Daily report settings](screenshots/email-schedule-light.png)
+
+## Everyday use
+
+- **Dashboard**: pick a period and see the figures, charts and low-stock table. **Send Report Now** emails the period on screen. **Export PDF** saves it.
+- **System tray**: with the daily report on, closing the window keeps the app running in the tray. Click the icon to open it, or right-click it for **Send Report Now** and **Quit**. Opening the app again from the Start menu brings up the running copy, so reports are never sent twice.
+- **Report History**: every report, newest first. Filter by Sent or Failed, hover over a failure to see why, and double-click to see the email as it was sent.
+- **Licence**: shows the trial days left. To buy, pay and you'll receive a key (starting `SR1-`). Paste it here and click **Activate**.
+
+What the emailed report looks like:
+
+![The report email](screenshots/gmail%20shot.png)
+
+## Your sales file
+
+A `.csv` file or an Excel `.xlsx` workbook (first sheet, headings in the first row). Column names can be anything: the app matches them to these fields:
+
+| Field | What it is |
+|---|---|
+| Transaction ID | Transaction identifier |
+| Item name | Product name |
+| Quantity sold | Quantity sold |
+| Price | Selling price per unit |
+| Stock on hand | Latest recorded stock level |
+| Restock level | Minimum stock before the item counts as low |
+| Sale date (optional) | Such as `17/12/2026` or `2026-12-17`. Needed for Today, Yesterday, This week and the other periods. |
 
 Example:
 
@@ -84,246 +96,115 @@ T002,Milk,2,70,8,10,2026-12-01
 T003,Bread,4,65,15,8,2026-12-03
 ```
 
-Column names can differ in your own file: match them to these fields on the desktop app's Sales Data page, or under `column_mapping` in `config.json` (see [Configuration](#configuration)).
+Keep product names consistent across rows. Quantities for the same product are added together, and the stock check uses the latest stock and restock values recorded for each product (up to the end of the chosen period). Excel date cells work as they are. Save old `.xls` files as `.xlsx` first. The bundled `data/sales.csv` sample gives KES 5,045.00 revenue from 12 transactions, with Unga the best seller and Milk, Sugar and Cooking Oil to restock.
 
-Dates can be day-first (`17/12/2026`) or year-first (`2026-12-17`). With a date column, sales figures cover only the chosen period, and the stock check uses the latest record up to the end of that period.
+## Your data and privacy
 
-Use consistent product names across rows. When a product appears more than once, quantities are added for the best-seller calculation. The inventory check uses the last stock and restock values recorded for that product in the file.
+Settings, report history and the log live in your Windows user's app-data folder, `C:\Users\<you>\AppData\Local\SalesReporter`. The **Open Data Folder** link on Business Settings opens it.
 
-In Excel, date cells formatted as dates work as they are. The older `.xls` format is not supported: save it as `.xlsx` first.
+- `config.json`: your settings (no passwords).
+- `report_history.db`: every report (SQLite).
+- `logs\sales_reporter.log`: start-ups, sends and errors. It never contains passwords or email contents, and it rolls over at about 1 MB. If something goes wrong, this is the file to send for support.
 
-## Setup
+Your sales data never leaves your computer except in the report emails you send.
 
-This project uses the shared virtual environment at the root of the Specialization repository.
+## Troubleshooting
 
-From the repository root in PowerShell:
+| Problem | What to do |
+|---|---|
+| The report lands in spam | Open it, choose **Report not spam**, and add the sender to your contacts. A clear **Sender name** (Email Settings) also helps. |
+| "Login failed" | Check the sender address and App Password. For Gmail it must be an App Password, not your normal password. Use **Test Connection** on Email Settings. |
+| The daily report didn't arrive | The app must be running (in the tray). Check the tray icon's tooltip, Report History and the log. It retries 3 times a day if the internet is down. |
+| Figures are missing for Today | Choose the **Sale date** column on the Sales Data page. Without a date column, the report covers the whole file. |
+| "Your free trial has ended" | Enter a licence key on the Licence page. The Dashboard keeps working in the meantime. |
+
+## Limitations
+
+- Windows only. The app runs on macOS and Linux from source, but only a Windows installer is provided.
+- The daily report sends only while the app is running (in the tray is enough). It isn't a background service.
+- One business and one sales file per installation. Only the first sheet of a workbook is read.
+- Reports are sent by email only (no SMS or WhatsApp yet).
+- A licence key isn't tied to one computer, and the installer isn't code-signed yet.
+
+## Roadmap
+
+- Morning to-do reminder by email, sent with or without the sales report.
+- WhatsApp or SMS delivery, and M-Pesa payment for licences.
+- Several branches or sales files in one report.
+- Direct import from popular point-of-sale systems.
+
+---
+
+## For developers
+
+### Run from source
+
+The repository uses one shared virtual environment at its root. From the repository root in PowerShell:
 
 ```powershell
 .\venv\Scripts\Activate.ps1
 cd "Automation and Productivity\Sales Reporter"
 pip install -r requirements.txt
+python sales_reporter.py               # the desktop app (same as python -m app.gui)
+python sales_reporter.py --background  # start straight in the tray
+python main.py                         # send the report once from the command line
 ```
 
-If the shared virtual environment does not exist yet, create it from the repository root using the instructions in the main repository README.
+Set `SALES_REPORTER_DATA_DIR` to keep settings and history in another folder, for example a USB drive. For a quick test without the credential store, `GMAIL_APP_PASSWORD` in the repository's `.env` file is used as a fallback. Never commit `.env`.
 
-`requirements.txt` installs pandas, openpyxl, platformdirs, python-dotenv, keyring and PySide6. On Linux, PySide6 also needs a few system libraries (see [Running the tests](#running-the-tests)).
+### Project layout
 
-## Run the desktop app
-
-From the `Sales Reporter` folder, with the virtual environment active:
-
-```powershell
-python -m app.gui
-```
-
-The window has a sidebar with these pages:
-
-| Page | What it does |
+| Path | What's there |
 |---|---|
-| Dashboard | Pick a **Period** (All data, Today, Yesterday, This week, This month or a custom range) once a date column is chosen. Shows total revenue, transaction count, top-selling item and number of low-stock products. **Refresh Dashboard** re-reads the sales file. If the file cannot be read, the error is shown under the cards. **Send Report Now** emails the report for the period on screen in the background, so the window stays usable, and shows who it went to or what went wrong. |
-| Business Settings | Sets the business name and reporting currency (KES, USD, EUR, GBP, TZS, UGX, ZAR). Saving updates the dashboard. |
-| Sales Data | **Browse** picks a CSV or Excel file and lists its column headings in a dropdown for each required field. Matching headings are selected for you. An optional **Sale Date** dropdown turns on date filtering. **Save Sales Data Settings** checks that every field has its own column, then saves the file and mapping for the dashboard and email report. |
-| Email Settings | Sender, one or more recipients (separated by commas), SMTP host, port, security and an optional SMTP username. The App Password is saved in your computer's credential store, never in `config.json`. **Test Connection** logs in to the mail server without sending anything, and explains the problem in plain words if it fails. |
-| Report History | Every report the app has tried to send, newest first: date, sent or failed, period, revenue, transactions, top item, low-stock count and recipients. Filter by Sent or Failed, hover over a failed row to see why, and double-click a row (or use **Open Report**) to see the email exactly as it was sent. |
+| `app/gui.py` | Main window, sidebar, tray and start-up (`run_app`) |
+| `app/pages/` | One file per page: dashboard, business, sales data, email settings, report history, licence |
+| `app/reporting.py` | Reads the sales file and calculates the figures and low-stock list |
+| `app/report_job.py` | Builds and sends the report (used by the app, the scheduler and `main.py`) |
+| `app/scheduler.py`, `app/tray.py` | The daily report and the tray icon |
+| `app/licence.py` | Trial and offline licence keys |
+| `app/config.py`, `app/history.py`, `app/logs.py` | Settings, Report History database and log file |
+| `app/theme.py`, `app/theme.qss`, `app/assets/` | Colours, stylesheet and icons |
+| `packaging/` | PyInstaller spec, Inno Setup script, build script and EULA |
+| `tools/licence_admin.py` | Seller's tool for making licence keys |
+| `landing/index.html` | The product's landing page |
 
-The **Appearance** dropdown at the bottom of the sidebar switches between Light and Dark themes. The choice is saved.
+### Configuration
 
-Each page lives in its own file under `app/pages/` (`dashboard.py`, `business_settings.py`, `sales_data.py`, `email_settings.py`, `report_history.py`). `app/gui.py` only builds the window, the sidebar and the theme, and `app/theme.py` holds the colours and stylesheet. To change one page, open its file.
+`config.json` in the data folder holds every setting. The app writes it as you save each page, so you rarely need to edit it by hand. The main keys are `business_name`, `currency`, `sales_file` (absolute, or relative to the app folder), `column_mapping`, `date_column`, `report_period`, `sender_email`, `sender_name` (blank means "<business name> Reports"), `recipient_email` (comma-separated), `smtp_host`, `smtp_port`, `smtp_security` (`STARTTLS` or `SSL`), `smtp_username`, `schedule_enabled`, `schedule_time`, `schedule_period`, `theme` and `licence_key`. The App Password is stored in the system keyring under the service `SalesReporter`, never in this file. A damaged `config.json` is renamed and the app starts with defaults.
 
-## Configuration
-
-Settings live in `config.json` in your user's app-data folder, so an installed copy of the app can always save them and they never end up in git:
-
-| System | Folder |
-|---|---|
-| Windows | `C:\Users\<you>\AppData\Local\SalesReporter` |
-| macOS | `~/Library/Application Support/SalesReporter` |
-| Linux | `~/.local/share/SalesReporter` |
-
-The exact path is shown at the bottom of the Business Settings page, with an **Open Data Folder** button. To keep the data somewhere else (for example on a USB drive), set the `SALES_REPORTER_DATA_DIR` environment variable to that folder.
-
-The file is created with defaults the first time the app or report runs, and the desktop app updates it as you save settings. Older versions kept `config.json` and `report_history.db` in the `Sales Reporter` folder. They are copied to the new folder the first time you run this version, and the old files are left where they are, so you can delete them once everything looks right.
-
-### Log file
-
-The app and `python main.py` write a log to `logs/sales_reporter.log` in the same folder: when the app started, each report sent or failed (with the reason), and the full details of any unexpected error. It never contains passwords or email contents. The file rolls over at about 1 MB and keeps three older copies (`sales_reporter.log.1` to `.3`), so it can't fill the disk. If a customer reports a problem, ask them to send this file.
-
-```json
-{
-    "business_name": "My Business",
-    "sales_file": "data/sales.csv",
-    "currency": "KES",
-    "sender_email": "your_email@gmail.com",
-    "recipient_email": "owner@example.com, manager@example.com",
-    "smtp_host": "smtp.gmail.com",
-    "smtp_port": 587,
-    "smtp_username": "",
-    "smtp_security": "STARTTLS",
-    "theme": "Light",
-    "date_column": "date",
-    "report_period": "Today",
-    "column_mapping": {
-        "transaction_id": "transaction_id",
-        "item_name": "item_name",
-        "quantity_sold": "quantity_sold",
-        "price": "price",
-        "stock_on_hand": "stock_on_hand",
-        "restock_level": "restock_level"
-    }
-}
-```
-
-- `sales_file` is a `.csv` or `.xlsx` file. It can be relative to the `Sales Reporter` app folder (as with the bundled `data/sales.csv`) or an absolute path.
-- `column_mapping` maps each field the report needs to the heading used in your file. The Sales Data page sets it for you.
-- `date_column` is the heading that holds the sale date. Leave it empty to report on the whole file.
-- `report_period` is the period last picked on the Dashboard (`All data`, `Today`, `Yesterday`, `This week` or `This month`). `python main.py` reports on this period.
-- `recipient_email` takes one address or several separated by commas.
-- `smtp_username` is only needed when it differs from `sender_email`. `smtp_security` is `STARTTLS` or `SSL`.
-
-Report history is kept in `report_history.db` (SQLite) in the same app-data folder. Both **Send Report Now** and `python main.py` add to it.
-
-The email report checks this file before sending and stops with a list of problems if, for example, an email address is invalid or the sales file does not exist.
-
-## Email password
-
-The email report needs an SMTP password. For Gmail this is an App Password: enable 2-Step Verification on the Google account, then create one from [Google Account App Passwords](https://myaccount.google.com/apppasswords).
-
-The report looks for the password in two places, in this order:
-
-1. **The system keyring** (Windows Credential Manager, macOS Keychain or the Linux Secret Service), stored under the service name `SalesReporter` and your SMTP username (or sender email). The easiest way to save it is the **App password** field on the Email Settings page. From a terminal, without leaving it in your shell history:
-
-   ```powershell
-   python -c "import getpass; from app.credentials import save_password; save_password('your_email@gmail.com', getpass.getpass('App Password: '))"
-   ```
-
-2. **`GMAIL_APP_PASSWORD`** in the shared `.env` file at the repository root:
-
-   ```env
-   GMAIL_APP_PASSWORD=your_gmail_app_password
-   ```
-
-Never commit the `.env` file or publish an App Password. Use placeholder values in any example configuration file.
-
-## Send the email report
-
-Set up the Email Settings page first. Then click **Send Report Now** on the Dashboard, or run this from the `Sales Reporter` folder:
-
-```powershell
-python main.py
-```
-
-Both validate the configuration, calculate the report and send it to the configured recipients. The script prints the recipient addresses when delivery succeeds.
-
-Each email has a plain-text version that matches the HTML, a sender name (`<business name> Reports` unless you type your own in **Sender name** on the Email Settings page), and the Date and Message-ID headers mail clients normally add, so spam filters are less likely to flag it. If the first reports still land in spam, open one and choose **Report not spam**, and add the sender to the recipient's contacts.
-
-**Important:** Both send a real email. Configure and verify the recipient before executing it.
-
-### Daily report on a schedule
-
-On the Email Settings page, tick **Send the report automatically every day**, pick a time (every half hour) and which sales to report on (Yesterday by default, which suits a morning report), then save.
-
-- The app sends the report while it is open or sitting in the system tray. With the daily report on, closing the window keeps the app in the tray. Click the tray icon to open it again, or right-click it for **Send Report Now** and **Quit**.
-- If the computer was off or asleep at the chosen time, the report goes out as soon as the app is running again that day. It is sent once a day at most.
-- If a send fails (for example no internet), the app tries again every 30 minutes, three tries a day at most, and shows a tray notification each time. Every try appears in Report History and the log file.
-- Start the app with `python -m app.gui --background` to go straight to the tray, for example from a Windows sign-in shortcut. The Windows installer sets this up for you (see below).
-
-## Free trial and licence keys
-
-Every new install gets a **14-day free trial**. After it ends, the Dashboard still works but reports can't be sent (from the app, the schedule or `python main.py`) until a licence key is entered on the **Licence** page. The sidebar shows the days left during the trial.
-
-A key is a signed note saying who it's for and its last day, such as `SR1-eyJj...`. The app checks the signature offline with `app/licence_public_key.pem`, so keys can't be forged and no internet is needed. If that file is missing (a developer copy), licensing is switched off.
-
-**Setting up licensing (once, on your own PC):**
-
-```powershell
-pip install -r requirements.txt
-python tools/licence_admin.py init
-```
-
-This creates your private signing key in `%USERPROFILE%\SalesReporterLicensing\licence_private_key.pem` and writes `app/licence_public_key.pem`. Commit the public key. **Never share or commit the private key, and back it up**: without it you can't make keys that existing customers' apps accept. The `.gitignore` blocks it as a safety net.
-
-**When a customer pays:**
-
-```powershell
-python tools/licence_admin.py make --customer "Oludhe Retail" --months 1
-python tools/licence_admin.py make --customer "Oludhe Retail" --until 2027-12-31
-```
-
-Send them the printed key. Each key is also logged in `keys_issued.csv` next to the private key. To change the "how to buy" wording on the Licence page, edit `HOW_TO_BUY` in `app/pages/licence_page.py`.
-
-Limits worth knowing: a key isn't tied to one PC, and a determined user could reset the trial by clearing both `config.json` and the saved credential. That's a fair trade for no server and no internet requirement.
-
-## Build the Windows installer
-
-The app ships as a normal Windows installer (`SalesReporter-Setup-<version>.exe`) built with PyInstaller and Inno Setup. It installs for the current user without needing an administrator, shows the licence agreement (`packaging/EULA.txt`), adds a Start menu entry, and by default starts the app in the tray at sign-in so the daily report goes out. Uninstalling keeps the customer's settings and history in `AppData\Local\SalesReporter`.
-
-**Easiest: let GitHub build it.** Every PR that touches the app, and every push to `main`, runs the "Sales Reporter installer" workflow on Windows, checks the built app starts, and attaches the installer to the run. Open the run in the **Actions** tab and download **SalesReporter-Setup** under Artifacts. You can also start it by hand there with **Run workflow**.
-
-**On your own PC:** install [Inno Setup 6](https://jrsoftware.org/isdl.php), then from the `Sales Reporter` folder in PowerShell:
-
-```powershell
-pip install -r requirements.txt
-.\packaging\build_windows.ps1
-```
-
-The installer appears in `installer_output\`. For a release:
-
-1. Run `python tools/licence_admin.py init` once and commit `app/licence_public_key.pem`, or the build has licensing switched off (the build prints a warning).
-2. Bump `__version__` in `app/version.py`. The installer reads it, and upgrades install over the old version.
-3. Test the installer on a clean Windows PC or VM before sending it to customers.
-
-Only one copy of the app runs at a time: opening it again (for example from the Start menu while it is in the tray) brings up the running copy instead of starting a second one, so the daily report is never sent twice.
-
-Windows SmartScreen may warn about an unsigned installer from a new publisher ("Windows protected your PC" > More info > Run anyway). A code-signing certificate removes that warning; it's worth buying once you have paying customers.
-
-## Running the tests
-
-Install the development requirements and run pytest from the `Sales Reporter` folder:
+### Tests
 
 ```powershell
 pip install -r requirements-dev.txt
 pytest
 ```
 
-The tests never send email, and they use a temporary data folder, so your own settings and history are left alone.
+The tests never send email or touch your real settings, keyring or log. GUI tests run headless (`QT_QPA_PLATFORM=offscreen`). On a minimal Linux machine, Qt first needs `sudo apt-get install -y libegl1 libgl1 libxkbcommon0 libfontconfig1 libdbus-1-3 libglib2.0-0`. CI runs the suite on every pull request.
 
-The GUI tests in `tests/test_gui.py` run headless: `tests/conftest.py` sets `QT_QPA_PLATFORM=offscreen` so no window opens and no display is needed. To watch them against a real display, set `QT_QPA_PLATFORM` yourself (for example `windows` or `xcb`) before running pytest.
+### Build the Windows installer
 
-On Windows and macOS nothing else is needed. On a minimal Linux machine, a CI runner or a container, Qt needs some system libraries first. On Debian or Ubuntu:
+Every pull request that touches the app, and every push to `main`, runs the **Sales Reporter installer** workflow. It builds the installer on Windows, checks that the app starts, and attaches `SalesReporter-Setup` to the run. Download it from the run's **Artifacts** in the Actions tab, or start a build with **Run workflow**.
 
-```bash
-sudo apt-get install -y libegl1 libgl1 libxkbcommon0 libfontconfig1 libdbus-1-3 libglib2.0-0
+To build on your own PC, install [Inno Setup 6](https://jrsoftware.org/isdl.php), then run `.\packaging\build_windows.ps1` from this folder. The installer appears in `installer_output\`.
+
+Release checklist:
+
+1. Licensing is set up (below) and `app/licence_public_key.pem` is committed. Otherwise the build warns that licensing is off.
+2. `__version__` in `app/version.py` is bumped. Upgrades install over the old version.
+3. Test the installer on a clean Windows PC before sending it out.
+
+### Licence keys (seller)
+
+Keys are Ed25519-signed and say who they're for and their last day. The app checks them offline against `app/licence_public_key.pem`. If that file is missing, licensing is off.
+
+```powershell
+python tools/licence_admin.py init                                   # once: creates your signing key
+python tools/licence_admin.py make --customer "Oludhe Retail" --months 1
+python tools/licence_admin.py make --customer "Oludhe Retail" --until 2027-12-31
 ```
 
-Without them, collecting `test_gui.py` fails with `ImportError: libEGL.so.1: cannot open shared object file`.
+`init` puts the private key in `%USERPROFILE%\SalesReporterLicensing\` and writes the public key into the app. **Never share or commit the private key, and back it up.** Without it you can't make keys that existing customers' apps accept. Every key you make is logged in `keys_issued.csv` next to it. Customers paste the printed `SR1-...` key, never the private key.
 
-## Technology
+### Technology
 
-- Python
-- PySide6 (Qt for Python)
-- pandas and openpyxl (Excel files)
-- platformdirs (finds the app-data folder)
-- python-dotenv
-- keyring
-- smtplib and email.message
-- pytest
-
-## Current scope and limitations
-
-- Reports are sent only when you click **Send Report Now** or run the script.
-- Automatic daily scheduling with Windows Task Scheduler is not implemented yet.
-- Input is read from a CSV or `.xlsx` file. Only the first sheet of a workbook is used.
-- Email delivery depends on Gmail authentication and recipient mail-server handling; inbox placement is not guaranteed.
-- The sample dataset is demonstration data, not a live business feed.
-
-## Possible next improvements
-
-- Schedule daily or weekly report delivery.
-- Add weekly and monthly summaries.
-- Track historical sales and trends.
-- Add report attachments or dashboard exports.
-- Improve input validation and delivery logging.
-
----
-
-**Project status:** CSV and Excel analysis, the desktop dashboard, date filters, email settings, sending from the app and report history are implemented. Automatic scheduling is planned.
+Python 3.12, PySide6 (Qt) with QtCharts, pandas and openpyxl, SQLite, keyring, platformdirs, cryptography (Ed25519), smtplib, PyInstaller, Inno Setup, pytest and GitHub Actions.
