@@ -39,7 +39,7 @@ def names(result):
 def test_roles_are_listed():
     roles = {role["role"] for role in list_roles()}
 
-    assert {"goalscorer", "creator", "ball_winner", "centre_back"} <= roles
+    assert {"goalscorer", "creator", "ball_winner", "centre_back", "progressor", "crosser", "tackler", "target_man", "ball_keeper"} <= roles
     assert client.get("/scouting/roles").status_code == 200
 
 

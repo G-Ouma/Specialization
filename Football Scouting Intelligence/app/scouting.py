@@ -31,6 +31,31 @@ ROLES = {
         ("Midfielder",),
         {"tackles_won_per_90": 0.35, "interceptions_per_90": 0.35, "ball_won_opponent_per_90": 0.15, "pass_accuracy": 0.15},
     ),
+    "progressor": (
+        "Ball progressor",
+        ("Midfielder", "Centre Back", "Fullback", "Attacking Midfielder"),
+        {"progressive_passes_complete_per_90": 0.5, "passes_complete_per_90": 0.2, "pass_accuracy": 0.15, "dribbles_per_90": 0.15},
+    ),
+    "crosser": (
+        "Crosser",
+        ("Fullback", "Winger"),
+        {"crosses_complete_per_90": 0.45, "cross_accuracy": 0.25, "chances_created_per_90": 0.2, "assists_per_90": 0.1},
+    ),
+    "tackler": (
+        "Tackler",
+        ("Midfielder", "Fullback", "Centre Back"),
+        {"tackles_won_per_90": 0.45, "tackle_success_rate": 0.35, "interceptions_per_90": 0.2},
+    ),
+    "target_man": (
+        "Target man",
+        ("Striker",),
+        {"aerial_duels_success_rate": 0.5, "box_touches_per_90": 0.25, "goals_per_90": 0.25},
+    ),
+    "ball_keeper": (
+        "Calm passer",
+        ("Midfielder", "Attacking Midfielder"),
+        {"pass_accuracy": 0.45, "passes_complete_per_90": 0.35, "progressive_passes_complete_per_90": 0.2},
+    ),
     "centre_back": (
         "Defensive centre back",
         ("Centre Back",),

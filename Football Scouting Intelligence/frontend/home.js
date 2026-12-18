@@ -6,6 +6,11 @@ const RESULT_TITLES = {
     creator: "players who could create more chances",
     ball_winner: "midfielders who win the ball back",
     centre_back: "centre-backs who stop goals",
+    progressor: "players who move the ball forward",
+    crosser: "players who deliver crosses",
+    tackler: "players who win their tackles",
+    target_man: "strikers who win headers up front",
+    ball_keeper: "midfielders who keep the ball",
 };
 
 const HOME_PAGE_SIZE = 9;
