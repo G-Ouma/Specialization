@@ -1,5 +1,5 @@
 // Home screen for team managers: pick a need (or a position on the pitch), then read plain-language cards.
-// Relies on el(), leagueFilter() and openProfile() from script.js.
+// Relies on el() and leagueFilter() from script.js.
 
 const RESULT_TITLES = {
     goalscorer: "players who could fix your scoring",
@@ -11,7 +11,7 @@ const RESULT_TITLES = {
 const homeState = {role: "goalscorer", position: null, label: null};
 
 // ---------- Views: the manager home and the advanced tools ----------
-const ADVANCED_ANCHORS = ["advanced", "dashboard", "discovery", "find-player", "leaderboard"];
+const ADVANCED_ANCHORS = ["advanced", "dashboard", "discovery", "find-player", "leaderboard", "scout-table"];
 
 function showView() {
     let anchor = location.hash.replace("#", "");
@@ -33,6 +33,7 @@ function showView() {
 
     if (view === "report") openReport(decodeURIComponent(anchor.slice("report/".length)));
     if (view === "shortlist") renderShortlist();
+    if (view === "advanced") openScoutTable();
     if (view === "compare") openCompare(anchor.slice("compare/".length));
     if (view !== "report") document.title = "Football Scouting Intelligence";
 }
