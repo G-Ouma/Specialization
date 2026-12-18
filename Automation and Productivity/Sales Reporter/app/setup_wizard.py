@@ -14,6 +14,7 @@ from app.daily_job import BOTH, CONTENTS, TODO
 from app.errors import friendly_error
 from app.pages.business_settings import CURRENCIES
 from app.pages.email_settings import APP_PASSWORD_HELP, validate_email_settings
+from app.support import app_password_steps_html
 from app.pages.sales_data import FILE_FILTER
 from app.scheduler import SCHEDULE_PERIODS, SCHEDULE_TIMES
 from app.reporting import guess_column_mapping, guess_date_column, is_supported_sales_file, read_column_names
@@ -169,8 +170,24 @@ class SetupWizard(QDialog):
         help_label.setWordWrap(True)
         help_label.setObjectName("metricTitle")
         layout.addWidget(help_label)
+
+        self.app_password_steps = QLabel(app_password_steps_html(ACCENT))
+        self.app_password_steps.setOpenExternalLinks(True)
+        self.app_password_steps.setWordWrap(True)
+        self.app_password_steps.hide()
+        self.steps_toggle = QPushButton("Show me how to get an App Password")
+        self.steps_toggle.setFlat(True)
+        self.steps_toggle.setObjectName("linkButton")
+        self.steps_toggle.clicked.connect(self.toggle_app_password_steps)
+        layout.addWidget(self.steps_toggle, 0, Qt.AlignmentFlag.AlignLeft)
+        layout.addWidget(self.app_password_steps)
         layout.addStretch()
         return page
+
+    def toggle_app_password_steps(self):
+        showing = not self.app_password_steps.isVisible()
+        self.app_password_steps.setVisible(showing)
+        self.steps_toggle.setText("Hide the steps" if showing else "Show me how to get an App Password")
 
     def create_schedule_step(self):
         page, layout = step_page(

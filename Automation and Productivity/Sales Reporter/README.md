@@ -59,7 +59,14 @@ The setup wizard opens on first launch and takes about ten minutes:
 3. **Email**: the address to send from, who receives the report, and an App Password.
 4. **Morning email**: switch on the automatic daily email, choose what to send (Sales report, To-do list or Both), and pick a time. The wizard warns you if your sales file has no date column.
 
-**Gmail App Password:** turn on 2-Step Verification for the Google account, then create an App Password at [myaccount.google.com/apppasswords](https://myaccount.google.com/apppasswords) and paste it into the app. Other email providers work too if they offer SMTP (STARTTLS or SSL).
+**Gmail App Password:** Gmail won't accept your normal password from an app. The Help page, the setup wizard and the **Step-by-step guide** link on Email Settings walk you through it:
+
+1. Sign in to the Gmail account the reports will be sent from.
+2. Turn on **2-Step Verification** at [myaccount.google.com/security](https://myaccount.google.com/security). App Passwords only appear once it's on.
+3. Open [myaccount.google.com/apppasswords](https://myaccount.google.com/apppasswords), type a name such as *Sales Reporter* and click **Create**.
+4. Copy the 16-letter password Google shows, paste it into **App Password** on Email Settings, save, then click **Test Connection**.
+
+Changing your Google password cancels App Passwords, so create a new one afterwards. Work or school accounts may have them blocked by an administrator. Other email providers work too if they offer SMTP (STARTTLS or SSL).
 
 You can change the morning email later on the **Email Settings** page: tick **Send a morning email automatically every day**, choose what to **Send** (Sales report, To-do list or Both, and if Both, one email or two), pick a time and save:
 

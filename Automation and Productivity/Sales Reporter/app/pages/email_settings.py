@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from PySide6.QtCore import Signal
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QFormLayout, QLabel, QLineEdit, QComboBox, QSpinBox, QPushButton, QCheckBox
 
 from app.background import BackgroundTask
@@ -12,10 +12,10 @@ from app.report_job import find_app_password, smtp_login_name
 from app.daily_job import BOTH, CONTENTS, REPORT
 from app.scheduler import SCHEDULE_PERIODS, SCHEDULE_TIMES, describe_next_send
 from app.reporting import date_column_warning
+from app.support import APP_PASSWORD_PAGE as APP_PASSWORD_HELP
 from app.theme import ACCENT, page_heading, set_tone
 
 DEFAULT_PORTS = {"STARTTLS": 587, "SSL": 465}
-APP_PASSWORD_HELP = "https://myaccount.google.com/apppasswords"
 
 
 def validate_email_settings(settings):
@@ -39,6 +39,7 @@ def validate_email_settings(settings):
 
 class EmailSettingsPage(QWidget):
     settings_saved = Signal()
+    app_password_help_requested = Signal()
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -98,6 +99,11 @@ class EmailSettingsPage(QWidget):
         help_label.setOpenExternalLinks(True)
         help_label.setWordWrap(True)
         layout.addWidget(help_label)
+        self.app_password_guide_button = QPushButton("How do I get an App Password? Step-by-step guide")
+        self.app_password_guide_button.setObjectName("linkButton")
+        self.app_password_guide_button.setFlat(True)
+        self.app_password_guide_button.clicked.connect(self.app_password_help_requested)
+        layout.addWidget(self.app_password_guide_button, 0, Qt.AlignmentFlag.AlignLeft)
 
         layout.addWidget(self.create_schedule_section())
 

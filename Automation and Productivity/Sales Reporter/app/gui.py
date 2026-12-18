@@ -93,6 +93,7 @@ class SalesReporterWindow(QMainWindow):
         self.sales_data_page.settings_saved.connect(self.dashboard_page.refresh)
         self.dashboard_page.report_finished.connect(self.report_history_page.refresh)
         self.business_settings_page.setup_requested.connect(self.run_setup_wizard)
+        self.email_settings_page.app_password_help_requested.connect(self.show_app_password_guide)
 
         self.pages = QStackedWidget()
         for page in (scrollable(self.dashboard_page), self.business_settings_page, scrollable(self.sales_data_page), scrollable(self.email_settings_page), self.report_history_page, self.todo_page, scrollable(self.licence_page), scrollable(self.help_page)):
@@ -143,6 +144,12 @@ class SalesReporterWindow(QMainWindow):
         self.scheduler.report_failed.connect(self.scheduled_report_failed)
         self.scheduler.timer.timeout.connect(self.update_schedule_status)
         self.update_schedule_status()
+
+    def show_app_password_guide(self):
+        """Open Help, scrolled to the Gmail App Password steps."""
+        self.navigation.setCurrentRow(PAGE_NAMES.index("Help"))
+        help_area = self.pages.widget(PAGE_NAMES.index("Help"))
+        help_area.ensureWidgetVisible(self.help_page.app_password_section, 0, 40)
 
     def show_licence_page(self):
         self.navigation.setCurrentRow(PAGE_NAMES.index("Licence"))

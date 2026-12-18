@@ -41,3 +41,32 @@ def test_folder_buttons_open_the_log_and_data_folders(app, monkeypatch, tmp_path
 
     assert opened == [tmp_path / "logs", tmp_path]
     assert (tmp_path / "logs").is_dir()
+
+
+def test_help_page_has_the_gmail_app_password_steps(app):
+    page = HelpPage()
+    texts = " ".join(label.text() for label in page.findChildren(type(page.about_label)))
+    assert "Gmail App Password, step by step" in texts
+    assert "myaccount.google.com/apppasswords" in texts
+    assert "2-Step Verification" in texts
+
+
+def test_email_settings_guide_link_opens_help_at_the_steps(app):
+    from app.gui import PAGE_NAMES, SalesReporterWindow
+
+    window = SalesReporterWindow(tray_available=False)
+    window.email_settings_page.app_password_guide_button.click()
+    assert window.navigation.currentRow() == PAGE_NAMES.index("Help")
+    window.close()
+
+
+def test_wizard_can_show_the_app_password_steps(app):
+    from app.setup_wizard import SetupWizard
+
+    wizard = SetupWizard()
+    wizard.show()
+    assert not wizard.app_password_steps.isVisible()
+    wizard.steps_toggle.click()
+    assert "Create" in wizard.app_password_steps.text()
+    assert wizard.steps_toggle.text() == "Hide the steps"
+    wizard.close()

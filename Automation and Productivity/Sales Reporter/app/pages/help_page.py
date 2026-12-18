@@ -4,8 +4,8 @@ from PySide6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushBu
 
 from app import config, logs
 from app.licence import licence_status
-from app.support import WEBSITE, contact_lines
-from app.theme import page_heading
+from app.support import APP_PASSWORD_TROUBLE, WEBSITE, app_password_steps_html, contact_lines
+from app.theme import ACCENT, page_heading
 from app.version import __version__
 
 QUICK_START = [
@@ -64,7 +64,16 @@ class HelpPage(QWidget):
         layout.addWidget(section("Quick start"))
         layout.addWidget(paragraph("<ol style='margin-left:-20px'>" + "".join(f"<li>{step}</li>" for step in QUICK_START) + "</ol>"))
 
-        self.guides_layout = layout  # later sections (guides) are appended here
+        self.app_password_section = section("Gmail App Password, step by step")
+        layout.addWidget(self.app_password_section)
+        layout.addWidget(paragraph("Gmail doesn't let apps use your normal password. It gives each app its own password instead:"))
+        steps = paragraph(app_password_steps_html(ACCENT))
+        steps.setOpenExternalLinks(True)
+        layout.addWidget(steps)
+        trouble = paragraph(APP_PASSWORD_TROUBLE.replace("<a href=", f"<a style='color: {ACCENT};' href="))
+        trouble.setObjectName("metricTitle")
+        trouble.setOpenExternalLinks(True)
+        layout.addWidget(trouble)
         layout.addStretch()
         self.refresh()
 
