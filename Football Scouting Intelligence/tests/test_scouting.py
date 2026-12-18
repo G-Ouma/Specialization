@@ -119,7 +119,7 @@ def test_candidates_come_with_a_plain_language_summary():
 
     top = find_candidates("goalscorer", competition="Super League", session_factory=TestSessionLocal)["candidates"][0]
 
-    assert top["headline"] == "Scoring goals: better than 9 in 10 attacking players in Super League."
+    assert top["headline"] == "Scoring goals: better than almost all attacking players in Super League."
     assert [item["label"] for item in top["ratings"]] == ["Scoring goals", "Shooting", "Getting into the box"]
     assert top["ratings"][0]["dots"] == 10
 

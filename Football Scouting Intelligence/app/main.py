@@ -8,6 +8,7 @@ from app.queries import get_player_leaderboard
 from app.queries import calculate_player_percentiles, is_qualified, DEFAULT_MINIMUM_MINUTES
 
 from app.schemas import PlayerResponse, PlayerProfileResponse
+from app.report import get_scout_report
 from app.scouting import find_candidates, list_roles, SCOUTING_MINIMUM_MINUTES
 from fastapi.staticfiles import StaticFiles
 
@@ -156,6 +157,15 @@ def player_leaderboard(
 
     except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error))
+
+
+@app.get("/players/{player_name}/report")
+def player_report(player_name: str, session_factory=Depends(get_session_factory)):
+    """A one-page scout report in plain words: summary, strengths, watch-outs and ratings."""
+    report = get_scout_report(player_name, session_factory=session_factory)
+    if report is None:
+        raise HTTPException(status_code=404, detail="Player not found")
+    return report
 
 
 @app.get("/scouting/roles")

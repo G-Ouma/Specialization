@@ -16,8 +16,11 @@ const ADVANCED_ANCHORS = ["advanced", "dashboard", "discovery", "find-player", "
 function showView() {
     const anchor = location.hash.replace("#", "");
     const advanced = ADVANCED_ANCHORS.includes(anchor);
-    document.getElementById("home-view").hidden = advanced;
+    const report = anchor.startsWith("report/");
+    document.getElementById("home-view").hidden = advanced || report;
     document.getElementById("advanced-view").hidden = !advanced;
+    document.getElementById("report-view").hidden = !report;
+    if (report) openReport(decodeURIComponent(anchor.slice("report/".length)));
     document.querySelectorAll("[data-view-link]").forEach(link => {
         const current = (link.dataset.viewLink === "advanced") === advanced;
         if (current) link.setAttribute("aria-current", "page");
@@ -132,13 +135,110 @@ function playerCard(player) {
     player.ratings.forEach(rating => ratings.append(dotRow(rating)));
 
     const actions = el("div", "player-card-actions");
-    const profile = el("button", "primary-button", "See full profile");
-    profile.type = "button";
-    profile.addEventListener("click", () => openProfile(player.name));
+    const profile = el("a", "primary-button", "Read scout report");
+    profile.href = `#report/${encodeURIComponent(player.name)}`;
     actions.append(profile);
 
     card.append(top, el("p", "player-card-headline", player.headline), facts, ratings, actions);
     return card;
+}
+
+// ---------- Scout report ----------
+let cameFromResults = false;
+document.getElementById("home-results").addEventListener("click", event => {
+    if (event.target.closest("a.primary-button")) cameFromResults = true;
+});
+
+document.getElementById("report-back").addEventListener("click", () => {
+    if (cameFromResults) history.back();
+    else location.hash = "home";
+});
+document.getElementById("report-print").addEventListener("click", () => window.print());
+
+async function openReport(name) {
+    const content = document.getElementById("report-content");
+    content.replaceChildren(el("p", "home-message", "Loading the scout report..."));
+    window.scrollTo(0, 0);
+
+    try {
+        const response = await fetch(`${API_URL}/players/${encodeURIComponent(name)}/report`);
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.detail || "Could not load the scout report.");
+        renderReport(data);
+        document.title = `${data.name} · Scout report`;
+    } catch (error) {
+        content.replaceChildren(el("p", "home-message", error.message));
+        console.error(error);
+    }
+}
+
+function reportList(title, items, cls, empty) {
+    const box = el("section", `report-list ${cls}`);
+    box.append(el("h3", null, title));
+    const list = el("ul");
+    (items.length ? items : [empty]).forEach(item => list.append(el("li", null, item)));
+    box.append(list);
+    return box;
+}
+
+function compareRow(rating) {
+    const row = el("div", "compare-row");
+    const track = el("div", "compare-track");
+    track.setAttribute("role", "img");
+    track.setAttribute("aria-label", `${rating.label}: ${rating.band}`);
+    const fill = el("span", "compare-fill");
+    const p = rating.percentile ?? 0;
+    fill.style.width = `${p}%`;
+    fill.classList.add(p >= 75 ? "is-strong" : p >= 45 ? "is-average" : "is-weak");
+    track.append(fill, el("span", "compare-average"));
+    row.append(el("span", "compare-label", rating.label), track, el("span", "compare-band", rating.band));
+    return row;
+}
+
+function renderReport(data) {
+    const content = document.getElementById("report-content");
+
+    const hero = el("header", "report-hero");
+    const who = el("div");
+    who.append(
+        el("p", "report-eyebrow", `Scout report · ${data.position || "Player"} · ${data.season}`),
+        el("h2", "report-name", data.name),
+        el("p", "report-meta", [data.team, data.competition, data.nationality, data.games ? `${data.games} games, ${data.starts ?? "?"} starts` : null].filter(Boolean).join(" · "))
+    );
+    const ranked = el("div", "report-ranked");
+    ranked.append(el("span", "report-ranked-number", String(data.peer_count)), el("span", null, `${data.peers} in ${data.competition} to compare with`));
+    hero.append(who, ranked);
+
+    const parts = [hero];
+
+    if (!data.qualified) {
+        parts.push(el("p", "minutes-warning", `Only ${Math.round(data.minutes || 0)} minutes played, under the ${data.minimum_minutes} needed for a fair ranking. Treat these numbers with care.`));
+    }
+
+    const sentence = el("section", "report-section");
+    sentence.append(el("h3", "report-heading", "In one sentence"), el("p", "report-summary", data.summary));
+    parts.push(sentence);
+
+    if (data.facts.length) {
+        const facts = el("section", "report-facts");
+        data.facts.forEach(fact => facts.append(el("p", "report-fact", fact)));
+        parts.push(facts);
+    }
+
+    const lists = el("div", "report-lists");
+    lists.append(
+        reportList("Strengths", data.strengths, "is-good", "No standout strengths against this group yet."),
+        reportList("Watch out for", data.watch_outs, "is-warn", "Nothing worrying against this group.")
+    );
+    parts.push(lists);
+
+    const compare = el("section", "report-section");
+    compare.append(el("h3", "report-heading", "How they compare"));
+    data.ratings.forEach(rating => compare.append(compareRow(rating)));
+    compare.append(el("p", "report-note", `The line in the middle is an average ${data.peers.replace(/s$/, "")} in ${data.competition}.`));
+    parts.push(compare);
+
+    content.replaceChildren(...parts);
 }
 
 document.addEventListener("DOMContentLoaded", () => {showView(); searchHome();});

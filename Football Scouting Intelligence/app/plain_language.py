@@ -19,6 +19,9 @@ METRIC_LABELS = {
     "aerial_duels_success_rate": "Winning headers",
     "clearances_per_90": "Clearing danger",
     "tackle_success_rate": "Tackling cleanly",
+    "crosses_complete_per_90": "Crossing",
+    "blocks_per_90": "Blocking shots",
+    "passes_complete_per_90": "Getting on the ball",
 }
 
 POSITION_PLURALS = {
@@ -64,6 +67,19 @@ def rating(metric, percentile):
     }
 
 
+def better_than(percentile, peers):
+    """'better than 8 in 10 strikers', or 'better than almost all strikers' at the very top."""
+    if percentile >= 95:
+        return f"better than almost all {peers}"
+    return f"better than {int(percentile // 10)} in 10 {peers}"
+
+
+def weaker_than(percentile, peers):
+    if percentile <= 5:
+        return f"weaker than almost all {peers}"
+    return f"weaker than {int((100 - percentile) // 10)} in 10 {peers}"
+
+
 def peers_for(positions):
     """What to call the players a candidate was ranked against."""
     if len(positions) == 1:
@@ -80,12 +96,9 @@ def headline(peers, competition, ratings):
         return "Not enough data to rank this player yet."
 
     best = max(rated, key=lambda item: item["percentile"])
-    in_ten = round(best["percentile"] / 10)
 
-    if in_ten >= 9:
-        return f"{best['label']}: better than 9 in 10 {peers} in {competition}."
-    if in_ten >= 6:
-        return f"{best['label']}: better than {in_ten} in 10 {peers} in {competition}."
+    if best["percentile"] >= 60:
+        return f"{best['label']}: {better_than(best['percentile'], peers)} in {competition}."
     return f"No standout strength yet. Best area: {best['label'].lower()} ({best['band'].lower()})."
 
 

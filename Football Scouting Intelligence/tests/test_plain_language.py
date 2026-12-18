@@ -1,6 +1,6 @@
 from types import SimpleNamespace
 
-from app.plain_language import band, describe, dots, facts, headline, peers_for, rating
+from app.plain_language import better_than, weaker_than, band, describe, dots, facts, headline, peers_for, rating
 
 
 def test_bands_turn_percentiles_into_words():
@@ -67,3 +67,10 @@ def test_facts_use_singular_words_for_one():
     statistics = SimpleNamespace(position="Striker", matches=14, goals=8, assists=1, shots=None, estimated_minutes=1043)
 
     assert facts(statistics)[0] == "8 goals and 1 assist in 14 games"
+
+
+def test_comparisons_read_naturally_at_the_extremes():
+    assert better_than(100, "strikers") == "better than almost all strikers"
+    assert better_than(86, "strikers") == "better than 8 in 10 strikers"
+    assert weaker_than(22, "strikers") == "weaker than 7 in 10 strikers"
+    assert weaker_than(0, "strikers") == "weaker than almost all strikers"
