@@ -45,6 +45,7 @@ DEFAULT_CONFIG = {
     "sales_file": "data/sales.csv",
     "currency": "KES",
     "sender_email": "",
+    "sender_name": "",
     "recipient_email": "",
     "smtp_host": "smtp.gmail.com",
     "smtp_port": 587,
@@ -78,6 +79,19 @@ def is_valid_email(email):
 def parse_recipients(value):
     """Split a comma- or semicolon-separated list of addresses into a clean list."""
     return [email.strip() for email in re.split(r"[,;]", value or "") if email.strip()]
+
+
+SENDER_NAME_MAX = 60
+
+
+def default_sender_name(config):
+    return f"{str(config.get('business_name') or 'My Business').strip()} Reports"
+
+
+def sender_display_name(config):
+    """The name recipients see next to the sender address. Blank means "<business name> Reports"."""
+    name = " ".join(str(config.get("sender_name") or "").split())  # no line breaks or doubled spaces in a header
+    return name[:SENDER_NAME_MAX] or default_sender_name(config)
 
 
 def resolve_sales_file_path(file_path):

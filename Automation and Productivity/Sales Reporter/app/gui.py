@@ -55,6 +55,7 @@ class SalesReporterWindow(QMainWindow):
         self.licence_page = LicencePage()
 
         self.business_settings_page.settings_saved.connect(self.dashboard_page.refresh)
+        self.business_settings_page.settings_saved.connect(self.email_settings_page.refresh_sender_name_placeholder)
         self.sales_data_page.settings_saved.connect(self.dashboard_page.refresh)
         self.dashboard_page.report_finished.connect(self.report_history_page.refresh)
         self.business_settings_page.setup_requested.connect(self.run_setup_wizard)

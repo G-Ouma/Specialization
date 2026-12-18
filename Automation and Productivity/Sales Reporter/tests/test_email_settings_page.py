@@ -210,3 +210,26 @@ def test_send_report_now_explains_connection_errors(app, monkeypatch):
 
     assert "Could not connect to smtp.gmail.com:587" in window.dashboard_page.send_status.text()
     window.close()
+
+
+def test_sender_name_defaults_to_business_name_reports(app):
+    page = EmailSettingsPage()
+    assert page.sender_name_input.text() == ""
+    assert page.sender_name_input.placeholderText() == "My Business Reports (default)"
+
+
+def test_sender_name_is_saved_and_tidied(app):
+    page = EmailSettingsPage()
+    fill_valid_settings(page)
+    page.sender_name_input.setText("  Oludhe   Retail  ")
+
+    page.save_settings()
+
+    assert config.load_config()["sender_name"] == "Oludhe Retail"
+
+
+def test_sender_name_placeholder_follows_business_name(app):
+    window = SalesReporterWindow(tray_available=False)
+    window.business_settings_page.business_name_input.setText("Mama Mboga Shop")
+    window.business_settings_page.save_settings()
+    assert window.email_settings_page.sender_name_input.placeholderText() == "Mama Mboga Shop Reports (default)"

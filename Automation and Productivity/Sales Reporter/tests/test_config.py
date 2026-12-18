@@ -471,3 +471,12 @@ def test_good_settings_are_left_alone():
 
     assert config.set_aside_broken_config() is None
     assert config.load_config()["business_name"] == "Oludhe Retail"
+
+
+def test_sender_display_name():
+    from app.config import SENDER_NAME_MAX, sender_display_name
+
+    assert sender_display_name({"business_name": "Oludhe Retail", "sender_name": ""}) == "Oludhe Retail Reports"
+    assert sender_display_name({"business_name": "Oludhe Retail"}) == "Oludhe Retail Reports"
+    assert sender_display_name({"business_name": "X", "sender_name": "Gerald at\r\nOludhe"}) == "Gerald at Oludhe"
+    assert len(sender_display_name({"business_name": "X", "sender_name": "A" * 200})) == SENDER_NAME_MAX

@@ -4,7 +4,7 @@ from PySide6.QtCore import Signal
 from PySide6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QFormLayout, QLabel, QLineEdit, QComboBox, QSpinBox, QPushButton, QCheckBox
 
 from app.background import BackgroundTask
-from app.config import load_config, save_config, is_valid_email, parse_recipients
+from app.config import load_config, save_config, is_valid_email, parse_recipients, default_sender_name, SENDER_NAME_MAX
 from app.credentials import save_password, get_password
 from app.errors import friendly_error
 from app.email_service import test_smtp_connection, describe_email_error
@@ -55,6 +55,11 @@ class EmailSettingsPage(QWidget):
         self.sender_input = QLineEdit()
         self.sender_input.setPlaceholderText("you@gmail.com")
         form.addRow("Sender email", self.sender_input)
+
+        self.sender_name_input = QLineEdit()
+        self.sender_name_input.setMaxLength(SENDER_NAME_MAX)
+        self.sender_name_input.setToolTip("The name recipients see in their inbox. Leave blank to use your business name followed by \"Reports\".")
+        form.addRow("Sender name", self.sender_name_input)
 
         self.recipient_input = QLineEdit()
         self.recipient_input.setPlaceholderText("owner@example.com, manager@example.com")
@@ -167,6 +172,8 @@ class EmailSettingsPage(QWidget):
         self.update_schedule_controls()
         self.show_schedule_status(config)
         self.sender_input.setText(config.get("sender_email", ""))
+        self.sender_name_input.setText(config.get("sender_name", ""))
+        self.refresh_sender_name_placeholder(config)
         self.recipient_input.setText(config.get("recipient_email", ""))
         self.host_input.setText(config.get("smtp_host", ""))
         self.security_input.blockSignals(True)
@@ -176,6 +183,11 @@ class EmailSettingsPage(QWidget):
         self.username_input.setText(config.get("smtp_username", ""))
         self.password_input.clear()
         self.update_password_placeholder(config)
+
+    def refresh_sender_name_placeholder(self, config=None):
+        """Show the default name, which follows the business name until the user types their own."""
+        config = config if config is not None else load_config()
+        self.sender_name_input.setPlaceholderText(f"{default_sender_name(config)} (default)")
 
     def update_password_placeholder(self, config):
         if self.has_saved_password(config):
@@ -200,6 +212,7 @@ class EmailSettingsPage(QWidget):
     def current_settings(self):
         return {
             "sender_email": self.sender_input.text().strip(),
+            "sender_name": " ".join(self.sender_name_input.text().split()),
             "recipient_email": ", ".join(parse_recipients(self.recipient_input.text())),
             "smtp_host": self.host_input.text().strip(),
             "smtp_port": self.port_input.value(),
