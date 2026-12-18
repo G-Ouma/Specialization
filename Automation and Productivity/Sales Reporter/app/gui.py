@@ -66,11 +66,14 @@ class SalesReporterWindow(QMainWindow):
         self.business_settings_page.setup_requested.connect(self.run_setup_wizard)
 
         self.pages = QStackedWidget()
-        for page in (scrollable(self.dashboard_page), self.business_settings_page, scrollable(self.sales_data_page), self.email_settings_page, self.report_history_page, scrollable(self.licence_page)):
+        for page in (scrollable(self.dashboard_page), self.business_settings_page, scrollable(self.sales_data_page), scrollable(self.email_settings_page), self.report_history_page, scrollable(self.licence_page)):
             self.pages.addWidget(page)
 
         self.navigation = QListWidget()
         self.navigation.setIconSize(QSize(20, 20))
+        # The list never needs to scroll sideways; without this a scrollbar shows when the sidebar is collapsed.
+        self.navigation.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.navigation.setTextElideMode(Qt.TextElideMode.ElideNone)
         for name, icon_file in zip(PAGE_NAMES, PAGE_ICONS):
             item = QListWidgetItem(QIcon(str(ASSETS / icon_file)), name)
             item.setToolTip(name)

@@ -515,3 +515,10 @@ def test_selected_page_has_no_focus_box(app):
     from app.theme import build_stylesheet
 
     assert "outline: none" in build_stylesheet("Light").split("QListWidget {", 1)[1].split("}", 1)[0]
+
+
+def test_collapsed_sidebar_has_no_sideways_scrollbar(app):
+    from PySide6.QtCore import Qt
+
+    window = SalesReporterWindow(tray_available=False)
+    assert window.navigation.horizontalScrollBarPolicy() == Qt.ScrollBarPolicy.ScrollBarAlwaysOff
