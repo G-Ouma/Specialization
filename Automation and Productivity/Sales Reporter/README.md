@@ -41,7 +41,7 @@ It suits owners who manage a shop remotely, managers who report to an owner, and
 
 ## Install
 
-1. Download `SalesReporter-Setup-<version>.exe` (see [Build the Windows installer](#build-the-windows-installer) for where builds come from).
+1. Download [SalesReporter-Setup.exe](https://github.com/G-Ouma/Specialization/releases/latest/download/SalesReporter-Setup.exe) from the latest [release](https://github.com/G-Ouma/Specialization/releases/latest).
 2. Run it. It installs for your Windows user without needing an administrator. If Windows shows "Windows protected your PC", click **More info**, then **Run anyway** (the installer isn't code-signed yet).
 3. Accept the licence agreement, and leave **Start in the system tray when I sign in** ticked if you want the daily report to send automatically.
 4. Open **Daily Sales Reporter** from the Start menu.
@@ -196,6 +196,18 @@ Release checklist:
 1. Licensing is set up (below) and `app/licence_public_key.pem` is committed. Otherwise the build warns that licensing is off.
 2. `__version__` in `app/version.py` is bumped. Upgrades install over the old version.
 3. Test the installer on a clean Windows PC before sending it out.
+4. Tag the release and push the tag. The tag's number must match `__version__`:
+
+   ```
+   git tag sales-reporter-v1.0.0
+   git push origin sales-reporter-v1.0.0
+   ```
+
+   The workflow builds the installer and publishes a GitHub Release with `SalesReporter-Setup.exe` attached. The landing page and the Install link above always point at the newest release.
+
+### Landing page
+
+`landing/index.html` is the product's web page. The **Sales Reporter landing page** workflow publishes it to GitHub Pages whenever it changes on `main`, at `https://g-ouma.github.io/Specialization/`. One-time setup: in the repository's **Settings > Pages**, set **Source** to **GitHub Actions**. Fill in `SITE.phone` and `SITE.email` near the bottom of the file before you start selling.
 
 ### Licence keys (seller)
 

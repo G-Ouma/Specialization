@@ -3,9 +3,13 @@ name: Sales Reporter installer
 # Builds the Windows installer. Runs on PRs that touch the app, on main, and on demand
 # (Actions tab > Sales Reporter installer > Run workflow). Download the result from the
 # run's "Artifacts" section.
+#
+# Pushing a tag such as sales-reporter-v1.0.1 also publishes a GitHub Release with the
+# installer attached. The landing page's download button points at the newest release.
 on:
   push:
     branches: [main]
+    tags: ["sales-reporter-v*"]
     paths:
       - "Automation and Productivity/Sales Reporter/**"
       - ".github/workflows/sales-reporter-installer.yml"
@@ -54,3 +58,35 @@ jobs:
           name: SalesReporter-Setup
           path: Automation and Productivity/Sales Reporter/installer_output/*.exe
           if-no-files-found: error
+
+  release:
+    name: Publish GitHub Release
+    if: startsWith(github.ref, 'refs/tags/sales-reporter-v')
+    needs: windows-installer
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: SalesReporter-Setup
+          path: installer
+      - name: Check the tag matches app/version.py
+        run: |
+          tag_version="${GITHUB_REF_NAME#sales-reporter-v}"
+          app_version=$(sed -n 's/^__version__ = "\(.*\)"/\1/p' "Automation and Productivity/Sales Reporter/app/version.py")
+          if [ "$tag_version" != "$app_version" ]; then
+            echo "::error::Tag says $tag_version but app/version.py says $app_version. Bump __version__ first."
+            exit 1
+          fi
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          versioned=$(ls installer/SalesReporter-Setup-*.exe)
+          # A fixed name too, so .../releases/latest/download/SalesReporter-Setup.exe always works.
+          cp "$versioned" installer/SalesReporter-Setup.exe
+          gh release create "$GITHUB_REF_NAME" "$versioned" installer/SalesReporter-Setup.exe \
+            --title "Sales Reporter ${GITHUB_REF_NAME#sales-reporter-v}" \
+            --notes "Download **SalesReporter-Setup.exe** and run it. Windows 10 or 11, 64-bit. See the Sales Reporter README for setup."
