@@ -218,6 +218,15 @@ Each email has a plain-text version that matches the HTML, a sender name (`<busi
 
 **Important:** Both send a real email. Configure and verify the recipient before executing it.
 
+### Daily report on a schedule
+
+On the Email Settings page, tick **Send the report automatically every day**, pick a time (every half hour) and which sales to report on (Yesterday by default, which suits a morning report), then save.
+
+- The app sends the report while it is open or sitting in the system tray. With the daily report on, closing the window keeps the app in the tray. Click the tray icon to open it again, or right-click it for **Send Report Now** and **Quit**.
+- If the computer was off or asleep at the chosen time, the report goes out as soon as the app is running again that day. It is sent once a day at most.
+- If a send fails (for example no internet), the app tries again every 30 minutes, three tries a day at most, and shows a tray notification each time. Every try appears in Report History and the log file.
+- Start the app with `python -m app.gui --background` to go straight to the tray, for example from a Windows sign-in shortcut. The installer will set this up.
+
 ## Running the tests
 
 Install the development requirements and run pytest from the `Sales Reporter` folder:

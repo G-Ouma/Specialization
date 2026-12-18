@@ -1,4 +1,7 @@
-from PySide6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QFormLayout, QLabel, QLineEdit, QComboBox, QSpinBox, QPushButton
+from datetime import datetime
+
+from PySide6.QtCore import Signal
+from PySide6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QFormLayout, QLabel, QLineEdit, QComboBox, QSpinBox, QPushButton, QCheckBox
 
 from app.background import BackgroundTask
 from app.config import load_config, save_config, is_valid_email, parse_recipients
@@ -6,6 +9,7 @@ from app.credentials import save_password, get_password
 from app.errors import friendly_error
 from app.email_service import test_smtp_connection, describe_email_error
 from app.report_job import find_app_password, smtp_login_name
+from app.scheduler import SCHEDULE_PERIODS, SCHEDULE_TIMES, describe_next_send
 from app.theme import ACCENT, page_heading
 
 DEFAULT_PORTS = {"STARTTLS": 587, "SSL": 465}
@@ -32,6 +36,8 @@ def validate_email_settings(settings):
 
 
 class EmailSettingsPage(QWidget):
+    settings_saved = Signal()
+
     def __init__(self, parent=None):
         super().__init__(parent)
         self.test_task = None
@@ -86,6 +92,8 @@ class EmailSettingsPage(QWidget):
         help_label.setWordWrap(True)
         layout.addWidget(help_label)
 
+        layout.addWidget(self.create_schedule_section())
+
         buttons = QHBoxLayout()
         self.save_button = QPushButton("Save Email Settings")
         self.save_button.clicked.connect(self.save_settings)
@@ -103,8 +111,61 @@ class EmailSettingsPage(QWidget):
 
         self.load_settings()
 
+    def create_schedule_section(self):
+        section = QWidget()
+        section_layout = QVBoxLayout(section)
+        section_layout.setContentsMargins(0, 10, 0, 0)
+        heading = QLabel("Daily report")
+        heading.setObjectName("sectionHeading")
+        section_layout.addWidget(heading)
+
+        self.schedule_enabled_input = QCheckBox("Send the report automatically every day")
+        self.schedule_enabled_input.toggled.connect(self.update_schedule_controls)
+        section_layout.addWidget(self.schedule_enabled_input)
+
+        form = QFormLayout()
+        form.setSpacing(10)
+        self.schedule_time_input = QComboBox()
+        self.schedule_time_input.addItems(SCHEDULE_TIMES)
+        form.addRow("Send at", self.schedule_time_input)
+        self.schedule_period_input = QComboBox()
+        self.schedule_period_input.addItems(SCHEDULE_PERIODS)
+        self.schedule_period_input.setToolTip("Which sales to include. Needs a date column (Sales Data page); without one the report covers the whole file.")
+        form.addRow("Report on", self.schedule_period_input)
+        section_layout.addLayout(form)
+
+        note = QLabel(
+            "The app sends the report while it is open or sitting in the system tray. Closing the window "
+            "keeps it in the tray; right-click the tray icon and choose Quit to stop it. If the computer "
+            "was off at the chosen time, the report goes out as soon as the app is running again."
+        )
+        note.setWordWrap(True)
+        note.setObjectName("metricTitle")
+        section_layout.addWidget(note)
+
+        self.schedule_status = QLabel()
+        section_layout.addWidget(self.schedule_status)
+        return section
+
+    def update_schedule_controls(self, enabled=None):
+        enabled = self.schedule_enabled_input.isChecked() if enabled is None else enabled
+        self.schedule_time_input.setEnabled(enabled)
+        self.schedule_period_input.setEnabled(enabled)
+
+    def show_schedule_status(self, config, now=None):
+        self.schedule_status.setText(describe_next_send(config, now or datetime.now()))
+
     def load_settings(self):
         config = load_config()
+        self.schedule_enabled_input.setChecked(bool(config.get("schedule_enabled")))
+        time = str(config.get("schedule_time", "08:00"))
+        if self.schedule_time_input.findText(time) == -1:
+            self.schedule_time_input.addItem(time)
+        self.schedule_time_input.setCurrentText(time)
+        period = config.get("schedule_period", "Yesterday")
+        self.schedule_period_input.setCurrentText(period if period in SCHEDULE_PERIODS else "Yesterday")
+        self.update_schedule_controls()
+        self.show_schedule_status(config)
         self.sender_input.setText(config.get("sender_email", ""))
         self.recipient_input.setText(config.get("recipient_email", ""))
         self.host_input.setText(config.get("smtp_host", ""))
@@ -144,6 +205,9 @@ class EmailSettingsPage(QWidget):
             "smtp_port": self.port_input.value(),
             "smtp_security": self.security_input.currentText(),
             "smtp_username": self.username_input.text().strip(),
+            "schedule_enabled": self.schedule_enabled_input.isChecked(),
+            "schedule_time": self.schedule_time_input.currentText(),
+            "schedule_period": self.schedule_period_input.currentText(),
         }
 
     def save_settings(self):
@@ -168,7 +232,9 @@ class EmailSettingsPage(QWidget):
         self.recipient_input.setText(settings["recipient_email"])
         self.password_input.clear()
         self.update_password_placeholder(config)
+        self.show_schedule_status(config)
         self.status.setText("Email settings saved.")
+        self.settings_saved.emit()
 
     def test_connection(self):
         settings = self.current_settings()

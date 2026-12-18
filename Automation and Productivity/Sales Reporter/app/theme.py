@@ -51,6 +51,7 @@ def theme_values(theme):
         "chevron_up": icon(f"chevron-up-{shade}.svg"),
         "chevron_down_sidebar": icon("chevron-down-sidebar.svg"),
         "chevron_up_sidebar": icon("chevron-up-sidebar.svg"),
+        "check": icon("check-white.svg"),
     }
 
 

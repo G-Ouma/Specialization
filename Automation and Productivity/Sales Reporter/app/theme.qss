@@ -16,6 +16,7 @@ QMainWindow, QDialog, QStackedWidget, QScrollArea, QScrollArea > QWidget > QWidg
 
 QLabel#pageHeading { font-size: 26px; font-weight: bold; }
 QLabel#stepHeading { font-size: 22px; font-weight: bold; }
+QLabel#sectionHeading { font-size: 17px; font-weight: bold; }
 
 /* Status text: set with theme.set_tone(label, "error" / "success" / "") */
 QLabel[tone="error"] { color: @danger; }
@@ -157,3 +158,9 @@ QHeaderView::section {
 
 /* A saved email is shown as it looks in an inbox, on white, whatever the theme. */
 QTextBrowser#emailPreview { background: white; color: #333333; border: 1px solid @border; }
+
+/* Checkboxes: a clear box in both themes, filled blue with a tick when on. */
+QCheckBox { spacing: 8px; }
+QCheckBox::indicator { width: 16px; height: 16px; border: 1px solid @border; border-radius: 4px; background: @surface; }
+QCheckBox::indicator:hover { border-color: @accent; }
+QCheckBox::indicator:checked { background: @accent; border-color: @accent; image: @check; }

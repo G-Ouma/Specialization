@@ -53,6 +53,10 @@ DEFAULT_CONFIG = {
     "theme": "Light",
     "date_column": "",
     "report_period": "All data",
+    "schedule_enabled": False,
+    "schedule_time": "08:00",
+    "schedule_period": "Yesterday",
+    "schedule_last_sent": "",
     "column_mapping": {
         "transaction_id": "transaction_id",
         "item_name": "item_name",
