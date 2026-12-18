@@ -104,7 +104,15 @@ The project uses the shared virtual environment and `.env` file at the repositor
 | GET | `/players/count` | Count players matching the same filters |
 | GET | `/players/{player_name}/profile` | Player scouting profile |
 | GET | `/players/compare` | Compare two players (`player1`, `player2`, `mode`, `comparison_type`, optional `competition`, `season`, `team`) |
-| GET | `/players/leaderboard` | Top players for a statistic (`statistic`, `limit`) |
+| GET | `/players/leaderboard` | Top players for a statistic (`statistic`, `limit`, optional `position`, `minimum_minutes`) |
+
+## Minimum minutes
+
+Per-90 rates and accuracy figures swing wildly over small samples, so rankings only count players with at least **450 minutes** (five full matches), set by `DEFAULT_MINIMUM_MINUTES` in `app/queries.py`:
+
+- **Leaderboards:** per-90 and accuracy boards leave out players below the threshold; totals such as goals keep everyone. Pass `minimum_minutes` to change it.
+- **Percentiles and profile ranks:** a player is compared with qualified peers in the same position, using per-90 values. Players missing a statistic are left out of that metric rather than counted as zero.
+- **Players below the threshold** still see their bars, flagged with a small-sample warning, but get no overall rating, strengths or weaknesses.
 
 ## Testing
 
