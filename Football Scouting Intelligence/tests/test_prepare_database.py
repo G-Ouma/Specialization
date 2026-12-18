@@ -46,7 +46,7 @@ def test_prepares_a_version_1_database_and_loads_statsbomb_data(tmp_path):
     write_sample_csv(data_file)
 
     assert prepare_database(TEST_DATABASE_URL, data_file) is True
-    assert stamp_and_versions() == "0002"
+    assert stamp_and_versions() == "0003"
 
     with TestSessionLocal() as session:
         names = [player.name for player in session.query(Player)]
@@ -65,4 +65,4 @@ def test_builds_an_empty_database_from_the_migrations(tmp_path):
     write_sample_csv(data_file)
 
     assert prepare_database(TEST_DATABASE_URL, data_file) is True
-    assert stamp_and_versions() == "0002"
+    assert stamp_and_versions() == "0003"

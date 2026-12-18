@@ -22,4 +22,4 @@ def test_migrations_build_the_current_schema():
     assert "country" in competition_columns
 
     with test_engine.connect() as connection:
-        assert connection.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0002"
+        assert connection.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0003"
