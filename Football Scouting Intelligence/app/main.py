@@ -2,12 +2,13 @@ from fastapi import FastAPI, HTTPException, Depends, Query
 
 from app.database import SessionLocal
 
-from app.queries import search_players, count_players, get_dashboard_stats, get_player_profile
+from app.queries import search_players, count_players, get_dashboard_stats, get_player_profile, get_competitions
 from app.queries import compare_players
 from app.queries import get_player_leaderboard
 from app.queries import calculate_player_percentiles, is_qualified, DEFAULT_MINIMUM_MINUTES
 
 from app.schemas import PlayerResponse, PlayerProfileResponse
+from app.scouting import find_candidates, list_roles, SCOUTING_MINIMUM_MINUTES
 from fastapi.staticfiles import StaticFiles
 
 
@@ -33,6 +34,8 @@ def get_players(
     position: str | None = None,
     minimum_goals: int | None = Query(default=None, ge=0),
     minimum_assists: int | None = Query(default=None, ge=0),
+    competition: str | None = None,
+    season: str | None = None,
     skip: int = Query(default=0, ge=0),
     limit: int = Query(default=10, ge=1, le=100),
     session_factory=Depends(get_session_factory)
@@ -42,23 +45,37 @@ def get_players(
         position=position,
         minimum_goals=minimum_goals,
         minimum_assists=minimum_assists,
+        competition=competition,
+        season=season,
         skip=skip,
         limit=limit,
         session_factory=session_factory
     )
 
+    identity = {"name", "position", "team", "competition", "country", "season"}
+
     return [
         {
             "name": player.name,
-            "position": player.position, 
-            **{column: getattr(statistics, column) for column in PlayerResponse.model_fields if column not in ("name", "position")}
-        } for player, statistics in results
+            "position": statistics.position or player.position,
+            "team": team.name,
+            "competition": competition_row.name,
+            "country": competition_row.country,
+            "season": season_row.name,
+            **{column: getattr(statistics, column) for column in PlayerResponse.model_fields if column not in identity}
+        } for player, statistics, team, competition_row, season_row in results
     ]
 
 
 @app.get("/players/count")
-def get_players_count(name:str|None=None, position:str|None=None, minimum_goals:int|None=Query(default=None, ge=0), minimum_assists:int|None=Query(default=None, ge=0), session_factory=Depends(get_session_factory)):
-    return {"total": count_players(name=name, position=position, minimum_goals=minimum_goals, minimum_assists=minimum_assists, session_factory=session_factory)}
+def get_players_count(name:str|None=None, position:str|None=None, minimum_goals:int|None=Query(default=None, ge=0), minimum_assists:int|None=Query(default=None, ge=0), competition:str|None=None, season:str|None=None, session_factory=Depends(get_session_factory)):
+    return {"total": count_players(name=name, position=position, minimum_goals=minimum_goals, minimum_assists=minimum_assists, competition=competition, season=season, session_factory=session_factory)}
+
+
+@app.get("/competitions")
+def competitions(session_factory=Depends(get_session_factory)):
+    """Competitions and seasons that have player data, for filters."""
+    return get_competitions(session_factory=session_factory)
 
 
 @app.get("/dashboard")
@@ -116,22 +133,54 @@ def player_leaderboard(
     limit: int = Query(default=10, ge=1, le=100),
     position: str | None = None,
     minimum_minutes: int | None = Query(default=None, ge=0),
+    competition: str | None = None,
+    season: str | None = None,
     session_factory=Depends(get_session_factory)
 ):
     try:
-        results = get_player_leaderboard(statistic=statistic, limit=limit, position=position, minimum_minutes=minimum_minutes, session_factory=session_factory)
+        results = get_player_leaderboard(statistic=statistic, limit=limit, position=position, minimum_minutes=minimum_minutes, competition=competition, season=season, session_factory=session_factory)
 
         return [
             {
                 "name": player.name,
-                "position": player.position,
+                "position": statistics.position or player.position,
+                "team": team.name,
+                "competition": competition_row.name,
+                "season": season_row.name,
                 "statistic": statistic,
                 "value": getattr(statistics, statistic),
                 "minutes": statistics.estimated_minutes
             }
-            for player, statistics in results
+            for player, statistics, team, competition_row, season_row in results
         ]
 
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error))
+
+
+@app.get("/scouting/roles")
+def scouting_roles():
+    """Roles a club can search for, with the positions and metrics behind each."""
+    return list_roles()
+
+
+@app.get("/scouting/search")
+def scouting_search(
+    role: str = "goalscorer",
+    competition: str | None = None,
+    season: str | None = None,
+    exclude_competition: str | None = None,
+    nationality: str | None = None,
+    minimum_minutes: int = Query(default=SCOUTING_MINIMUM_MINUTES, ge=0),
+    limit: int = Query(default=20, ge=1, le=100),
+    session_factory=Depends(get_session_factory)
+):
+    """Candidates for a squad gap, scored on the role's metrics within their own league."""
+    try:
+        return find_candidates(
+            role, competition=competition, season=season, exclude_competition=exclude_competition,
+            nationality=nationality, minimum_minutes=minimum_minutes, limit=limit, session_factory=session_factory
+        )
     except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error))
 

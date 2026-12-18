@@ -15,7 +15,7 @@ def test_search_players_by_position():
 
     assert len(results) == 1
 
-    for player, statistics in results:
+    for player, statistics, *_ in results:
         assert player.position == "Winger"
 
 def test_search_players_by_minimum_goals():
@@ -23,7 +23,7 @@ def test_search_players_by_minimum_goals():
 
     assert len(results) == 2
 
-    for player, statistics in results:
+    for player, statistics, *_ in results:
         assert statistics.goals >= 5
 
 def test_search_players_by_minimum_assists():
@@ -31,7 +31,7 @@ def test_search_players_by_minimum_assists():
 
     assert len(results) == 3
 
-    for player, statistics in results:
+    for player, statistics, *_ in results:
         assert statistics.assists >= 3
 
 def test_search_players_with_combined_filters():
@@ -43,7 +43,7 @@ def test_search_players_with_combined_filters():
 
     assert len(results) == 1
 
-    for player, statistics in results:
+    for player, statistics, *_ in results:
         assert player.position == "Winger"
         assert statistics.goals >= 2
 

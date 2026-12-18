@@ -4,7 +4,36 @@ const pageSize = 10;
 let currentFilters = {};
 
 // Load players when the page opens
-document.addEventListener("DOMContentLoaded", () => {loadPlayers(); updateDashboard()});
+document.addEventListener("DOMContentLoaded", () => {loadPlayers(); updateDashboard(); loadLeagues()});
+
+const LEAGUE_SEPARATOR = "||";
+
+// Fill every league dropdown from the competitions and seasons that have data
+async function loadLeagues() {
+    try {
+        const response = await fetch(`${API_URL}/competitions`);
+        if (!response.ok) throw new Error("Could not retrieve leagues.");
+        const leagues = await response.json();
+
+        document.querySelectorAll(".league-select").forEach(select => {
+            leagues.forEach(league => {
+                const label = `${league.competition}${league.country ? ` (${league.country})` : ""}, ${league.season}`;
+                select.appendChild(new Option(label, `${league.competition}${LEAGUE_SEPARATOR}${league.season}`));
+            });
+        });
+    } catch (error) {console.error(error);}
+}
+
+// "Premier League||2015-16" -> {competition, season}
+function leagueFilter(value) {
+    if (!value) return {};
+    const [competition, season] = value.split(LEAGUE_SEPARATOR);
+    return {competition, season};
+}
+
+function leagueLabel(player) {
+    return [player.competition, player.season].filter(Boolean).join(" ");
+}
 
 async function loadPlayers() {
     currentPage = 0;
@@ -105,11 +134,13 @@ function displayPlayers(players) {
             <td>
                 <a href="#" class="player-profile-link"
                 data-player="${encodeURIComponent(player.name)}">
-                    ${player.name}
+                    ${esc(player.name)}
                 </a>
             </td>
-            <td>${player.position || "Unknown"}</td>
-            <td>${metricsHTML}</td>
+            <td>${esc(player.position || "Unknown")}</td>
+            <td>${esc(player.team || "")}</td>
+            <td>${esc(leagueLabel(player))}</td>
+            <td>${esc(metricsHTML)}</td>
         `;
 
         tableBody.appendChild(row);
@@ -130,7 +161,7 @@ async function updateDashboard() {
 
         document.getElementById("top-goals").textContent = stats.top_goals;
 
-        document.getElementById("total-positions").textContent = stats.total_positions;
+        document.getElementById("total-competitions").textContent = stats.total_competitions;
 
     } catch (error) {console.error(error);}
 }
@@ -147,7 +178,8 @@ async function searchPlayers() {
 
     currentFilters = {
         name: document.getElementById("player-name").value.trim(),
-        position: document.getElementById("player-position").value
+        position: document.getElementById("player-position").value,
+        ...leagueFilter(document.getElementById("player-league").value)
     };
 
     await fetchPlayerPage();
@@ -297,7 +329,7 @@ function renderComparison(p1, p2) {
     return `
         <div class="cmp-head">${card(p1, overall[0], 0)}${card(p2, overall[1], 1)}</div>
         ${minutesWarning([p1, p2])}
-        <p class="cmp-note">Scores are out of 100 and represent percentiles against players in the same position with at least ${esc(p1.minimum_minutes ?? 450)} minutes. Each category score is the average of its available metric percentiles. Lower-is-better metrics are adjusted accordingly. Missing statistics are excluded.</p>
+        <p class="cmp-note">Scores are out of 100 and represent percentiles against players in the same position and league (or the competition and season you enter) with at least ${esc(p1.minimum_minutes ?? 450)} minutes. Each category score is the average of its available metric percentiles. Lower-is-better metrics are adjusted accordingly. Missing statistics are excluded.</p>
         <div class="cmp-charts">
             <div class="cmp-panel"><h3>Category Scores</h3>
                 <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Category score comparison">${dots}</svg></div>
@@ -375,6 +407,9 @@ async function loadLeaderboard() {
     const position = document.getElementById("leaderboard-position").value;
     const params = new URLSearchParams({statistic: statistic, limit: limit});
     if (position) params.append("position", position);
+    const minimumMinutes = document.getElementById("leaderboard-minutes").value;
+    if (minimumMinutes !== "") params.append("minimum_minutes", minimumMinutes);
+    Object.entries(leagueFilter(document.getElementById("leaderboard-league").value)).forEach(([key, value]) => params.append(key, value));
 
     try {
         const response = await fetch(`${API_URL}/players/leaderboard?${params}`);
@@ -390,6 +425,8 @@ async function loadLeaderboard() {
                         <th>Rank</th>
                         <th>Player</th>
                         <th>Position</th>
+                        <th>Team</th>
+                        <th>League</th>
                         <th>Minutes</th>
                         <th>${esc(statistic.replaceAll("_", " "))}</th>
                     </tr>
@@ -403,6 +440,8 @@ async function loadLeaderboard() {
                     <td>${index + 1}</td>
                     <td>${esc(player.name)}</td>
                     <td>${esc(player.position || "Unknown")}</td>
+                    <td>${esc(player.team || "")}</td>
+                    <td>${esc(leagueLabel(player))}</td>
                     <td>${esc(player.minutes == null ? "N/A" : Math.round(player.minutes))}</td>
                     <td>${esc(player.value ?? "N/A")}</td>
                 </tr>
@@ -415,7 +454,8 @@ async function loadLeaderboard() {
         `;
 
         if (!data.length) table = "<p>No players match these settings.</p>";
-        if (RATE_STATISTICS.has(statistic)) table += `<p class="cmp-note">Rates only include players with at least ${MINIMUM_MINUTES} minutes, so a short cameo can't top the board.</p>`;
+        if (minimumMinutes !== "") table += `<p class="cmp-note">Only players with at least ${esc(minimumMinutes)} minutes.</p>`;
+        else if (RATE_STATISTICS.has(statistic)) table += `<p class="cmp-note">Rates only include players with at least ${MINIMUM_MINUTES} minutes, so a short cameo can't top the board. For a short tournament, lower the minimum minutes.</p>`;
 
         resultsContainer.innerHTML = table;
 
@@ -426,13 +466,21 @@ async function loadLeaderboard() {
 }
 
 
-document.getElementById("players-table").addEventListener("click", async (event) => {const link = event.target.closest(".player-profile-link");
-
+document.getElementById("players-table").addEventListener("click", (event) => {
+    const link = event.target.closest(".player-profile-link");
     if (!link) return;
-
     event.preventDefault();
+    openProfile(decodeURIComponent(link.dataset.player));
+});
 
-    const playerName = decodeURIComponent(link.dataset.player);
+document.getElementById("find-results").addEventListener("click", (event) => {
+    const link = event.target.closest(".find-profile-link");
+    if (!link) return;
+    event.preventDefault();
+    openProfile(decodeURIComponent(link.dataset.player));
+});
+
+async function openProfile(playerName) {
     const profileSection = document.getElementById("player-profile");
     const profileContent = document.getElementById("profile-content");
 
@@ -454,7 +502,7 @@ document.getElementById("players-table").addEventListener("click", async (event)
         profileContent.textContent = error.message;
         console.error(error);
     }
-});
+}
 
 
 
@@ -613,7 +661,7 @@ function renderPlayerProfile(data) {
     const panels = el("div", "profile-panels");
     PROFILE_PANELS.forEach(([title, rows]) => panels.appendChild(buildPanel(title, rows, stats, ranking, total)));
 
-    const note = el("p", "profile-note", `Coloured bars show per-90 percentiles among players in the same position with at least ${ranking.minimum_minutes ?? 450} minutes. Grey bars have no ranking available.`);
+    const note = el("p", "profile-note", `Coloured bars show per-90 percentiles among players in the same position, league and season with at least ${ranking.minimum_minutes ?? 450} minutes. Grey bars have no ranking available.`);
 
     const main = el("div", "profile-main");
     main.appendChild(panels);
@@ -649,3 +697,80 @@ themeToggle.addEventListener("click", () => {
 });
 
 syncThemeButton();
+
+
+// ---------- Find a player for a squad gap ----------
+const METRIC_LABELS = {
+    goals_per_90: "Goals/90", shots_per_90: "Shots/90", box_touches_per_90: "Box touches/90",
+    assists_per_90: "Assists/90", chances_created_per_90: "Chances/90", dribbles_per_90: "Dribbles/90",
+    progressive_passes_complete_per_90: "Prog. passes/90", tackles_won_per_90: "Tackles won/90",
+    interceptions_per_90: "Interceptions/90", ball_won_opponent_per_90: "Ball won high/90",
+    pass_accuracy: "Pass %", aerial_duels_success_rate: "Aerial %", clearances_per_90: "Clearances/90",
+    tackle_success_rate: "Tackle %"
+};
+
+async function loadRoles() {
+    try {
+        const response = await fetch(`${API_URL}/scouting/roles`);
+        if (!response.ok) throw new Error("Could not retrieve roles.");
+        const roles = await response.json();
+        const select = document.getElementById("find-role");
+        roles.forEach(role => select.appendChild(new Option(role.label, role.role)));
+    } catch (error) {console.error(error);}
+}
+
+async function findCandidates() {
+    const resultsContainer = document.getElementById("find-results");
+    const params = new URLSearchParams({role: document.getElementById("find-role").value, limit: 15});
+
+    const only = leagueFilter(document.getElementById("find-league").value);
+    if (only.competition) {params.append("competition", only.competition); params.append("season", only.season);}
+
+    const exclude = leagueFilter(document.getElementById("find-exclude").value);
+    if (exclude.competition) params.append("exclude_competition", exclude.competition);
+
+    const nationality = document.getElementById("find-nationality").value.trim();
+    if (nationality) params.append("nationality", nationality);
+
+    const minutes = document.getElementById("find-minutes").value;
+    if (minutes !== "") params.append("minimum_minutes", minutes);
+
+    resultsContainer.textContent = "Finding candidates...";
+
+    try {
+        const response = await fetch(`${API_URL}/scouting/search?${params}`);
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.detail || "Could not find candidates.");
+
+        if (!data.candidates.length) {
+            resultsContainer.textContent = "No players match these settings. Try fewer filters or lower the minimum minutes.";
+            return;
+        }
+
+        const metrics = Object.keys(data.candidates[0].metrics);
+        const header = metrics.map(metric => `<th>${esc(METRIC_LABELS[metric] || metric)}</th>`).join("");
+        const rows = data.candidates.map((player, index) => `
+            <tr>
+                <td>${index + 1}</td>
+                <td><span class="score-pill ${percentileClass(player.score)}">${esc(Math.round(player.score))}</span></td>
+                <td><a href="#" class="player-profile-link find-profile-link" data-player="${encodeURIComponent(player.name)}">${esc(player.name)}</a><br><small>${esc(player.position || "")}${player.nationality ? `, ${esc(player.nationality)}` : ""}</small></td>
+                <td>${esc(player.team)}</td>
+                <td>${esc(`${player.competition} ${player.season}`)}</td>
+                <td>${esc(Math.round(player.minutes))}</td>
+                ${metrics.map(metric => `<td>${esc(player.metrics[metric] ?? "N/A")}</td>`).join("")}
+            </tr>`).join("");
+
+        resultsContainer.innerHTML = `
+            <table>
+                <thead><tr><th>#</th><th>Score</th><th>Player</th><th>Team</th><th>League</th><th>Minutes</th>${header}</tr></thead>
+                <tbody>${rows}</tbody>
+            </table>
+            <p class="cmp-note">${esc(data.label)}: ${esc(data.positions.join(", "))} with at least ${esc(data.minimum_minutes)} minutes. Score = weighted average of the player's percentiles on these stats, against the same role in their league and season.</p>`;
+    } catch (error) {
+        resultsContainer.textContent = error.message;
+        console.error(error);
+    }
+}
+
+document.getElementById("find-button").addEventListener("click", findCandidates);
+document.addEventListener("DOMContentLoaded", loadRoles);

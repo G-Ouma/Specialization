@@ -17,7 +17,7 @@ def add_player(name, position, minutes, **values):
         player = Player(name=name, position=position)
         session.add(player)
         session.flush()
-        session.add(PlayerStatistics(player_id=player.id, team_id=team.id, competition_id=competition.id, season_id=season.id, estimated_minutes=minutes, **values))
+        session.add(PlayerStatistics(player_id=player.id, team_id=team.id, competition_id=competition.id, season_id=season.id, position=position, estimated_minutes=minutes, **values))
         session.commit()
 
 
@@ -41,7 +41,7 @@ def test_rate_leaderboard_excludes_low_minute_players():
 
     results = get_player_leaderboard(statistic="goals_per_90", session_factory=TestSessionLocal)
 
-    assert "Cameo Sub" not in [player.name for player, _ in results]
+    assert "Cameo Sub" not in [player.name for player, *_ in results]
     assert results[0][0].name == "Rashid Moyo"
 
 
@@ -58,7 +58,7 @@ def test_total_leaderboard_keeps_low_minute_players():
 
     results = get_player_leaderboard(statistic="goals", session_factory=TestSessionLocal)
 
-    assert "Cameo Sub" in [player.name for player, _ in results]
+    assert "Cameo Sub" in [player.name for player, *_ in results]
 
 
 def test_leaderboard_filters_by_position():

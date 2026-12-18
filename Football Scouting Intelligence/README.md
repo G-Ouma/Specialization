@@ -9,6 +9,7 @@ An earlier version used generated National Super League data as a placeholder; i
 ## Features
 
 - **Dashboard:** headline figures such as total players, top scorer and positions covered.
+- **Find a Player:** name a squad gap (goal-scoring forward, creative attacker, ball-winning midfielder or defensive centre back) and get candidates from every league, scored on the stats that matter for the role. Filter to one league, leave a league out (for example your own), or filter by nationality.
 - **Player discovery:** search by name and position, filter by minimum goals and assists, with pagination.
 - **Player profiles:** a scouting report for each player with season statistics and positional ranking.
 - **Player comparison:** same-position and cross-position comparisons with per-90 metrics, percentiles against positional peers and radar charts.
@@ -139,19 +140,28 @@ alembic upgrade head
 |---|---|---|
 | GET | `/health` | Health check |
 | GET | `/dashboard` | Dashboard statistics |
-| GET | `/players` | Search players (`name`, `position`, `minimum_goals`, `minimum_assists`, `skip`, `limit`) |
+| GET | `/competitions` | Competitions and seasons that have data, with player counts |
+| GET | `/players` | Search player seasons (`name`, `position`, `minimum_goals`, `minimum_assists`, `competition`, `season`, `skip`, `limit`), each with team and league |
 | GET | `/players/count` | Count players matching the same filters |
+| GET | `/scouting/roles` | Roles you can search for, with their positions and metrics |
+| GET | `/scouting/search` | Candidates for a role (`role`, optional `competition`, `season`, `exclude_competition`, `nationality`, `minimum_minutes` (default 900), `limit`) |
 | GET | `/players/{player_name}/profile` | Player scouting profile |
 | GET | `/players/compare` | Compare two players (`player1`, `player2`, `mode`, `comparison_type`, optional `competition`, `season`, `team`) |
-| GET | `/players/leaderboard` | Top players for a statistic (`statistic`, `limit`, optional `position`, `minimum_minutes`) |
+| GET | `/players/leaderboard` | Top players for a statistic (`statistic`, `limit`, optional `position`, `minimum_minutes`, `competition`, `season`) |
 
 ## Minimum minutes
 
 Per-90 rates and accuracy figures swing wildly over small samples, so rankings only count players with at least **450 minutes** (five full matches), set by `DEFAULT_MINIMUM_MINUTES` in `app/queries.py`:
 
 - **Leaderboards:** per-90 and accuracy boards leave out players below the threshold; totals such as goals keep everyone. Pass `minimum_minutes` to change it.
-- **Percentiles and profile ranks:** a player is compared with qualified peers in the same position, using per-90 values. Players missing a statistic are left out of that metric rather than counted as zero.
+- **Percentiles and profile ranks:** a player is compared with qualified peers in the same position and in the same league and season, using per-90 values. Choosing a competition or season in a comparison compares across that selection instead. Players missing a statistic are left out of that metric rather than counted as zero.
 - **Players below the threshold** still see their bars, flagged with a small-sample warning, but get no overall rating, strengths or weaknesses.
+
+## How Find a Player scores candidates
+
+Each role in `app/scouting.py` lists the positions it draws from and the per-90 stats that matter, with weights. A goal-scoring forward, for example, is a striker, winger or attacking midfielder, weighted 50% on goals per 90, 25% on shots per 90 and 25% on box touches per 90.
+
+A candidate's score (0 to 100) is the weighted average of their percentiles on those stats, ranked against everyone else who fits the role in the same league and season, with at least 900 minutes by default. Scoring within each league means the best scorer in a smaller league scores as high as the best scorer in a bigger one. That makes it a tool for finding standout players anywhere, not a measure of who is better across leagues.
 
 ## Testing
 
@@ -167,16 +177,15 @@ The app is deployed as a Render web service backed by a Render PostgreSQL databa
 
 - **Root directory:** `Football Scouting Intelligence`
 - **Build command:** `pip install -r requirements.txt`
-- **Start command:** `uvicorn app.main:app --host 0.0.0.0 --port $PORT`
+- **Start command:** `python -m app.prepare_database && uvicorn app.main:app --host 0.0.0.0 --port $PORT`
 - **Environment variable:** `DATABASE_URL` set to the Render database's connection string, with the scheme changed from `postgresql://` to `postgresql+psycopg://` (only psycopg 3 is installed)
 - **Health check path:** `/health`
-- **Schema changes:** after deploying a change that adds a migration, run `alembic upgrade head` against the Render database (from the Render shell, or locally with `DATABASE_URL` pointed at it)
-
-The production database was populated by restoring a backup of the local database.
+- **Schema changes and data:** `app/prepare_database.py` runs before the app on every start. It marks a version 1.0.0 database as the `0001` baseline once, applies any new migrations, and loads the StatsBomb data if no StatsBomb players are there yet. Render's free plan has no shell, so this replaces running `alembic` by hand.
 
 ## Known limitations
 
-- One competition and season so far, so percentiles and rankings rest on a single season of data.
+- League strength is not adjusted yet, so cross-league leaderboards treat a goal in any league as equal.
+- The minutes floor is the same for a 38-game league and a 7-game tournament; lower it on the leaderboard for tournaments.
 - No authentication yet: all data is public.
 - Render's free tier sleeps when idle, so the first request after a pause can be slow.
 
