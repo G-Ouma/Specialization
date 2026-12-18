@@ -13,6 +13,7 @@ Daily Sales Reporter does that work automatically:
 - It **adds up the figures** for any day, week or month: total revenue, number of transactions and the top-selling items.
 - It **flags low stock**, listing every item below its restock level with the most urgent first.
 - It **emails the report** to the owner and anyone else they choose, every day at a set time, with no button to press.
+- It **emails your to-do list** too, so the morning email doubles as a reminder of what needs doing today.
 - It **keeps a history** of every report and can save any of them as a PDF for records or the accountant.
 
 ## Who it's for
@@ -30,6 +31,7 @@ It suits owners who manage a shop remotely, managers who report to an owner, and
 |---|---|
 | **Daily emailed report** | Pick a time, and the report goes out every day while the app runs in the system tray. If the PC was off at that time, it sends as soon as the app is running again. Failed sends retry every 30 minutes, up to 3 times a day. |
 | **Dashboard and charts** | Revenue, transactions and the best seller for All data, Today, Yesterday, This week, This month or a custom range. Includes a revenue-by-day (or by-month) chart and the top 5 items. |
+| **Morning to-do list** | Jot down tasks on the To-do List page. Each morning's email can carry the sales report, the open tasks, or both (in one email or two). |
 | **Low-stock table** | Items below their restock level, most urgent first. Out-of-stock items stand out. |
 | **Works with your existing file** | Excel `.xlsx` or CSV. A setup wizard matches your column names for you, so there's no need to change how you record sales. |
 | **Report History and PDF export** | Every report, sent or failed, with the reason for any failure. Open any report as it was emailed, or export it as an A4 PDF. |
@@ -58,7 +60,7 @@ The setup wizard opens on first launch and takes about ten minutes:
 
 **Gmail App Password:** turn on 2-Step Verification for the Google account, then create an App Password at [myaccount.google.com/apppasswords](https://myaccount.google.com/apppasswords) and paste it into the app. Other email providers work too if they offer SMTP (STARTTLS or SSL).
 
-Then, on the **Email Settings** page, tick **Send the report automatically every day**, pick a time and save:
+Then, on the **Email Settings** page, tick **Send a morning email automatically every day**, choose what to **Send** (Sales report, To-do list or Both, and if Both, one email or two), pick a time and save:
 
 ![Daily report settings](screenshots/email-schedule-light.png)
 
@@ -66,6 +68,7 @@ Then, on the **Email Settings** page, tick **Send the report automatically every
 
 - **Dashboard**: pick a period and see the figures, charts and low-stock table. **Send Report Now** emails the period on screen. **Export PDF** saves it.
 - **System tray**: with the daily report on, closing the window keeps the app running in the tray. Click the icon to open it, or right-click it for **Send Report Now** and **Quit**. Opening the app again from the Start menu brings up the running copy, so reports are never sent twice.
+- **To-do List**: add tasks, tick them off as you go, and **Clear Completed** when you like. Open tasks go out with the morning email if you chose To-do list or Both. **Email To-do List Now** sends them straight away. If the list is empty, no to-do email is sent.
 - **Report History**: every report, newest first. Filter by Sent or Failed, hover over a failure to see why, and double-click to see the email as it was sent.
 - **Licence**: shows the trial days left. To buy, pay and you'll receive a key (starting `SR1-`). Paste it here and click **Activate**.
 
@@ -104,6 +107,7 @@ Settings, report history and the log live in your Windows user's app-data folder
 
 - `config.json`: your settings (no passwords).
 - `report_history.db`: every report (SQLite).
+- `todos.db`: your to-do list (SQLite).
 - `logs\sales_reporter.log`: start-ups, sends and errors. It never contains passwords or email contents, and it rolls over at about 1 MB. If something goes wrong, this is the file to send for support.
 
 Your sales data never leaves your computer except in the report emails you send.
@@ -122,13 +126,12 @@ Your sales data never leaves your computer except in the report emails you send.
 
 - Windows only. The app runs on macOS and Linux from source, but only a Windows installer is provided.
 - The daily report sends only while the app is running (in the tray is enough). It isn't a background service.
-- One business and one sales file per installation. Only the first sheet of a workbook is read.
+- One business, one sales file and one to-do list per installation. Only the first sheet of a workbook is read.
 - Reports are sent by email only (no SMS or WhatsApp yet).
 - A licence key isn't tied to one computer, and the installer isn't code-signed yet.
 
 ## Roadmap
 
-- Morning to-do reminder by email, sent with or without the sales report.
 - WhatsApp or SMS delivery, and M-Pesa payment for licences.
 - Several branches or sales files in one report.
 - Direct import from popular point-of-sale systems.
@@ -157,10 +160,11 @@ Set `SALES_REPORTER_DATA_DIR` to keep settings and history in another folder, fo
 | Path | What's there |
 |---|---|
 | `app/gui.py` | Main window, sidebar, tray and start-up (`run_app`) |
-| `app/pages/` | One file per page: dashboard, business, sales data, email settings, report history, licence |
+| `app/pages/` | One file per page: dashboard, business, sales data, email settings, report history, to-do list, licence |
 | `app/reporting.py` | Reads the sales file and calculates the figures and low-stock list |
 | `app/report_job.py` | Builds and sends the report (used by the app, the scheduler and `main.py`) |
-| `app/scheduler.py`, `app/tray.py` | The daily report and the tray icon |
+| `app/scheduler.py`, `app/daily_job.py`, `app/tray.py` | The daily schedule, what the morning email holds, and the tray icon |
+| `app/todos.py` | The to-do list (todos.db) |
 | `app/licence.py` | Trial and offline licence keys |
 | `app/config.py`, `app/history.py`, `app/logs.py` | Settings, Report History database and log file |
 | `app/theme.py`, `app/theme.qss`, `app/assets/` | Colours, stylesheet and icons |
@@ -170,7 +174,7 @@ Set `SALES_REPORTER_DATA_DIR` to keep settings and history in another folder, fo
 
 ### Configuration
 
-`config.json` in the data folder holds every setting. The app writes it as you save each page, so you rarely need to edit it by hand. The main keys are `business_name`, `currency`, `sales_file` (absolute, or relative to the app folder), `column_mapping`, `date_column`, `report_period`, `sender_email`, `sender_name` (blank means "<business name> Reports"), `recipient_email` (comma-separated), `smtp_host`, `smtp_port`, `smtp_security` (`STARTTLS` or `SSL`), `smtp_username`, `schedule_enabled`, `schedule_time`, `schedule_period`, `theme` and `licence_key`. The App Password is stored in the system keyring under the service `SalesReporter`, never in this file. A damaged `config.json` is renamed and the app starts with defaults.
+`config.json` in the data folder holds every setting. The app writes it as you save each page, so you rarely need to edit it by hand. The main keys are `business_name`, `currency`, `sales_file` (absolute, or relative to the app folder), `column_mapping`, `date_column`, `report_period`, `sender_email`, `sender_name` (blank means "<business name> Reports"), `recipient_email` (comma-separated), `smtp_host`, `smtp_port`, `smtp_security` (`STARTTLS` or `SSL`), `smtp_username`, `schedule_enabled`, `schedule_time`, `schedule_period`, `daily_contents` (`report`, `todo` or `both`), `daily_combine` (one email or two), `theme` and `licence_key`. The App Password is stored in the system keyring under the service `SalesReporter`, never in this file. A damaged `config.json` is renamed and the app starts with defaults.
 
 ### Tests
 

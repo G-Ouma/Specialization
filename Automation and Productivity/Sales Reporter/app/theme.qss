@@ -183,3 +183,11 @@ QCheckBox { spacing: 8px; }
 QCheckBox::indicator { width: 16px; height: 16px; border: 1px solid @border; border-radius: 4px; background: @surface; }
 QCheckBox::indicator:hover { border-color: @accent; }
 QCheckBox::indicator:checked { background: @accent; border-color: @accent; image: @check; }
+
+/* The To-do List: a light card, not the navy sidebar list. */
+QListWidget#todoList { background: @surface; color: @text; border: 1px solid @border; border-radius: 6px; padding: 6px; font-size: 14px; }
+QListWidget#todoList::item { padding: 10px 8px; margin: 0; border-radius: 4px; color: @text; }
+QListWidget#todoList::item:hover { background: @background; }
+QListWidget#todoList::item:selected, QListWidget#todoList::item:selected:active, QListWidget#todoList::item:selected:!active { background: @background; color: @text; border: 1px solid @accent; }
+QListWidget#todoList::indicator { width: 16px; height: 16px; border: 1px solid @border; border-radius: 4px; background: @surface; }
+QListWidget#todoList::indicator:checked { background: @accent; border-color: @accent; image: @check; }

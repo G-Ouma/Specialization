@@ -14,6 +14,7 @@ from app.pages.business_settings import BusinessSettingsPage
 from app.pages.dashboard import DashboardPage
 from app.pages.email_settings import EmailSettingsPage
 from app.pages.licence_page import LicencePage
+from app.pages.todo_page import TodoPage
 from app.pages.report_history import ReportHistoryPage
 from app.pages.sales_data import SalesDataPage
 from app.scheduler import ReportScheduler, describe_next_send
@@ -27,9 +28,9 @@ BACKGROUND_FLAG = "--background"
 
 SIDEBAR_WIDTH = 210
 SIDEBAR_COLLAPSED_WIDTH = 64
-PAGE_ICONS = ["nav-dashboard.svg", "nav-business.svg", "nav-sales.svg", "nav-email.svg", "nav-history.svg", "nav-licence.svg"]
+PAGE_ICONS = ["nav-dashboard.svg", "nav-business.svg", "nav-sales.svg", "nav-email.svg", "nav-history.svg", "nav-todo.svg", "nav-licence.svg"]
 
-PAGE_NAMES = ["Dashboard", "Business Settings", "Sales Data", "Email Settings", "Report History", "Licence"]
+PAGE_NAMES = ["Dashboard", "Business Settings", "Sales Data", "Email Settings", "Report History", "To-do List", "Licence"]
 
 
 def scrollable(page):
@@ -57,6 +58,7 @@ class SalesReporterWindow(QMainWindow):
         self.sales_data_page = SalesDataPage()
         self.email_settings_page = EmailSettingsPage()
         self.report_history_page = ReportHistoryPage()
+        self.todo_page = TodoPage()
         self.licence_page = LicencePage()
 
         self.business_settings_page.settings_saved.connect(self.dashboard_page.refresh)
@@ -66,7 +68,7 @@ class SalesReporterWindow(QMainWindow):
         self.business_settings_page.setup_requested.connect(self.run_setup_wizard)
 
         self.pages = QStackedWidget()
-        for page in (scrollable(self.dashboard_page), self.business_settings_page, scrollable(self.sales_data_page), scrollable(self.email_settings_page), self.report_history_page, scrollable(self.licence_page)):
+        for page in (scrollable(self.dashboard_page), self.business_settings_page, scrollable(self.sales_data_page), scrollable(self.email_settings_page), self.report_history_page, self.todo_page, scrollable(self.licence_page)):
             self.pages.addWidget(page)
 
         self.navigation = QListWidget()
@@ -154,8 +156,12 @@ class SalesReporterWindow(QMainWindow):
     def scheduled_report_sent(self, recipients):
         self.report_history_page.refresh()
         self.update_schedule_status()
-        if self.tray is not None:
-            self.tray.notify("Daily report sent", f"Sent to {', '.join(recipients)}.")
+        if self.tray is None:
+            return
+        if recipients:
+            self.tray.notify("Daily email sent", f"Sent to {', '.join(recipients)}.")
+        else:
+            self.tray.notify("Nothing sent today", "Your to-do list is empty, so there was nothing to send.")
 
     def scheduled_report_failed(self, message):
         self.report_history_page.refresh()
@@ -286,7 +292,7 @@ class SalesReporterWindow(QMainWindow):
 
         self.scheduler.stop()
         # Let a send or connection test finish so Qt doesn't destroy a running thread.
-        for task in (self.dashboard_page.send_task, self.email_settings_page.test_task, self.scheduler.task):
+        for task in (self.dashboard_page.send_task, self.email_settings_page.test_task, self.todo_page.send_task, self.scheduler.task):
             if task is not None and task.isRunning():
                 task.wait()
         if self.tray is not None:

@@ -13,7 +13,7 @@ from PySide6.QtCore import QObject, QTimer, Signal
 from app.background import BackgroundTask
 from app.config import load_config, save_config
 from app.email_service import describe_email_error
-from app.report_job import send_report_now
+from app.daily_job import send_daily_emails
 
 logger = logging.getLogger(__name__)
 
@@ -121,7 +121,7 @@ class ReportScheduler(QObject):
         self.attempts += 1
         logger.info("Sending the scheduled daily report (attempt %d of %d)", self.attempts, MAX_ATTEMPTS)
         self.task_config = config
-        self.task = BackgroundTask(send_report_now, config, period=config.get("schedule_period", "Yesterday"), parent=self)
+        self.task = BackgroundTask(send_daily_emails, config, period=config.get("schedule_period", "Yesterday"), parent=self)
         self.task.succeeded.connect(self.on_sent)
         self.task.failed.connect(self.on_failed)
         self.task.start()

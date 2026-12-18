@@ -7,7 +7,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 import keyring
 import pytest
 
-from app import config, history, logs
+from app import config, history, logs, todos
 
 
 @pytest.fixture(autouse=True)
@@ -16,6 +16,7 @@ def isolated_config_path(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "CONFIG_PATH", tmp_path / "config.json")
     monkeypatch.setattr(history, "HISTORY_PATH", tmp_path / "report_history.db")
     monkeypatch.setattr(logs, "LOG_DIR", tmp_path / "logs")
+    monkeypatch.setattr(todos, "TODOS_PATH", tmp_path / "todos.db")
     # Old app-folder locations: point them somewhere empty so a developer's real files are never copied in.
     monkeypatch.setattr(config, "LEGACY_CONFIG_PATH", tmp_path / "legacy" / "config.json")
     monkeypatch.setattr(history, "LEGACY_HISTORY_PATH", tmp_path / "legacy" / "report_history.db")

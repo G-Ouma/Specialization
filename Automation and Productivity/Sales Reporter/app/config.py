@@ -59,6 +59,8 @@ DEFAULT_CONFIG = {
     "schedule_time": "08:00",
     "schedule_period": "Yesterday",
     "schedule_last_sent": "",
+    "daily_contents": "report",
+    "daily_combine": True,
     "column_mapping": {
         "transaction_id": "transaction_id",
         "item_name": "item_name",
