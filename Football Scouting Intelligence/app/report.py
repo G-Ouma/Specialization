@@ -8,7 +8,7 @@ row per metric.
 
 from app.database import SessionLocal
 from app.models import Competition, Player, PlayerStatistics, Season, Team
-from app.plain_language import POSITION_PLURALS, better_than, describe, rating, weaker_than
+from app.plain_language import POSITION_PLURALS, describe, rating
 from app.queries import DEFAULT_MINIMUM_MINUTES, calculate_percentile, per_90
 
 ATTACKING = [
@@ -44,8 +44,10 @@ TOTALS_FOR_PER_90 = {
     "blocks_per_90": "blocks",
 }
 
+# These match the colours of the bars on the report: green from 75, orange below 45
 STRENGTH_FLOOR = 75
-WEAKNESS_CEILING = 30
+WEAKNESS_CEILING = 45
+WEAK_SPOT = 25
 
 
 def metric_value(statistics, metric):
@@ -56,15 +58,22 @@ def metric_value(statistics, metric):
 
 def strengths(ratings, peers, limit=3):
     best = sorted((item for item in ratings if (item["percentile"] or 0) >= STRENGTH_FLOOR), key=lambda item: -item["percentile"])
-    return [f"{item['label']}: {better_than(item['percentile'], peers)}." for item in best[:limit]]
+    return [f"{item['label']}: top {max(1, round(100 - item['percentile']))}% of {peers}." for item in best[:limit]]
+
+
+def weakness(item, peers):
+    """'Blocking shots: bottom 10% of centre-backs.' or 'Blocking shots: below average for centre-backs.'"""
+    if item["percentile"] < WEAK_SPOT:
+        return f"{item['label']}: bottom {max(1, round(item['percentile']))}% of {peers}."
+    return f"{item['label']}: below average for {peers}."
 
 
 def watch_outs(ratings, peers, statistics, limit=3):
     worst = sorted(
-        (item for item in ratings if item["percentile"] is not None and item["percentile"] <= WEAKNESS_CEILING),
+        (item for item in ratings if item["percentile"] is not None and item["percentile"] < WEAKNESS_CEILING),
         key=lambda item: item["percentile"],
     )
-    items = [f"{item['label']}: {weaker_than(item['percentile'], peers)}." for item in worst[:limit]]
+    items = [weakness(item, peers) for item in worst[:limit]]
 
     starts, games = statistics.estimated_starts, statistics.matches
     if starts is not None and games and starts / games < 0.75:
@@ -81,7 +90,7 @@ def summary(name, position, ratings):
     best = max(rated, key=lambda item: item["percentile"])
     worst = min(rated, key=lambda item: item["percentile"])
     sentence = f"A {role} whose biggest strength is {best['label'].lower()} ({best['band'].lower()})"
-    if worst["percentile"] <= WEAKNESS_CEILING:
+    if worst["percentile"] < WEAK_SPOT:
         sentence += f", but {worst['label'].lower()} is a weak spot"
     return sentence + "."
 
