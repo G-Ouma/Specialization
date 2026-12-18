@@ -522,3 +522,34 @@ def test_collapsed_sidebar_has_no_sideways_scrollbar(app):
 
     window = SalesReporterWindow(tray_available=False)
     assert window.navigation.horizontalScrollBarPolicy() == Qt.ScrollBarPolicy.ScrollBarAlwaysOff
+
+
+def white_columns_centre(image, rect):
+    """Middle x of the white (icon) pixels inside rect of a sidebar screenshot."""
+    xs = [x for x in range(rect.left(), rect.right() + 1) for y in range(rect.top(), rect.bottom() + 1)
+          if min(image.pixelColor(x, y).getRgb()[:3]) > 190]
+    assert xs, "no icon pixels found"
+    return (min(xs) + max(xs)) / 2
+
+
+@pytest.mark.parametrize("collapsed", [True, False])
+def test_page_icons_line_up_under_the_hamburger(app, collapsed):
+    from app.theme import build_stylesheet
+
+    app.setStyleSheet(build_stylesheet("Dark"))
+    window = SalesReporterWindow(tray_available=False)
+    window.set_sidebar_collapsed(collapsed)
+    window.resize(1100, 700)
+    window.show()
+    app.processEvents()
+    image = window.sidebar.grab().toImage()
+
+    toggle = window.sidebar_toggle.geometry()
+    toggle_centre = white_columns_centre(image, toggle.adjusted(4, 4, -4, -4))
+    for row in range(window.navigation.count()):
+        item_rect = window.navigation.visualItemRect(window.navigation.item(row))
+        top_left = window.navigation.viewport().mapTo(window.sidebar, item_rect.topLeft())
+        icon_strip = item_rect.translated(top_left - item_rect.topLeft())
+        icon_strip.setWidth(min(icon_strip.width(), 40))  # the icon, not the page name
+        assert abs(white_columns_centre(image, icon_strip.adjusted(0, 4, 0, -4)) - toggle_centre) <= 1, row
+    window.close()
