@@ -1,70 +1,11 @@
+import argparse
 from pathlib import Path
 
 import pandas as pd
 
 from app.database import SessionLocal
 from app.models import Player, Team, Competition, Season, PlayerStatistics
-
-COLUMN_MAPPING = {
-    "Passes Complete": "passes_complete",
-    "Passes Incomplete": "passes_incomplete",
-    "Pass Accuracy %": "pass_accuracy",
-    "Goals": "goals",
-    "Assists": "assists",
-    "Shots (in+out box)": "shots",
-    "Fouls Committed": "fouls_committed",
-    "Yellow Cards": "yellow_cards",
-    "Red Cards": "red_cards",
-    "Tackles Won": "tackles_won",
-    "Tackles Lost": "tackles_lost",
-    "Total Tackles": "total_tackles",
-    "Tackle Success Rate %": "tackle_success_rate",
-    "Tackles Won /90": "tackles_won_per_90",
-    "Tackles Lost /90": "tackles_lost_per_90",
-    "Interceptions": "interceptions",
-    "Interceptions /90": "interceptions_per_90",
-    "Crosses Attempted": "crosses_attempted",
-    "Crosses Complete": "crosses_complete",
-    "Cross Accuracy %": "cross_accuracy",
-    "Crosses Attempted /90": "crosses_attempted_per_90",
-    "Crosses Complete /90": "crosses_complete_per_90",
-    "Ball Won Opp": "ball_won_opponent_half",
-    "Ball Won Own": "ball_won_own_half",
-    "Ball Own Lost": "ball_lost_own_half",
-    "Ball Opp Lost": "ball_lost_opponent_half",
-    "Dribbles": "dribbles",
-    "Box Carry": "box_carries",
-    "Box Touch": "box_touches",
-    "Progressive Passes Complete": "progressive_passes_complete",
-    "Progressive Passes Incomplete": "progressive_passes_incomplete",
-    "Estimated Minutes": "estimated_minutes",
-    "Matches": "matches",
-    "Estimated Starts": "estimated_starts",
-    "Estimated Sub Apps": "estimated_sub_apps",
-    "Estimated 90s": "estimated_90s",
-    "Passes Complete /90": "passes_complete_per_90",
-    "Passes Incomplete /90": "passes_incomplete_per_90",
-    "Goals /90": "goals_per_90",
-    "Assists /90": "assists_per_90",
-    "Shots (in+out box) /90": "shots_per_90",
-    "Fouls Committed /90": "fouls_committed_per_90",
-    "Ball Won Opp /90": "ball_won_opponent_per_90",
-    "Ball Won Own /90": "ball_won_own_per_90",
-    "Ball Own Lost /90": "ball_lost_own_per_90",
-    "Ball Opp Lost /90": "ball_lost_opponent_per_90",
-    "Dribbles /90": "dribbles_per_90",
-    "Box Carry /90": "box_carries_per_90",
-    "Box Touch /90": "box_touches_per_90",
-    "Progressive Passes Complete /90": "progressive_passes_complete_per_90",
-    "Progressive Passes Incomplete /90": "progressive_passes_incomplete_per_90",
-    "Clearances": "clearances",
-    "Blocks": "blocks",
-    "Chances Created": "chances_created",
-    "Key Pass": "key_passes",
-    "Aerial Duels Won": "aerial_duels_won",
-    "Aerial Duels Total": "aerial_duels_total",
-    "Aerial Duels %": "aerial_duels_success_rate",
-}
+from app.statsbomb import OUTPUT_FILE as DATA_FILE, STAT_FIELDS
 
 INTEGER_FIELDS = {
     "passes_complete", "passes_incomplete",
@@ -159,84 +100,102 @@ def convert_value(field, value):
     return float(value)
 
 
-def import_player_statistics():
-    # Locate the project directory
-    project_dir = Path(__file__).resolve().parent.parent
+def text_value(value):
+    return None if pd.isna(value) else str(value)
 
-    # Load the cleaned player dataset
-    data_file = (project_dir / "data" / "processed" / "nsl_2025_26_players_cleaned.csv")
 
+def get_or_create(session, cache, model, key, lookup, **values):
+    """Find a reference record by its lookup fields, creating it on first use."""
+    if key not in cache:
+        record = session.query(model).filter_by(**lookup).first()
+        if record is None:
+            record = model(**lookup, **values)
+            session.add(record)
+            session.flush()
+        cache[key] = record
+    return cache[key]
+
+
+def clear_player_data(session):
+    for model in (PlayerStatistics, Player, Team, Competition, Season):
+        session.query(model).delete()
+
+
+def update_main_positions(session):
+    """Set each player's main position to the one from their record with the most minutes."""
+    best = {}
+    for statistics in session.query(PlayerStatistics).filter(PlayerStatistics.position.isnot(None)):
+        minutes = statistics.estimated_minutes or 0
+        if statistics.player_id not in best or minutes > best[statistics.player_id][0]:
+            best[statistics.player_id] = (minutes, statistics.position)
+
+    for player in session.query(Player):
+        if player.id in best:
+            player.position = best[player.id][1]
+
+
+def import_player_statistics(data_file=DATA_FILE, replace=False, session_factory=SessionLocal):
+    """Load a processed season-statistics CSV (see app/statsbomb.py) into the database.
+
+    Re-running updates existing records instead of duplicating them. replace=True
+    first deletes every player, team, competition, season and statistics record.
+    """
     df = pd.read_csv(data_file)
-
     valid_records = 0
     invalid_records = 0
+    caches = {"competition": {}, "season": {}, "team": {}, "player": {}}
 
-    print("\nPlayer dataset loaded successfully!")
+    print(f"Loaded {len(df)} rows from {data_file}")
 
-    # Import player statistics within a database transaction
-    with SessionLocal.begin() as session:
-
-        competition = session.query(Competition).filter_by(name="National Super League").one()
-
-        season = session.query(Season).filter_by(name="2025-26").one()
+    with session_factory.begin() as session:
+        if replace:
+            clear_player_data(session)
+            session.flush()
 
         for _, row in df.iterrows():
+            country = text_value(row["country"])
+            competition = get_or_create(session, caches["competition"], Competition, (row["competition"], country), {"name": row["competition"], "country": country})
+            season = get_or_create(session, caches["season"], Season, str(row["season"]), {"name": str(row["season"])})
+            team = get_or_create(session, caches["team"], Team, row["team_external_id"], {"external_id": row["team_external_id"]}, name=row["team"])
 
-            team_name = row["Team"]
-            team = session.query(Team).filter_by(name=team_name).first()
+            player = get_or_create(session, caches["player"], Player, row["player_external_id"], {"external_id": row["player_external_id"]}, name=row["player"])
+            player.name = row["player"]
+            player.nationality = text_value(row["nationality"])
 
-            if team is None:
-                team = Team(name=team_name)
-                session.add(team)
-                session.flush()
+            stats_data = {field: convert_value(field, row[field]) for field in STAT_FIELDS}
+            stats_data["position"] = text_value(row["position"])
 
-            player = session.query(Player).filter_by(name=row["Player"]).first()
-
-            if player is None:
-                player = Player(name=row["Player"], position=row["Position"])
-                session.add(player)
-                session.flush()
-            else:
-                player.position = row["Position"]
-
-            # Convert the player's statistics
-            stats_data = {database_field: convert_value(database_field, row[csv_column])
-                for csv_column, database_field in COLUMN_MAPPING.items()}
-            stats_data["position"] = row["Position"]
-
-            validation_errors = validate_player_statistics(stats_data, row["Player"])
-
-            if validation_errors:
+            if validate_player_statistics(stats_data, row["player"]):
                 invalid_records += 1
                 continue
 
             valid_records += 1
 
-            # Check whether statistics already exist
             statistics = session.query(PlayerStatistics).filter_by(player_id=player.id, team_id=team.id, competition_id=competition.id, season_id=season.id).first()
 
             if statistics:
-                # Update existing statistics
                 for field, value in stats_data.items():
                     setattr(statistics, field, value)
-
             else:
-                # Create a new statistics record
-                statistics = PlayerStatistics(player_id=player.id, team_id=team.id, competition_id=competition.id, season_id=season.id, **stats_data)
+                session.add(PlayerStatistics(player_id=player.id, team_id=team.id, competition_id=competition.id, season_id=season.id, **stats_data))
 
-                session.add(statistics)
+        session.flush()
+        update_main_positions(session)
 
-    print("Player statistics imported successfully!")
-
-    # Verify the total number of records
-    with SessionLocal() as session:
+    with session_factory() as session:
         total_records = session.query(PlayerStatistics).count()
 
-    print(f"\nValidation summary:")
     print(f"Valid records: {valid_records}")
     print(f"Invalid records skipped: {invalid_records}")
-    print("Total statistics records:", total_records)
+    print(f"Total statistics records: {total_records}")
+
+    return valid_records, invalid_records
 
 
 if __name__ == "__main__":
-    import_player_statistics()
+    parser = argparse.ArgumentParser(description="Import player season statistics into the database.")
+    parser.add_argument("--file", type=Path, default=DATA_FILE)
+    parser.add_argument("--replace", action="store_true", help="delete all existing player data first")
+    args = parser.parse_args()
+
+    import_player_statistics(args.file, replace=args.replace)

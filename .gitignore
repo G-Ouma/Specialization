@@ -29,7 +29,9 @@ Football Scouting Intelligence/football_scouting_backup.dump
 Football Scouting Intelligence/PROJECT NOTES.docx
 Football Scouting Intelligence/~$*
 Football Scouting Intelligence/data/raw/
-Football Scouting Intelligence/data/processed/
+Football Scouting Intelligence/data/processed/*
+# StatsBomb Open Data season totals are shared with attribution (see the project README)
+!Football Scouting Intelligence/data/processed/statsbomb_player_seasons.csv
 
 # Sales Reporter local data
 Automation and Productivity/Sales Reporter/report_history.db

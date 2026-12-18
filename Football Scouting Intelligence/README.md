@@ -2,7 +2,9 @@
 
 A scouting analytics platform for identifying, evaluating, comparing and ranking football players from performance data. Scouts can search players, open scouting profiles, compare two players against positional peers and browse statistical leaderboards.
 
-The current dataset covers the **National Super League (NSL) 2025/26** season: 594 players across 20 teams.
+The dataset is built from [StatsBomb Open Data](https://github.com/statsbomb/open-data): 2,791 player seasons from the 2015/16 Premier League, La Liga, Serie A and Ligue 1, plus the 2023 Africa Cup of Nations. Data provided by StatsBomb.
+
+An earlier version used generated National Super League data as a placeholder; it has been replaced with real match data.
 
 ## Features
 
@@ -32,16 +34,33 @@ Football Scouting Intelligence/
 │   ├── database.py      # Engine, sessions and table creation
 │   ├── queries.py       # Search, comparison, percentile and leaderboard logic
 │   ├── schemas.py       # Pydantic response models
-│   ├── inspect_data.py  # Inspect and clean raw CSV datasets
-│   ├── import_data.py   # Import cleaned player statistics into PostgreSQL
+│   ├── statsbomb.py     # Build player season stats from StatsBomb events and lineups
+│   ├── import_data.py   # Import processed player season stats into PostgreSQL
 │   └── models/          # Player, Team, Competition, Season, PlayerStatistics
 ├── data/
-│   ├── raw/             # Source CSV exports
-│   └── processed/       # Cleaned datasets ready for import
+│   └── processed/       # statsbomb_player_seasons.csv, ready for import
 ├── frontend/            # index.html, style.css, script.js
 ├── tests/               # Model, query, import and API tests
 └── requirements.txt
 ```
+
+## Data pipeline
+
+The processed CSV is committed, so a fresh clone can import straight away. To rebuild it from StatsBomb (about 2 minutes, downloading around 1,500 matches):
+
+```powershell
+python -m app.statsbomb          # rebuild data/processed/statsbomb_player_seasons.csv
+python -m app.statsbomb --list   # see every competition StatsBomb offers
+```
+
+`app/statsbomb.py` downloads each match's events and lineups and adds them up per player, team, competition and season:
+
+- **Minutes** come from the lineups: the time in each position, period by period, including added time.
+- **Position** is the one the player spent the most minutes in, grouped into the app's seven positions.
+- **Counts** come from events: goals and shots (penalty shootouts excluded), assists and key passes (together, chances created), passes (throw-ins excluded), crosses, progressive passes (complete or not, moving at least 10 yards forward and ending in the opponents' half), dribbles, tackles, interceptions, clearances, blocks, aerial duels, ball recoveries and losses, fouls and cards.
+- **Rates** (pass accuracy and so on) and **per-90** figures are worked out from those totals.
+
+Only competitions where StatsBomb has every match are included (`DEFAULT_COMPETITIONS`). The 2015/16 Bundesliga, for example, has 34 of its 306 matches, which would skew rankings. If you publish analysis from this data, credit StatsBomb as the source.
 
 ## Data model
 
@@ -80,13 +99,13 @@ The project uses the shared virtual environment and `.env` file at the repositor
 
    This runs the Alembic migrations on `DATABASE_URL` and creates the test tables.
 
-5. Import the cleaned NSL dataset:
+5. Import the player data:
 
    ```powershell
    python -m app.import_data
    ```
 
-   Re-running the import updates existing statistics rather than duplicating them. To rebuild the cleaned CSV from the raw files, run `python -m app.inspect_data` first.
+   Re-running the import updates existing statistics rather than duplicating them. Add `--replace` to delete all existing player data first, for example to remove the old generated NSL data.
 
 6. Start the app:
 
