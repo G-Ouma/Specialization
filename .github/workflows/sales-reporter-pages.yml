@@ -20,17 +20,25 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Two jobs, as in GitHub's own Pages examples: the deploy job starts only once the upload has
+  # finished and is listed, and re-running a failed deploy reuses the same upload.
+  build:
+    name: Package landing page
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: Automation and Productivity/Sales Reporter/landing
+
   deploy:
     name: Publish landing page
+    needs: build
     runs-on: ubuntu-latest
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: Automation and Productivity/Sales Reporter/landing
       - id: deployment
         uses: actions/deploy-pages@v4
