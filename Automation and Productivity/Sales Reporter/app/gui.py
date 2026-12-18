@@ -1,9 +1,10 @@
 import logging
 import sys
+from datetime import datetime
 
 from dotenv import load_dotenv
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QMessageBox, QApplication, QMainWindow, QWidget, QHBoxLayout, QVBoxLayout, QLabel, QListWidget, QStackedWidget, QFrame, QComboBox, QScrollArea
+from PySide6.QtWidgets import QSystemTrayIcon, QMessageBox, QApplication, QMainWindow, QWidget, QHBoxLayout, QVBoxLayout, QLabel, QListWidget, QStackedWidget, QFrame, QComboBox, QScrollArea
 
 from app.config import load_config, needs_setup, save_config, set_aside_broken_config
 from app.errors import friendly_error
@@ -13,8 +14,12 @@ from app.pages.dashboard import DashboardPage
 from app.pages.email_settings import EmailSettingsPage
 from app.pages.report_history import ReportHistoryPage
 from app.pages.sales_data import SalesDataPage
+from app.scheduler import ReportScheduler, describe_next_send
 from app.setup_wizard import SetupWizard
 from app.theme import build_stylesheet, palette
+from app.tray import TrayIcon, app_icon
+
+BACKGROUND_FLAG = "--background"
 
 PAGE_NAMES = ["Dashboard", "Business Settings", "Sales Data", "Email Settings", "Report History"]
 
@@ -31,10 +36,13 @@ def scrollable(page):
 class SalesReporterWindow(QMainWindow):
     """The main window: a sidebar on the left and one page at a time on the right."""
 
-    def __init__(self):
+    def __init__(self, tray_available=None):
         super().__init__()
         self.setWindowTitle("Daily Sales Reporter")
+        self.setWindowIcon(app_icon())
         self.setMinimumSize(1000, 650)
+        self.quitting = False
+        self.tray_hint_shown = False
 
         self.dashboard_page = DashboardPage()
         self.business_settings_page = BusinessSettingsPage()
@@ -75,6 +83,70 @@ class SalesReporterWindow(QMainWindow):
 
         self.apply_theme(theme)
         self.dashboard_page.refresh()
+
+        if tray_available is None:
+            tray_available = QSystemTrayIcon.isSystemTrayAvailable()
+        self.tray = self.create_tray() if tray_available else None
+        self.email_settings_page.settings_saved.connect(self.update_schedule_status)
+
+        self.scheduler = ReportScheduler(self)
+        self.scheduler.sending.connect(self.scheduled_report_sending)
+        self.scheduler.report_sent.connect(self.scheduled_report_sent)
+        self.scheduler.report_failed.connect(self.scheduled_report_failed)
+        self.scheduler.timer.timeout.connect(self.update_schedule_status)
+        self.update_schedule_status()
+
+    def create_tray(self):
+        tray = TrayIcon(self)
+        tray.open_requested.connect(self.show_from_tray)
+        tray.send_requested.connect(self.send_from_tray)
+        tray.quit_requested.connect(self.quit_from_tray)
+        tray.show()
+        return tray
+
+    def schedule_enabled(self):
+        try:
+            return bool(load_config().get("schedule_enabled"))
+        except Exception:
+            return False
+
+    def update_schedule_status(self, text=None):
+        if text is None:
+            try:
+                text = describe_next_send(load_config(), datetime.now())
+            except Exception:
+                return
+        if self.tray is not None:
+            self.tray.set_status(text)
+
+    def scheduled_report_sending(self):
+        self.update_schedule_status("Sending today's report...")
+
+    def scheduled_report_sent(self, recipients):
+        self.report_history_page.refresh()
+        self.update_schedule_status()
+        if self.tray is not None:
+            self.tray.notify("Daily report sent", f"Sent to {', '.join(recipients)}.")
+
+    def scheduled_report_failed(self, message):
+        self.report_history_page.refresh()
+        self.update_schedule_status(f"Daily report not sent. {message}")
+        if self.tray is not None:
+            self.tray.notify("Daily report not sent", message, error=True)
+
+    def show_from_tray(self):
+        self.showNormal()
+        self.raise_()
+        self.activateWindow()
+
+    def send_from_tray(self):
+        self.show_from_tray()
+        self.navigation.setCurrentRow(PAGE_NAMES.index("Dashboard"))
+        self.dashboard_page.send_report()
+
+    def quit_from_tray(self):
+        self.quitting = True
+        self.close()
 
     def create_sidebar(self):
         # Colours live in the theme stylesheet (QWidget#sidebar, QComboBox#themeSelector). A plain
@@ -127,11 +199,26 @@ class SalesReporterWindow(QMainWindow):
         self.dashboard_page.apply_theme(palette(theme))
 
     def closeEvent(self, event):
+        # With the daily report on, closing the window only hides it so the report can still go out.
+        if self.tray is not None and not self.quitting and self.schedule_enabled():
+            event.ignore()
+            self.hide()
+            if not self.tray_hint_shown:
+                self.tray_hint_shown = True
+                self.tray.notify("Still running", "Sales Reporter keeps running in the tray to send your daily report. Right-click the icon and choose Quit to stop it.")
+            return
+
+        self.scheduler.stop()
         # Let a send or connection test finish so Qt doesn't destroy a running thread.
-        for task in (self.dashboard_page.send_task, self.email_settings_page.test_task):
+        for task in (self.dashboard_page.send_task, self.email_settings_page.test_task, self.scheduler.task):
             if task is not None and task.isRunning():
                 task.wait()
+        if self.tray is not None:
+            self.tray.hide()
         super().closeEvent(event)
+        if self.tray is not None:
+            # The app is set not to quit when its window closes (it may be hiding in the tray), so quit here.
+            QApplication.quit()
 
 
 def show_unexpected_error(error_type, error, traceback):
@@ -140,6 +227,11 @@ def show_unexpected_error(error_type, error, traceback):
     sys.__excepthook__(error_type, error, traceback)
     if QApplication.instance() is not None:
         QMessageBox.warning(None, "Daily Sales Reporter", friendly_error(error, "finish that"))
+
+
+def starts_hidden(args, window, unmatched_fields=()):
+    """Started at sign-in with --background: stay in the tray unless there's a reason to show the window."""
+    return BACKGROUND_FLAG in args and window.tray is not None and window.schedule_enabled() and not unmatched_fields
 
 
 def run_app():
@@ -168,7 +260,11 @@ def run_app():
             unmatched_fields = wizard.unmatched_fields
 
     window = SalesReporterWindow()
-    window.show()
+    app.setWindowIcon(app_icon())
+    app.setQuitOnLastWindowClosed(window.tray is None)
+    window.scheduler.start()
+    if not starts_hidden(sys.argv[1:], window, unmatched_fields):
+        window.show()
     if unmatched_fields:
         window.settings_changed(unmatched_fields)
     sys.exit(app.exec())
