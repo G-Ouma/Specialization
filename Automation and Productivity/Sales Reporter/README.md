@@ -71,6 +71,7 @@ Then, on the **Email Settings** page, tick **Send a morning email automatically 
 - **To-do List**: add tasks, tick them off as you go, and **Clear Completed** when you like. Open tasks go out with the morning email if you chose To-do list or Both. **Email To-do List Now** sends them straight away. If the list is empty, no to-do email is sent.
 - **Report History**: every report, newest first. Filter by Sent or Failed, hover over a failure to see why, and double-click to see the email as it was sent.
 - **Licence**: shows the trial days left. To buy, pay and you'll receive a key (starting `SR1-`). Paste it here and click **Activate**.
+- **Help**: the app's version and licence, how to get support, a quick-start list, and buttons that open the log and data folders.
 
 What the emailed report looks like:
 
@@ -103,7 +104,7 @@ Keep product names consistent across rows. Quantities for the same product are a
 
 ## Your data and privacy
 
-Settings, report history and the log live in your Windows user's app-data folder, `C:\Users\<you>\AppData\Local\SalesReporter`. The **Open Data Folder** link on Business Settings opens it.
+Settings, report history and the log live in your Windows user's app-data folder, `C:\Users\<you>\AppData\Local\SalesReporter`. The **Open Data Folder** link on Business Settings, or the button on the Help page, opens it. Copy that folder to back everything up.
 
 - `config.json`: your settings (no passwords).
 - `report_history.db`: every report (SQLite).
@@ -160,7 +161,8 @@ Set `SALES_REPORTER_DATA_DIR` to keep settings and history in another folder, fo
 | Path | What's there |
 |---|---|
 | `app/gui.py` | Main window, sidebar, tray and start-up (`run_app`) |
-| `app/pages/` | One file per page: dashboard, business, sales data, email settings, report history, to-do list, licence |
+| `app/pages/` | One file per page: dashboard, business, sales data, email settings, report history, to-do list, licence, help |
+| `app/support.py` | Your support phone, email and website, shown on the Help and Licence pages. Fill these in before selling. |
 | `app/reporting.py` | Reads the sales file and calculates the figures and low-stock list |
 | `app/report_job.py` | Builds and sends the report (used by the app, the scheduler and `main.py`) |
 | `app/scheduler.py`, `app/daily_job.py`, `app/tray.py` | The daily schedule, what the morning email holds, and the tray icon |

@@ -35,7 +35,7 @@ def test_window_initializes(app):
 def test_navigation_contains_all_sections(app):
     window = SalesReporterWindow()
     assert [window.navigation.item(i).text() for i in range(window.navigation.count())] == [
-        "Dashboard", "Business Settings", "Sales Data", "Email Settings", "Report History", "To-do List", "Licence"
+        "Dashboard", "Business Settings", "Sales Data", "Email Settings", "Report History", "To-do List", "Licence", "Help"
     ]
     window.close()
 
