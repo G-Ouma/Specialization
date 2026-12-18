@@ -2,6 +2,7 @@ from PySide6.QtCore import Signal
 from PySide6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPlainTextEdit, QPushButton
 
 from app.licence import LicenceError, TRIAL_DAYS, activate, licence_status
+from app.support import contact_lines
 from app.theme import page_heading, set_tone
 
 # Shown to people who need a key. Change it to say how customers pay you (M-Pesa till, phone, email).
@@ -32,6 +33,9 @@ class LicencePage(QWidget):
         how_to_buy = QLabel(HOW_TO_BUY)
         how_to_buy.setWordWrap(True)
         layout.addWidget(how_to_buy)
+        self.contact_label = QLabel("To buy: " + " · ".join(contact_lines()))
+        self.contact_label.setWordWrap(True)
+        layout.addWidget(self.contact_label)
 
         layout.addWidget(QLabel("Licence key"))
         self.key_input = QPlainTextEdit()

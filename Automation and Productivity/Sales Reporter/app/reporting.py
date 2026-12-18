@@ -143,6 +143,16 @@ def guess_date_column(columns, exclude=()):
     return next((column for column in columns if "date" in str(column).lower() and column not in exclude), "")
 
 
+def date_column_warning(config, period):
+    """Why a dated period (Yesterday, Today...) will show every sale instead, or "" when it won't."""
+    if config.get("date_column") or not period or period == ALL_DATA:
+        return ""
+    return (
+        f"Your sales file has no date column chosen, so \"{period}\" will cover every sale in the file. "
+        "Choose the sale date column on the Sales Data page."
+    )
+
+
 def load_sales_data(file_path, column_mapping=None, date_column=None):
     df = read_sales_file(file_path)
     column_mapping = column_mapping or {column: column for column in REQUIRED_COLUMNS}

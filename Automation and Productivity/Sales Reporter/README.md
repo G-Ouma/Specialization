@@ -41,7 +41,7 @@ It suits owners who manage a shop remotely, managers who report to an owner, and
 
 ## Install
 
-1. Download `SalesReporter-Setup-<version>.exe` (see [Build the Windows installer](#build-the-windows-installer) for where builds come from).
+1. Download [SalesReporter-Setup.exe](https://github.com/G-Ouma/Specialization/releases/latest/download/SalesReporter-Setup.exe) from the latest [release](https://github.com/G-Ouma/Specialization/releases/latest).
 2. Run it. It installs for your Windows user without needing an administrator. If Windows shows "Windows protected your PC", click **More info**, then **Run anyway** (the installer isn't code-signed yet).
 3. Accept the licence agreement, and leave **Start in the system tray when I sign in** ticked if you want the daily report to send automatically.
 4. Open **Daily Sales Reporter** from the Start menu.
@@ -57,10 +57,18 @@ The setup wizard opens on first launch and takes about ten minutes:
 1. **Business**: your business name and currency (KES, USD, EUR, GBP, TZS, UGX or ZAR).
 2. **Sales file**: choose your Excel or CSV file. The wizard matches its columns to the fields the report needs, and you pick any it couldn't match.
 3. **Email**: the address to send from, who receives the report, and an App Password.
+4. **Morning email**: switch on the automatic daily email, choose what to send (Sales report, To-do list or Both), and pick a time. The wizard warns you if your sales file has no date column.
 
-**Gmail App Password:** turn on 2-Step Verification for the Google account, then create an App Password at [myaccount.google.com/apppasswords](https://myaccount.google.com/apppasswords) and paste it into the app. Other email providers work too if they offer SMTP (STARTTLS or SSL).
+**Gmail App Password:** Gmail won't accept your normal password from an app. The Help page, the setup wizard and the **Step-by-step guide** link on Email Settings walk you through it:
 
-Then, on the **Email Settings** page, tick **Send a morning email automatically every day**, choose what to **Send** (Sales report, To-do list or Both, and if Both, one email or two), pick a time and save:
+1. Sign in to the Gmail account the reports will be sent from.
+2. Turn on **2-Step Verification** at [myaccount.google.com/security](https://myaccount.google.com/security). App Passwords only appear once it's on.
+3. Open [myaccount.google.com/apppasswords](https://myaccount.google.com/apppasswords), type a name such as *Sales Reporter* and click **Create**.
+4. Copy the 16-letter password Google shows, paste it into **App Password** on Email Settings, save, then click **Test Connection**.
+
+Changing your Google password cancels App Passwords, so create a new one afterwards. Work or school accounts may have them blocked by an administrator. Other email providers work too if they offer SMTP (STARTTLS or SSL).
+
+You can change the morning email later on the **Email Settings** page: tick **Send a morning email automatically every day**, choose what to **Send** (Sales report, To-do list or Both, and if Both, one email or two), pick a time and save:
 
 ![Daily report settings](screenshots/email-schedule-light.png)
 
@@ -71,6 +79,7 @@ Then, on the **Email Settings** page, tick **Send a morning email automatically 
 - **To-do List**: add tasks, tick them off as you go, and **Clear Completed** when you like. Open tasks go out with the morning email if you chose To-do list or Both. **Email To-do List Now** sends them straight away. If the list is empty, no to-do email is sent.
 - **Report History**: every report, newest first. Filter by Sent or Failed, hover over a failure to see why, and double-click to see the email as it was sent.
 - **Licence**: shows the trial days left. To buy, pay and you'll receive a key (starting `SR1-`). Paste it here and click **Activate**.
+- **Help**: the app's version and licence, how to get support, a quick-start list, and buttons that open the log and data folders.
 
 What the emailed report looks like:
 
@@ -103,7 +112,7 @@ Keep product names consistent across rows. Quantities for the same product are a
 
 ## Your data and privacy
 
-Settings, report history and the log live in your Windows user's app-data folder, `C:\Users\<you>\AppData\Local\SalesReporter`. The **Open Data Folder** link on Business Settings opens it.
+Settings, report history and the log live in your Windows user's app-data folder, `C:\Users\<you>\AppData\Local\SalesReporter`. The **Open Data Folder** link on Business Settings, or the button on the Help page, opens it. Copy that folder to back everything up.
 
 - `config.json`: your settings (no passwords).
 - `report_history.db`: every report (SQLite).
@@ -160,7 +169,8 @@ Set `SALES_REPORTER_DATA_DIR` to keep settings and history in another folder, fo
 | Path | What's there |
 |---|---|
 | `app/gui.py` | Main window, sidebar, tray and start-up (`run_app`) |
-| `app/pages/` | One file per page: dashboard, business, sales data, email settings, report history, to-do list, licence |
+| `app/pages/` | One file per page: dashboard, business, sales data, email settings, report history, to-do list, licence, help |
+| `app/support.py` | Your support phone, email and website, shown on the Help and Licence pages. Fill these in before selling. |
 | `app/reporting.py` | Reads the sales file and calculates the figures and low-stock list |
 | `app/report_job.py` | Builds and sends the report (used by the app, the scheduler and `main.py`) |
 | `app/scheduler.py`, `app/daily_job.py`, `app/tray.py` | The daily schedule, what the morning email holds, and the tray icon |
@@ -196,6 +206,18 @@ Release checklist:
 1. Licensing is set up (below) and `app/licence_public_key.pem` is committed. Otherwise the build warns that licensing is off.
 2. `__version__` in `app/version.py` is bumped. Upgrades install over the old version.
 3. Test the installer on a clean Windows PC before sending it out.
+4. Tag the release and push the tag. The tag's number must match `__version__`:
+
+   ```
+   git tag sales-reporter-v1.0.0
+   git push origin sales-reporter-v1.0.0
+   ```
+
+   The workflow builds the installer and publishes a GitHub Release with `SalesReporter-Setup.exe` attached. The landing page and the Install link above always point at the newest release.
+
+### Landing page
+
+`landing/index.html` is the product's web page. The **Sales Reporter landing page** workflow publishes it to GitHub Pages whenever it changes on `main`, at `https://g-ouma.github.io/Specialization/`. One-time setup: in the repository's **Settings > Pages**, set **Source** to **GitHub Actions**. Fill in `SITE.phone` and `SITE.email` near the bottom of the file before you start selling.
 
 ### Licence keys (seller)
 

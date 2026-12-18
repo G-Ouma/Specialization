@@ -13,6 +13,7 @@ from app.logs import log_unhandled, setup_logging
 from app.pages.business_settings import BusinessSettingsPage
 from app.pages.dashboard import DashboardPage
 from app.pages.email_settings import EmailSettingsPage
+from app.pages.help_page import HelpPage
 from app.pages.licence_page import LicencePage
 from app.pages.todo_page import TodoPage
 from app.pages.report_history import ReportHistoryPage
@@ -29,9 +30,9 @@ NAV_ICON_SIZE = 20
 
 SIDEBAR_WIDTH = 210
 SIDEBAR_COLLAPSED_WIDTH = 64
-PAGE_ICONS = ["nav-dashboard.svg", "nav-business.svg", "nav-sales.svg", "nav-email.svg", "nav-history.svg", "nav-todo.svg", "nav-licence.svg"]
+PAGE_ICONS = ["nav-dashboard.svg", "nav-business.svg", "nav-sales.svg", "nav-email.svg", "nav-history.svg", "nav-todo.svg", "nav-licence.svg", "nav-help.svg"]
 
-PAGE_NAMES = ["Dashboard", "Business Settings", "Sales Data", "Email Settings", "Report History", "To-do List", "Licence"]
+PAGE_NAMES = ["Dashboard", "Business Settings", "Sales Data", "Email Settings", "Report History", "To-do List", "Licence", "Help"]
 
 
 def scrollable(page):
@@ -85,15 +86,17 @@ class SalesReporterWindow(QMainWindow):
         self.report_history_page = ReportHistoryPage()
         self.todo_page = TodoPage()
         self.licence_page = LicencePage()
+        self.help_page = HelpPage()
 
         self.business_settings_page.settings_saved.connect(self.dashboard_page.refresh)
         self.business_settings_page.settings_saved.connect(self.email_settings_page.refresh_sender_name_placeholder)
         self.sales_data_page.settings_saved.connect(self.dashboard_page.refresh)
         self.dashboard_page.report_finished.connect(self.report_history_page.refresh)
         self.business_settings_page.setup_requested.connect(self.run_setup_wizard)
+        self.email_settings_page.app_password_help_requested.connect(self.show_app_password_guide)
 
         self.pages = QStackedWidget()
-        for page in (scrollable(self.dashboard_page), self.business_settings_page, scrollable(self.sales_data_page), scrollable(self.email_settings_page), self.report_history_page, self.todo_page, scrollable(self.licence_page)):
+        for page in (scrollable(self.dashboard_page), self.business_settings_page, scrollable(self.sales_data_page), scrollable(self.email_settings_page), self.report_history_page, self.todo_page, scrollable(self.licence_page), scrollable(self.help_page)):
             self.pages.addWidget(page)
 
         self.navigation = QListWidget()
@@ -141,6 +144,12 @@ class SalesReporterWindow(QMainWindow):
         self.scheduler.report_failed.connect(self.scheduled_report_failed)
         self.scheduler.timer.timeout.connect(self.update_schedule_status)
         self.update_schedule_status()
+
+    def show_app_password_guide(self):
+        """Open Help, scrolled to the Gmail App Password steps."""
+        self.navigation.setCurrentRow(PAGE_NAMES.index("Help"))
+        help_area = self.pages.widget(PAGE_NAMES.index("Help"))
+        help_area.ensureWidgetVisible(self.help_page.app_password_section, 0, 40)
 
     def show_licence_page(self):
         self.navigation.setCurrentRow(PAGE_NAMES.index("Licence"))
@@ -298,6 +307,10 @@ class SalesReporterWindow(QMainWindow):
     def page_shown(self, index):
         if self.pages.widget(index) is self.report_history_page:
             self.report_history_page.refresh()
+        elif index == PAGE_NAMES.index("Help"):
+            self.help_page.refresh()
+        elif index == PAGE_NAMES.index("Email Settings"):
+            self.email_settings_page.refresh_date_warning()  # the date column may have changed on Sales Data
 
     def change_theme(self, theme):
         config = load_config()

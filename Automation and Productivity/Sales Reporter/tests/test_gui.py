@@ -35,7 +35,7 @@ def test_window_initializes(app):
 def test_navigation_contains_all_sections(app):
     window = SalesReporterWindow()
     assert [window.navigation.item(i).text() for i in range(window.navigation.count())] == [
-        "Dashboard", "Business Settings", "Sales Data", "Email Settings", "Report History", "To-do List", "Licence"
+        "Dashboard", "Business Settings", "Sales Data", "Email Settings", "Report History", "To-do List", "Licence", "Help"
     ]
     window.close()
 
@@ -146,7 +146,7 @@ def test_save_sales_data_persists_column_mapping(app, tmp_path):
     saved = config.load_config()
     assert saved["sales_file"] == str(csv_path)
     assert saved["column_mapping"] == CUSTOM_MAPPING
-    assert window.sales_data_page.sales_file_status.text() == "Sales data settings saved successfully."
+    assert window.sales_data_page.sales_file_status.text().startswith("Sales data settings saved successfully. No sale date column is chosen")
     assert window.dashboard_page.metric_labels["revenue"].text() == "KES 680.00"
     assert window.dashboard_page.metric_labels["top_item"].text() == "Unga"
     window.close()
@@ -362,7 +362,7 @@ def test_sales_data_accepts_xlsx_file(app, tmp_path):
 
     window.sales_data_page.save_sales_file()
 
-    assert window.sales_data_page.sales_file_status.text() == "Sales data settings saved successfully."
+    assert window.sales_data_page.sales_file_status.text().startswith("Sales data settings saved successfully. No sale date column is chosen")
     assert config.load_config()["sales_file"] == str(xlsx_path)
     assert window.dashboard_page.metric_labels["revenue"].text() == "KES 680.00"
     window.close()
@@ -552,4 +552,21 @@ def test_page_icons_line_up_under_the_hamburger(app, collapsed):
         icon_strip = item_rect.translated(top_left - item_rect.topLeft())
         icon_strip.setWidth(min(icon_strip.width(), 40))  # the icon, not the page name
         assert abs(white_columns_centre(image, icon_strip.adjusted(0, 4, 0, -4)) - toggle_centre) <= 1, row
+    window.close()
+
+
+def test_saving_without_a_date_column_suggests_a_likely_one(app, tmp_path):
+    csv_path = tmp_path / "dated_sales.csv"
+    csv_path.write_text(CUSTOM_CSV.replace("Reorder At\n", "Reorder At,Sale Date\n", 1).replace("10\n", "10,2026-12-17\n"), encoding="utf-8")
+    window = SalesReporterWindow(tray_available=False)
+    window.sales_data_page.sales_file_input.setText(str(csv_path))
+    window.sales_data_page.load_column_options(str(csv_path))
+    select_mapping(window, CUSTOM_MAPPING)
+    window.sales_data_page.date_selector.setCurrentIndex(0)  # "no date column"
+
+    window.sales_data_page.save_sales_file()
+
+    status = window.sales_data_page.sales_file_status.text()
+    assert "cover every sale" in status
+    assert "\"Sale Date\" looks like it holds dates" in status
     window.close()
