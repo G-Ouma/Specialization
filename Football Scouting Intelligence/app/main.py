@@ -3,7 +3,7 @@ from fastapi import FastAPI, HTTPException, Depends, Query
 from app.database import SessionLocal
 
 from app.queries import search_players, count_players, get_dashboard_stats, get_player_profile, get_competitions
-from app.queries import compare_players
+from app.queries import compare_players, suggest_players
 from app.queries import get_player_leaderboard
 from app.queries import calculate_player_percentiles, is_qualified, DEFAULT_MINIMUM_MINUTES
 
@@ -157,6 +157,12 @@ def player_leaderboard(
 
     except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error))
+
+
+@app.get("/players/suggest")
+def player_suggestions(q: str = "", limit: int = Query(default=8, ge=1, le=20), session_factory=Depends(get_session_factory)):
+    """Player names for a type-ahead box. Accents and case are ignored."""
+    return suggest_players(q, limit=limit, session_factory=session_factory)
 
 
 @app.get("/players/{player_name}/report")

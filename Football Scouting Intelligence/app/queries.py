@@ -505,3 +505,39 @@ def get_player_profile(player_name, session_factory=SessionLocal):
             "positional_ranking": positional_ranking,
             "statistics": statistics
         }
+
+
+def suggest_players(query, limit=8, session_factory=SessionLocal):
+    """Names for a type-ahead box: names starting with the text first, then other matches, most minutes first."""
+    key = search_key(query or "")
+    if len(key) < 2:
+        return []
+
+    with session_factory() as session:
+        rows = (
+            player_rows(session)
+            .filter(Player.search_name.contains(key, autoescape=True))
+            .order_by(
+                Player.search_name.startswith(key, autoescape=True).desc(),
+                PlayerStatistics.estimated_minutes.desc().nullslast(),
+                Player.name.asc(),
+            )
+            .limit(limit * 3)
+            .all()
+        )
+
+        suggestions, seen = [], set()
+        for player, statistics, team, competition, season in rows:
+            if player.id in seen:
+                continue
+            seen.add(player.id)
+            suggestions.append({
+                "name": player.name,
+                "position": statistics.position or player.position,
+                "team": team.name,
+                "competition": competition.name,
+                "season": season.name,
+            })
+            if len(suggestions) == limit:
+                break
+        return suggestions
