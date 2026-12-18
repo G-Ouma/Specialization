@@ -225,7 +225,7 @@ On the Email Settings page, tick **Send the report automatically every day**, pi
 - The app sends the report while it is open or sitting in the system tray. With the daily report on, closing the window keeps the app in the tray. Click the tray icon to open it again, or right-click it for **Send Report Now** and **Quit**.
 - If the computer was off or asleep at the chosen time, the report goes out as soon as the app is running again that day. It is sent once a day at most.
 - If a send fails (for example no internet), the app tries again every 30 minutes, three tries a day at most, and shows a tray notification each time. Every try appears in Report History and the log file.
-- Start the app with `python -m app.gui --background` to go straight to the tray, for example from a Windows sign-in shortcut. The installer will set this up.
+- Start the app with `python -m app.gui --background` to go straight to the tray, for example from a Windows sign-in shortcut. The Windows installer sets this up for you (see below).
 
 ## Free trial and licence keys
 
@@ -252,6 +252,29 @@ python tools/licence_admin.py make --customer "Oludhe Retail" --until 2027-12-31
 Send them the printed key. Each key is also logged in `keys_issued.csv` next to the private key. To change the "how to buy" wording on the Licence page, edit `HOW_TO_BUY` in `app/pages/licence_page.py`.
 
 Limits worth knowing: a key isn't tied to one PC, and a determined user could reset the trial by clearing both `config.json` and the saved credential. That's a fair trade for no server and no internet requirement.
+
+## Build the Windows installer
+
+The app ships as a normal Windows installer (`SalesReporter-Setup-<version>.exe`) built with PyInstaller and Inno Setup. It installs for the current user without needing an administrator, shows the licence agreement (`packaging/EULA.txt`), adds a Start menu entry, and by default starts the app in the tray at sign-in so the daily report goes out. Uninstalling keeps the customer's settings and history in `AppData\Local\SalesReporter`.
+
+**Easiest: let GitHub build it.** Every PR that touches the app, and every push to `main`, runs the "Sales Reporter installer" workflow on Windows, checks the built app starts, and attaches the installer to the run. Open the run in the **Actions** tab and download **SalesReporter-Setup** under Artifacts. You can also start it by hand there with **Run workflow**.
+
+**On your own PC:** install [Inno Setup 6](https://jrsoftware.org/isdl.php), then from the `Sales Reporter` folder in PowerShell:
+
+```powershell
+pip install -r requirements.txt
+.\packaging\build_windows.ps1
+```
+
+The installer appears in `installer_output\`. For a release:
+
+1. Run `python tools/licence_admin.py init` once and commit `app/licence_public_key.pem`, or the build has licensing switched off (the build prints a warning).
+2. Bump `__version__` in `app/version.py`. The installer reads it, and upgrades install over the old version.
+3. Test the installer on a clean Windows PC or VM before sending it to customers.
+
+Only one copy of the app runs at a time: opening it again (for example from the Start menu while it is in the tray) brings up the running copy instead of starting a second one, so the daily report is never sent twice.
+
+Windows SmartScreen may warn about an unsigned installer from a new publisher ("Windows protected your PC" > More info > Run anyway). A code-signing certificate removes that warning; it's worth buying once you have paying customers.
 
 ## Running the tests
 

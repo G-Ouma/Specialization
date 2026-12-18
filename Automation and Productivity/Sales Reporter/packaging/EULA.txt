@@ -1,0 +1,39 @@
+DAILY SALES REPORTER - END USER LICENCE AGREEMENT
+
+Please read this agreement before installing. By installing or using Daily Sales Reporter
+("the Software") you agree to these terms. If you do not agree, do not install it.
+
+1. LICENCE
+You may install and use the Software for your own business. A free trial lasts 14 days from
+first use. After that, sending reports needs a valid licence key bought from the developer.
+Each key is for one business and works until the end date shown in the app.
+
+2. WHAT YOU MAY NOT DO
+You may not sell, rent, share or publish licence keys; remove or get around the trial or
+licence checks; or copy, modify or reverse-engineer the Software except where the law
+allows it.
+
+3. YOUR DATA
+The Software runs on your computer. Your sales files, settings and report history stay on
+your computer and are not sent to the developer. Reports are emailed only to the addresses
+you enter, through the email account you set up. Your email password is kept in Windows'
+own credential store. You are responsible for backing up your own data.
+
+4. ACCURACY
+The Software calculates figures from the files you give it. Check important figures
+before relying on them for tax, accounting or legal purposes.
+
+5. NO WARRANTY
+The Software is provided "as is", without any warranty, to the fullest extent the law allows.
+
+6. LIMIT OF LIABILITY
+To the fullest extent the law allows, the developer is not liable for lost profits, lost data
+or indirect losses from using the Software. In any case, the developer's total liability is
+limited to the amount you paid for your current licence.
+
+7. ENDING THIS AGREEMENT
+This licence ends automatically if you break these terms. You may end it at any time by
+uninstalling the Software.
+
+8. LAW
+This agreement is governed by the laws of Kenya.

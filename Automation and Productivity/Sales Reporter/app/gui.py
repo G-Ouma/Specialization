@@ -17,6 +17,8 @@ from app.pages.report_history import ReportHistoryPage
 from app.pages.sales_data import SalesDataPage
 from app.scheduler import ReportScheduler, describe_next_send
 from app.setup_wizard import SetupWizard
+from app.single_instance import SingleInstance
+from app.version import __version__
 from app.theme import build_stylesheet, palette
 from app.tray import TrayIcon, app_icon
 
@@ -254,11 +256,27 @@ def starts_hidden(args, window, unmatched_fields=()):
     return BACKGROUND_FLAG in args and window.tray is not None and window.schedule_enabled() and not unmatched_fields
 
 
+def set_windows_app_id():
+    """Group the window, tray notifications and taskbar button under the app's own icon on Windows."""
+    if sys.platform == "win32":
+        import ctypes
+
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("SalesReporter.DailySalesReporter")
+
+
 def run_app():
     load_dotenv()
     setup_logging()
-    logging.getLogger(__name__).info("App started")
+    set_windows_app_id()
     app = QApplication(sys.argv)
+    app.setApplicationName("Daily Sales Reporter")
+    app.setApplicationVersion(__version__)
+
+    single_instance = SingleInstance()
+    if not single_instance.claim():
+        logging.getLogger(__name__).info("Already running: asked the open copy to show itself")
+        return
+    logging.getLogger(__name__).info("App started (version %s)", __version__)
     sys.excepthook = show_unexpected_error
 
     broken_settings = set_aside_broken_config()
@@ -282,6 +300,7 @@ def run_app():
     window = SalesReporterWindow()
     app.setWindowIcon(app_icon())
     app.setQuitOnLastWindowClosed(window.tray is None)
+    single_instance.show_requested.connect(window.show_from_tray)
     window.scheduler.start()
     if not starts_hidden(sys.argv[1:], window, unmatched_fields):
         window.show()
