@@ -8,6 +8,8 @@ An earlier version used generated National Super League data as a placeholder; i
 
 ## Features
 
+- **Manager home:** the first screen asks "What does your team need?" (more goals, more chances, win the ball back, stop goals), or lets a manager tap a position on a pitch. Results are cards in plain words: a one-line headline, season facts ("Scores every 135 minutes") and ratings as dots out of 10. The technical views live under **Advanced tools**. The wording comes from `app/plain_language.py`.
+
 - **Dashboard:** headline figures such as total players, top scorer and positions covered.
 - **Find a Player:** name a squad gap (goal-scoring forward, creative attacker, ball-winning midfielder or defensive centre back) and get candidates from every league, scored on the stats that matter for the role. Filter to one league, leave a league out (for example your own), or filter by nationality.
 - **Player discovery:** search by name and position, filter by minimum goals and assists, with pagination.

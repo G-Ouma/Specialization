@@ -171,6 +171,7 @@ def scouting_search(
     season: str | None = None,
     exclude_competition: str | None = None,
     nationality: str | None = None,
+    position: str | None = None,
     minimum_minutes: int = Query(default=SCOUTING_MINIMUM_MINUTES, ge=0),
     limit: int = Query(default=20, ge=1, le=100),
     session_factory=Depends(get_session_factory)
@@ -179,7 +180,7 @@ def scouting_search(
     try:
         return find_candidates(
             role, competition=competition, season=season, exclude_competition=exclude_competition,
-            nationality=nationality, minimum_minutes=minimum_minutes, limit=limit, session_factory=session_factory
+            nationality=nationality, position=position, minimum_minutes=minimum_minutes, limit=limit, session_factory=session_factory
         )
     except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error))

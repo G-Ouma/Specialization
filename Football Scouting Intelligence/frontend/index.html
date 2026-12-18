@@ -13,15 +13,12 @@
         <div class="header-content">
             <div>
                 <h1>Football Scouting Intelligence</h1>
-                <p>Discover players. Analyse performance. Make informed decisions.</p>
+                <p>Find the player your squad is missing, in plain words.</p>
             </div>
 
-            <nav>
-                <a href="#dashboard">Dashboard</a>
-                <a href="#discovery">Player Discovery</a>
-                <a href="#find-player">Find a Player</a>
-                <a href="#comparison">Comparison</a>
-                <a href="#leaderboard">Leaderboard</a>
+            <nav aria-label="Main">
+                <a href="#home" data-view-link="home">Find a player</a>
+                <a href="#advanced" data-view-link="advanced">Advanced tools</a>
             </nav>
 
             <button id="theme-toggle" type="button" aria-label="Switch between light and dark theme">Dark mode</button>
@@ -29,6 +26,96 @@
     </header>
 
     <main>
+        <div id="home-view" class="view">
+            <section class="home-step">
+                <p class="eyebrow">Step 1</p>
+                <h2 class="home-title">What does your team need?</h2>
+
+                <div class="mode-switch" role="group" aria-label="How to choose">
+                    <button type="button" class="mode-button" data-mode="needs" aria-pressed="true">Choose by need</button>
+                    <button type="button" class="mode-button" data-mode="pitch" aria-pressed="false">Pick on the pitch</button>
+                </div>
+
+                <div id="need-panel" class="need-grid">
+                    <button type="button" class="need-card" data-role="goalscorer" aria-pressed="true">
+                        <span class="need-name">More goals</span>
+                        <span class="need-hint">A finisher who turns chances into goals</span>
+                    </button>
+                    <button type="button" class="need-card" data-role="creator" aria-pressed="false">
+                        <span class="need-name">More chances</span>
+                        <span class="need-hint">Someone who sets up team-mates</span>
+                    </button>
+                    <button type="button" class="need-card" data-role="ball_winner" aria-pressed="false">
+                        <span class="need-name">Win the ball back</span>
+                        <span class="need-hint">A midfielder who breaks up play</span>
+                    </button>
+                    <button type="button" class="need-card" data-role="centre_back" aria-pressed="false">
+                        <span class="need-name">Stop goals</span>
+                        <span class="need-hint">A centre-back who wins duels</span>
+                    </button>
+                </div>
+
+                <div id="pitch-panel" class="pitch-panel" hidden>
+                    <div class="pitch" aria-label="Tap the position you want to strengthen">
+                        <span class="pitch-line pitch-halfway" aria-hidden="true"></span>
+                        <span class="pitch-line pitch-circle" aria-hidden="true"></span>
+                        <span class="pitch-line pitch-box pitch-box-top" aria-hidden="true"></span>
+                        <span class="pitch-line pitch-box pitch-box-bottom" aria-hidden="true"></span>
+                        <button type="button" class="pitch-spot" style="left: 50%; top: 14%" data-role="goalscorer" data-position="Striker" data-label="Striker">ST</button>
+                        <button type="button" class="pitch-spot" style="left: 18%; top: 24%" data-role="creator" data-position="Winger" data-label="Winger">LW</button>
+                        <button type="button" class="pitch-spot" style="left: 82%; top: 24%" data-role="creator" data-position="Winger" data-label="Winger">RW</button>
+                        <button type="button" class="pitch-spot" style="left: 30%; top: 46%" data-role="creator" data-position="Midfielder" data-label="Central midfielder">CM</button>
+                        <button type="button" class="pitch-spot" style="left: 70%; top: 46%" data-role="creator" data-position="Midfielder" data-label="Central midfielder">CM</button>
+                        <button type="button" class="pitch-spot" style="left: 50%; top: 58%" data-role="ball_winner" data-position="Midfielder" data-label="Defensive midfielder">DM</button>
+                        <button type="button" class="pitch-spot" style="left: 15%; top: 70%" data-label="Full-back">LB</button>
+                        <button type="button" class="pitch-spot" style="left: 37%; top: 76%" data-role="centre_back" data-position="Centre Back" data-label="Centre-back">CB</button>
+                        <button type="button" class="pitch-spot" style="left: 63%; top: 76%" data-role="centre_back" data-position="Centre Back" data-label="Centre-back">CB</button>
+                        <button type="button" class="pitch-spot" style="left: 85%; top: 70%" data-label="Full-back">RB</button>
+                        <button type="button" class="pitch-spot" style="left: 50%; top: 90%" data-label="Goalkeeper">GK</button>
+                    </div>
+                    <p class="pitch-help">Tap a shirt to search for that position.</p>
+                </div>
+            </section>
+
+            <section class="home-step where-box" aria-labelledby="where-title">
+                <h3 id="where-title" class="where-title">Step 2 · Where should we look?</h3>
+                <label>Only this league
+                    <select id="home-league" class="league-select"><option value="">All leagues we cover</option></select>
+                </label>
+                <label>Skip this league
+                    <select id="home-exclude" class="league-select"><option value="">Don't skip any</option></select>
+                </label>
+                <label>Played at least
+                    <select id="home-minutes">
+                        <option value="450">5 full games</option>
+                        <option value="900" selected>10 full games</option>
+                        <option value="1350">15 full games</option>
+                        <option value="1800">20 full games</option>
+                    </select>
+                </label>
+                <label>Nationality
+                    <input type="text" id="home-nationality" placeholder="Any">
+                </label>
+                <button type="button" id="home-search">Show players</button>
+            </section>
+
+            <section class="home-step" aria-live="polite">
+                <div class="results-heading">
+                    <h3 id="home-results-title">Players who could fix your scoring</h3>
+                    <p id="home-results-note">Ranked against players in the same position in their own league.</p>
+                </div>
+                <div id="home-results" class="result-grid"></div>
+            </section>
+        </div>
+
+        <div id="advanced-view" class="view" hidden>
+            <nav class="advanced-nav" aria-label="Advanced tools">
+                <a href="#dashboard">Dashboard</a>
+                <a href="#discovery">Player Discovery</a>
+                <a href="#find-player">Find a Player</a>
+                <a href="#comparison">Comparison</a>
+                <a href="#leaderboard">Leaderboard</a>
+            </nav>
         <section class="dashboard" id="dashboard">
             <div class="stat-card">
                 <h2 id="total-players">--</h2>
@@ -102,16 +189,7 @@
 
         </section>        
 
-        <section id="player-profile" class="player-profile" style="display: none;">
 
-            <div class="profile-header">
-                <h2>Player Scouting Report</h2>
-                <button id="close-profile">Close Profile</button>
-            </div>
-
-            <div id="profile-content" class="profile-content"></div>
-
-        </section>
 
         
         <section class="leaderboard find-player" id="find-player">
@@ -211,9 +289,22 @@
 
             <div id="leaderboard-results"></div>
         </section>
+        </div>
+
+        <section id="player-profile" class="player-profile" style="display: none;">
+
+            <div class="profile-header">
+                <h2>Player Scouting Report</h2>
+                <button id="close-profile">Close Profile</button>
+            </div>
+
+            <div id="profile-content" class="profile-content"></div>
+
+        </section>
 
     </main>
 
     <script src="script.js"></script>
+    <script src="home.js"></script>
 </body>
 </html>

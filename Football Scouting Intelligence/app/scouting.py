@@ -9,6 +9,7 @@ league with more goals from looking better just because of the league.
 
 from app.database import SessionLocal
 from app.models import Competition, Player, PlayerStatistics, Season, Team
+from app.plain_language import describe, peers_for
 from app.queries import calculate_percentile, per_90
 
 SCOUTING_MINIMUM_MINUTES = 900
@@ -63,6 +64,7 @@ def find_candidates(
     season=None,
     exclude_competition=None,
     nationality=None,
+    position=None,
     minimum_minutes=SCOUTING_MINIMUM_MINUTES,
     limit=20,
     session_factory=SessionLocal,
@@ -74,6 +76,12 @@ def find_candidates(
         raise ValueError("Limit must be at least 1.")
 
     label, positions, weights = ROLES[role]
+
+    # A position narrows the role's pool, e.g. only wingers for a creator search from the pitch view
+    if position:
+        if position not in positions:
+            raise ValueError(f"{label} searches cover {', '.join(positions)}, not {position}.")
+        positions = (position,)
 
     with session_factory() as session:
         query = (
@@ -127,6 +135,10 @@ def find_candidates(
                     "score": round(score, 1),
                     "metrics": {metric: metric_value(stats, metric) for metric in weights},
                     "percentiles": percentiles,
+                    "goals": stats.goals,
+                    "assists": stats.assists,
+                    "matches": stats.matches,
+                    **describe(stats, competition_row.name, percentiles, peers_for(positions)),
                 })
 
         candidates.sort(key=lambda item: (-item["score"], item["name"]))
