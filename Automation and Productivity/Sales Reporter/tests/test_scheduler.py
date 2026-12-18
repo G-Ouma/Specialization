@@ -82,7 +82,7 @@ def sends(monkeypatch):
         return ["owner@example.com"]
 
     fake_send.error = None
-    monkeypatch.setattr(scheduler, "send_report_now", fake_send)
+    monkeypatch.setattr(scheduler, "send_daily_emails", fake_send)
     return calls, fake_send
 
 
