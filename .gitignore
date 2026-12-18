@@ -50,3 +50,8 @@ Automation and Productivity/Web Scraping/Jobs Monitor/scraped_quotes.csv
 
 # Sales Reporter licence signing key (must never be committed)
 *licence_private_key*.pem
+
+# Sales Reporter build output
+Automation and Productivity/Sales Reporter/build/
+Automation and Productivity/Sales Reporter/dist/
+Automation and Productivity/Sales Reporter/installer_output/
