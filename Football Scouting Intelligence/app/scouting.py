@@ -148,5 +148,6 @@ def find_candidates(
             "label": label,
             "positions": list(positions),
             "minimum_minutes": minimum_minutes,
+            "total": len(candidates),
             "candidates": candidates[:limit],
         }
