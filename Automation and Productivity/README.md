@@ -6,7 +6,7 @@ This area contains practical Python projects that automate repetitive work, proc
 
 | Project | Description | Documentation |
 |---|---|---|
-| Sales Reporter | Processes sales CSV data, calculates business metrics, checks stock levels and emails an HTML sales report through Gmail SMTP | [Sales Reporter README](Sales%20Reporter/README.md) |
+| Sales Reporter | Windows app for small shops: turns an Excel or CSV sales file into a daily emailed report with low-stock alerts, a dashboard and PDF export; ships with an installer, free trial and licence keys | [Sales Reporter README](Sales%20Reporter/README.md) |
 | Research Brief Generator | Collects research sources, generates an AI-assisted analysis with Google Gemini and produces a professionally formatted PDF brief | [Research Brief Generator README](Research%20Brief%20Generator/README.md) |
 | PDF Q&A | Extracts and chunks PDF text, retrieves relevant passages using Gemini embeddings and answers questions with page references | [PDF Q&A README](PDF%20Q&A/README.md) |
 | File Automation — Legal Client File Sorter | Organizes files in a target folder into categories based on file extension and records moves in a log | [File Automation README](File%20Automation/README.md) |

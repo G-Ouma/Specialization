@@ -9,6 +9,7 @@ from app.credentials import save_password, get_password
 from app.errors import friendly_error
 from app.email_service import test_smtp_connection, describe_email_error
 from app.report_job import find_app_password, smtp_login_name
+from app.daily_job import BOTH, CONTENTS, REPORT
 from app.scheduler import SCHEDULE_PERIODS, SCHEDULE_TIMES, describe_next_send
 from app.theme import ACCENT, page_heading
 
@@ -124,12 +125,22 @@ class EmailSettingsPage(QWidget):
         heading.setObjectName("sectionHeading")
         section_layout.addWidget(heading)
 
-        self.schedule_enabled_input = QCheckBox("Send the report automatically every day")
+        self.schedule_enabled_input = QCheckBox("Send a morning email automatically every day")
         self.schedule_enabled_input.toggled.connect(self.update_schedule_controls)
         section_layout.addWidget(self.schedule_enabled_input)
 
         form = QFormLayout()
         form.setSpacing(10)
+        self.daily_contents_input = QComboBox()
+        for key, label in CONTENTS.items():
+            self.daily_contents_input.addItem(label, key)
+        self.daily_contents_input.setToolTip("What goes out each morning: the sales report, your open to-do list (To-do List page), or both.")
+        self.daily_contents_input.currentIndexChanged.connect(self.contents_changed)
+        form.addRow("Send", self.daily_contents_input)
+        self.daily_combine_input = QComboBox()
+        self.daily_combine_input.addItem("One email", True)
+        self.daily_combine_input.addItem("Two separate emails", False)
+        form.addRow("Send both as", self.daily_combine_input)
         self.schedule_time_input = QComboBox()
         self.schedule_time_input.addItems(SCHEDULE_TIMES)
         form.addRow("Send at", self.schedule_time_input)
@@ -152,10 +163,16 @@ class EmailSettingsPage(QWidget):
         section_layout.addWidget(self.schedule_status)
         return section
 
+    def contents_changed(self, _index):
+        self.update_schedule_controls()
+
     def update_schedule_controls(self, enabled=None):
         enabled = self.schedule_enabled_input.isChecked() if enabled is None else enabled
+        contents = self.daily_contents_input.currentData()
+        self.daily_contents_input.setEnabled(enabled)
         self.schedule_time_input.setEnabled(enabled)
-        self.schedule_period_input.setEnabled(enabled)
+        self.schedule_period_input.setEnabled(enabled and contents != "todo")
+        self.daily_combine_input.setEnabled(enabled and contents == BOTH)
 
     def show_schedule_status(self, config, now=None):
         self.schedule_status.setText(describe_next_send(config, now or datetime.now()))
@@ -169,6 +186,9 @@ class EmailSettingsPage(QWidget):
         self.schedule_time_input.setCurrentText(time)
         period = config.get("schedule_period", "Yesterday")
         self.schedule_period_input.setCurrentText(period if period in SCHEDULE_PERIODS else "Yesterday")
+        index = self.daily_contents_input.findData(config.get("daily_contents", REPORT))
+        self.daily_contents_input.setCurrentIndex(max(index, 0))
+        self.daily_combine_input.setCurrentIndex(0 if config.get("daily_combine", True) else 1)
         self.update_schedule_controls()
         self.show_schedule_status(config)
         self.sender_input.setText(config.get("sender_email", ""))
@@ -221,6 +241,8 @@ class EmailSettingsPage(QWidget):
             "schedule_enabled": self.schedule_enabled_input.isChecked(),
             "schedule_time": self.schedule_time_input.currentText(),
             "schedule_period": self.schedule_period_input.currentText(),
+            "daily_contents": self.daily_contents_input.currentData(),
+            "daily_combine": self.daily_combine_input.currentData(),
         }
 
     def save_settings(self):
