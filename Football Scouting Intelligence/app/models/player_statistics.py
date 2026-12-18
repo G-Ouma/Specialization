@@ -1,4 +1,4 @@
-from sqlalchemy import ForeignKey, Float, Integer, UniqueConstraint
+from sqlalchemy import ForeignKey, Float, Integer, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .base import Base
@@ -28,6 +28,9 @@ class PlayerStatistics(Base):
     team: Mapped["Team"] = relationship(back_populates="statistics")
     competition: Mapped["Competition"] = relationship(back_populates="statistics")
     season: Mapped["Season"] = relationship(back_populates="statistics")
+
+    # Position played for this team in this season
+    position: Mapped[str | None] = mapped_column(String(50))
 
     # Passing
     passes_complete: Mapped[int | None] = mapped_column(Integer)

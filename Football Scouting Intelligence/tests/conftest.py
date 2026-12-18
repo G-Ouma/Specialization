@@ -43,6 +43,7 @@ def setup_test_database():
                 team_id=team.id,
                 competition_id=competition.id,
                 season_id=season.id,
+                position=position,
                 goals=goals,
                 assists=assists,
                 pass_accuracy=80.0,

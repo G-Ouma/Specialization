@@ -54,7 +54,19 @@ def test_test_database_connection():
     test_engine.dispose()
 
 
+def upgrade_database(url=None):
+    """Bring a database up to the latest schema with the Alembic migrations."""
+    from alembic import command
+    from alembic.config import Config
+
+    config = Config(str(PROJECT_DIR / "alembic.ini"))
+    config.set_main_option("script_location", str(PROJECT_DIR / "migrations"))
+    config.set_main_option("sqlalchemy.url", (url or DATABASE_URL).replace("%", "%%"))
+    command.upgrade(config, "head")
+
+
 def create_tables():
+    """Create tables straight from the models. Real databases use upgrade_database() instead."""
     Base.metadata.create_all(bind=engine)
     print("Database tables created successfully!")
 
@@ -66,6 +78,9 @@ def create_test_tables():
 
 if __name__ == "__main__":
     test_connection()
-    test_test_database_connection()
-    create_tables()
-    create_test_tables()
+    upgrade_database()
+    print("Database schema is up to date.")
+
+    if test_engine is not None:
+        test_test_database_connection()
+        create_test_tables()

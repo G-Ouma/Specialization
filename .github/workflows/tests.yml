@@ -66,10 +66,12 @@ jobs:
           cache: pip
           cache-dependency-path: Football Scouting Intelligence/requirements.txt
       - run: pip install -r requirements.txt pytest httpx
-      - name: Create test database and tables
+      - name: Migrate the database and create the test database
         run: |
           PGPASSWORD=postgres psql -h localhost -U postgres -c "CREATE DATABASE scouting_test;"
-          python -c "from app.database import create_tables, create_test_tables; create_tables(); create_test_tables()"
+          python -m app.database
+      - name: Check the migrations match the models
+        run: alembic check
       - run: python -m pytest -v
 
   ai-proposal-assistant:
