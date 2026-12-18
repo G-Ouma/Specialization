@@ -57,10 +57,11 @@ The setup wizard opens on first launch and takes about ten minutes:
 1. **Business**: your business name and currency (KES, USD, EUR, GBP, TZS, UGX or ZAR).
 2. **Sales file**: choose your Excel or CSV file. The wizard matches its columns to the fields the report needs, and you pick any it couldn't match.
 3. **Email**: the address to send from, who receives the report, and an App Password.
+4. **Morning email**: switch on the automatic daily email, choose what to send (Sales report, To-do list or Both), and pick a time. The wizard warns you if your sales file has no date column.
 
 **Gmail App Password:** turn on 2-Step Verification for the Google account, then create an App Password at [myaccount.google.com/apppasswords](https://myaccount.google.com/apppasswords) and paste it into the app. Other email providers work too if they offer SMTP (STARTTLS or SSL).
 
-Then, on the **Email Settings** page, tick **Send a morning email automatically every day**, choose what to **Send** (Sales report, To-do list or Both, and if Both, one email or two), pick a time and save:
+You can change the morning email later on the **Email Settings** page: tick **Send a morning email automatically every day**, choose what to **Send** (Sales report, To-do list or Both, and if Both, one email or two), pick a time and save:
 
 ![Daily report settings](screenshots/email-schedule-light.png)
 

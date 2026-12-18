@@ -1,24 +1,26 @@
-"""First-run setup: business details, sales file and email in three short steps."""
+"""First-run setup: business details, sales file, email and the morning email in four short steps."""
 
 from pathlib import Path
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
-    QComboBox, QDialog, QFileDialog, QFormLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton,
+    QCheckBox, QComboBox, QDialog, QFileDialog, QFormLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton,
     QStackedWidget, QVBoxLayout, QWidget,
 )
 
 from app.config import DEFAULT_CONFIG, load_config, parse_recipients, resolve_sales_file_path, save_config
 from app.credentials import save_password
+from app.daily_job import BOTH, CONTENTS, TODO
 from app.errors import friendly_error
 from app.pages.business_settings import CURRENCIES
 from app.pages.email_settings import APP_PASSWORD_HELP, validate_email_settings
 from app.pages.sales_data import FILE_FILTER
+from app.scheduler import SCHEDULE_PERIODS, SCHEDULE_TIMES
 from app.reporting import guess_column_mapping, guess_date_column, is_supported_sales_file, read_column_names
 from app.report_job import smtp_login_name
 from app.theme import ACCENT, set_tone
 
-STEP_TITLES = ["Your business", "Your sales file", "Where to send the report"]
+STEP_TITLES = ["Your business", "Your sales file", "Where to send the report", "Your morning email"]
 SAMPLE_FILE = DEFAULT_CONFIG["sales_file"]
 
 
@@ -61,6 +63,7 @@ class SetupWizard(QDialog):
         self.steps.addWidget(self.create_business_step())
         self.steps.addWidget(self.create_sales_file_step())
         self.steps.addWidget(self.create_email_step())
+        self.steps.addWidget(self.create_schedule_step())
         layout.addWidget(self.steps, 1)
 
         self.error_label = QLabel()
@@ -169,6 +172,78 @@ class SetupWizard(QDialog):
         layout.addStretch()
         return page
 
+    def create_schedule_step(self):
+        page, layout = step_page(
+            "The app can email you every morning on its own: the sales report, your to-do list, or both. "
+            "It keeps running in the system tray to do this. You can change this later on the Email Settings page."
+        )
+        self.schedule_enabled_input = QCheckBox("Send a morning email automatically every day")
+        self.schedule_enabled_input.setChecked(True)
+        self.schedule_enabled_input.toggled.connect(self.update_schedule_controls)
+        layout.addWidget(self.schedule_enabled_input)
+
+        form = QFormLayout()
+        form.setSpacing(10)
+        self.daily_contents_input = QComboBox()
+        for key, label in CONTENTS.items():
+            self.daily_contents_input.addItem(label, key)
+        self.daily_contents_input.setCurrentIndex(max(0, self.daily_contents_input.findData(self.config.get("daily_contents", "report"))))
+        self.daily_contents_input.currentIndexChanged.connect(self.update_schedule_controls)
+        form.addRow("Send", self.daily_contents_input)
+        self.daily_combine_input = QComboBox()
+        self.daily_combine_input.addItem("One email", True)
+        self.daily_combine_input.addItem("Two separate emails", False)
+        self.daily_combine_input.setCurrentIndex(0 if self.config.get("daily_combine", True) else 1)
+        form.addRow("Send both as", self.daily_combine_input)
+        self.schedule_time_input = QComboBox()
+        self.schedule_time_input.addItems(SCHEDULE_TIMES)
+        time = str(self.config.get("schedule_time", "08:00"))
+        if self.schedule_time_input.findText(time) == -1:
+            self.schedule_time_input.addItem(time)
+        self.schedule_time_input.setCurrentText(time)
+        form.addRow("Send at", self.schedule_time_input)
+        self.schedule_period_input = QComboBox()
+        self.schedule_period_input.addItems(SCHEDULE_PERIODS)
+        self.schedule_period_input.setCurrentText(self.config.get("schedule_period", "Yesterday"))
+        form.addRow("Report on", self.schedule_period_input)
+        layout.addLayout(form)
+
+        self.schedule_note = QLabel()
+        self.schedule_note.setWordWrap(True)
+        self.schedule_note.setObjectName("metricTitle")
+        layout.addWidget(self.schedule_note)
+        layout.addStretch()
+        return page
+
+    def update_schedule_controls(self, *_):
+        """Only offer the morning email once there's somewhere to send it."""
+        can_send = not self.email_skipped()
+        enabled = can_send and self.schedule_enabled_input.isChecked()
+        contents = self.daily_contents_input.currentData()
+        self.schedule_enabled_input.setEnabled(can_send)
+        self.daily_contents_input.setEnabled(enabled)
+        self.schedule_time_input.setEnabled(enabled)
+        self.schedule_period_input.setEnabled(enabled and contents != TODO)
+        self.daily_combine_input.setEnabled(enabled and contents == BOTH)
+        if not can_send:
+            note = "You skipped the email step, so there's nowhere to send a morning email yet. Turn it on later on the Email Settings page."
+        elif not self.date_column and contents != TODO:
+            note = "Your sales file has no date column, so each report covers the whole file whatever you pick for \"Report on\"."
+        else:
+            note = "The PC needs to be on and signed in. If it's off at that time, the email goes out when you next sign in that day."
+        self.schedule_note.setText(note)
+
+    def schedule_settings(self):
+        if self.email_skipped():
+            return {"schedule_enabled": False}
+        return {
+            "schedule_enabled": self.schedule_enabled_input.isChecked(),
+            "daily_contents": self.daily_contents_input.currentData(),
+            "daily_combine": bool(self.daily_combine_input.currentData()),
+            "schedule_time": self.schedule_time_input.currentText(),
+            "schedule_period": self.schedule_period_input.currentText(),
+        }
+
     # ----- Navigation -----
 
     def show_step(self, index):
@@ -178,13 +253,15 @@ class SetupWizard(QDialog):
         self.back_button.setVisible(index > 0)
         self.next_button.setText("Finish" if index == len(STEP_TITLES) - 1 else "Next")
         self.error_label.clear()
+        if STEP_TITLES[index] == "Your morning email":
+            self.update_schedule_controls()
 
     def go_back(self):
         self.show_step(max(0, self.steps.currentIndex() - 1))
 
     def go_next(self):
         index = self.steps.currentIndex()
-        error = [self.check_business, self.check_sales_file, self.check_email][index]()
+        error = [self.check_business, self.check_sales_file, self.check_email, lambda: ""][index]()
         if error:
             self.error_label.setText(error)
             return
@@ -300,6 +377,7 @@ class SetupWizard(QDialog):
                     self.error_label.setText(friendly_error(error, "save the App Password"))
                     return
 
+        config.update(self.schedule_settings())
         config["setup_complete"] = True
         try:
             save_config(config)

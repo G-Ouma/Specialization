@@ -120,7 +120,11 @@ def test_wizard_checks_email_only_when_filled_in(app):
 
     wizard.sender_input.clear()
     wizard.go_next()
+    assert wizard.title_label.text() == "Your morning email"
+    assert not wizard.schedule_enabled_input.isEnabled()  # nowhere to send it yet
+    wizard.go_next()
     assert wizard.result() == SetupWizard.DialogCode.Accepted
+    assert config.load_config()["schedule_enabled"] is False
 
 
 def test_finish_saves_settings_and_password(app, tmp_path, fake_keyring):
@@ -134,6 +138,10 @@ def test_finish_saves_settings_and_password(app, tmp_path, fake_keyring):
     wizard.recipient_input.setText("owner@example.com; manager@example.com")
     wizard.password_input.setText("abcd efgh ijkl mnop")
     wizard.go_next()
+    wizard.daily_contents_input.setCurrentIndex(wizard.daily_contents_input.findData("both"))
+    wizard.daily_combine_input.setCurrentIndex(1)
+    wizard.schedule_time_input.setCurrentText("07:30")
+    wizard.go_next()
 
     saved = config.load_config()
     assert wizard.result() == SetupWizard.DialogCode.Accepted
@@ -145,6 +153,10 @@ def test_finish_saves_settings_and_password(app, tmp_path, fake_keyring):
     assert saved["setup_complete"] is True
     assert get_password("shop@gmail.com") == "abcd efgh ijkl mnop"
     assert not needs_setup(saved)
+    assert saved["schedule_enabled"] is True
+    assert saved["schedule_time"] == "07:30"
+    assert saved["daily_contents"] == "both"
+    assert saved["daily_combine"] is False
 
 
 def test_skip_remembers_the_choice(app):
@@ -184,3 +196,20 @@ def test_window_opens_sales_data_when_columns_need_matching(app, tmp_path):
     assert "couldn't match" in window.sales_data_page.sales_file_status.text()
     assert window.business_settings_page.business_name_input.text() == "Oludhe Retail"
     window.close()
+
+
+def test_morning_email_step_warns_when_the_file_has_no_dates(app, tmp_path):
+    path = write_csv(tmp_path, "Item,Qty,Price,Stock,Reorder At", "Unga,3,180,12,10")
+    wizard = SetupWizard()
+    fill_business(wizard)
+    wizard.choose_sales_file(str(path))
+    wizard.go_next()
+    wizard.sender_input.setText("shop@gmail.com")
+    wizard.recipient_input.setText("owner@example.com")
+    wizard.go_next()
+
+    assert wizard.schedule_enabled_input.isEnabled()
+    assert "no date column" in wizard.schedule_note.text()
+    wizard.daily_contents_input.setCurrentIndex(wizard.daily_contents_input.findData("todo"))
+    assert "no date column" not in wizard.schedule_note.text()
+    assert not wizard.schedule_period_input.isEnabled()
