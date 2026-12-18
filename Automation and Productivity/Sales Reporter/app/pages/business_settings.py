@@ -1,4 +1,5 @@
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import Qt, Signal, QUrl
+from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import QWidget, QVBoxLayout, QLabel, QLineEdit, QComboBox, QPushButton
 
 from app import config as config_module
@@ -48,13 +49,25 @@ class BusinessSettingsPage(QWidget):
         setup_button.clicked.connect(self.setup_requested)
         layout.addWidget(setup_button, 0, Qt.AlignmentFlag.AlignLeft)
 
-        self.data_folder_label = QLabel(f"Settings and report history are saved in: {config_module.CONFIG_PATH.parent}")
+        self.data_folder_label = QLabel(f"Settings, report history and logs are saved in: {config_module.CONFIG_PATH.parent}")
         self.data_folder_label.setWordWrap(True)
         self.data_folder_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         self.data_folder_label.setObjectName("metricTitle")
         layout.addWidget(self.data_folder_label)
 
+        open_folder_button = QPushButton("Open Data Folder")
+        open_folder_button.setObjectName("linkButton")
+        open_folder_button.setFlat(True)
+        open_folder_button.setToolTip("Open the folder with your settings, report history and the log file (logs\\sales_reporter.log).")
+        open_folder_button.clicked.connect(self.open_data_folder)
+        layout.addWidget(open_folder_button, 0, Qt.AlignmentFlag.AlignLeft)
+
         self.load_settings()
+
+    def open_data_folder(self):
+        folder = config_module.CONFIG_PATH.parent
+        folder.mkdir(parents=True, exist_ok=True)
+        QDesktopServices.openUrl(QUrl.fromLocalFile(str(folder)))
 
     def load_settings(self):
         config = load_config()

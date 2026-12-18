@@ -140,9 +140,13 @@ Settings live in `config.json` in your user's app-data folder, so an installed c
 | macOS | `~/Library/Application Support/SalesReporter` |
 | Linux | `~/.local/share/SalesReporter` |
 
-The exact path is shown at the bottom of the Business Settings page. To keep the data somewhere else (for example on a USB drive), set the `SALES_REPORTER_DATA_DIR` environment variable to that folder.
+The exact path is shown at the bottom of the Business Settings page, with an **Open Data Folder** button. To keep the data somewhere else (for example on a USB drive), set the `SALES_REPORTER_DATA_DIR` environment variable to that folder.
 
 The file is created with defaults the first time the app or report runs, and the desktop app updates it as you save settings. Older versions kept `config.json` and `report_history.db` in the `Sales Reporter` folder. They are copied to the new folder the first time you run this version, and the old files are left where they are, so you can delete them once everything looks right.
+
+### Log file
+
+The app and `python main.py` write a log to `logs/sales_reporter.log` in the same folder: when the app started, each report sent or failed (with the reason), and the full details of any unexpected error. It never contains passwords or email contents. The file rolls over at about 1 MB and keeps three older copies (`sales_reporter.log.1` to `.3`), so it can't fill the disk. If a customer reports a problem, ask them to send this file.
 
 ```json
 {
