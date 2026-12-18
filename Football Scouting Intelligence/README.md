@@ -177,12 +177,10 @@ The app is deployed as a Render web service backed by a Render PostgreSQL databa
 
 - **Root directory:** `Football Scouting Intelligence`
 - **Build command:** `pip install -r requirements.txt`
-- **Start command:** `uvicorn app.main:app --host 0.0.0.0 --port $PORT`
+- **Start command:** `python -m app.prepare_database && uvicorn app.main:app --host 0.0.0.0 --port $PORT`
 - **Environment variable:** `DATABASE_URL` set to the Render database's connection string, with the scheme changed from `postgresql://` to `postgresql+psycopg://` (only psycopg 3 is installed)
 - **Health check path:** `/health`
-- **Schema changes:** after deploying a change that adds a migration, run `alembic upgrade head` against the Render database (from the Render shell, or locally with `DATABASE_URL` pointed at it)
-
-The production database was populated by restoring a backup of the local database.
+- **Schema changes and data:** `app/prepare_database.py` runs before the app on every start. It marks a version 1.0.0 database as the `0001` baseline once, applies any new migrations, and loads the StatsBomb data if no StatsBomb players are there yet. Render's free plan has no shell, so this replaces running `alembic` by hand.
 
 ## Known limitations
 
