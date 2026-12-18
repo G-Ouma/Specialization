@@ -2,6 +2,8 @@
 
 **Know yesterday's sales before you open the shop.** Daily Sales Reporter is a Windows app that reads the sales spreadsheet a shop already keeps and emails the owner a clear summary every morning: revenue, best sellers, and what needs restocking.
 
+**[Website](https://g-ouma.github.io/Specialization/)** · **[Download for Windows](https://github.com/G-Ouma/Specialization/releases/latest/download/SalesReporter-Setup.exe)** · 14-day free trial
+
 ![Daily Sales Reporter dashboard](screenshots/dashboard-charts-light.png)
 
 ## The problem it solves
@@ -217,7 +219,7 @@ Release checklist:
 
 ### Landing page
 
-`landing/index.html` is the product's web page. The **Sales Reporter landing page** workflow publishes it to GitHub Pages whenever it changes on `main`, at `https://g-ouma.github.io/Specialization/`. One-time setup: in the repository's **Settings > Pages**, set **Source** to **GitHub Actions**. Fill in `SITE.phone` and `SITE.email` near the bottom of the file before you start selling.
+`landing/index.html` is the product's web page. The **Sales Reporter landing page** workflow publishes it to GitHub Pages whenever it changes on `main`, at [https://g-ouma.github.io/Specialization/](https://g-ouma.github.io/Specialization/). One-time setup: in the repository's **Settings > Pages**, set **Source** to **GitHub Actions**. Fill in `SITE.phone` and `SITE.email` near the bottom of the file before you start selling.
 
 ### Licence keys (seller)
 
