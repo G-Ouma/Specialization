@@ -20,7 +20,7 @@
                 <a href="#home" data-view-link="home">Find a player</a>
                 <a href="#compare" data-view-link="compare">Compare</a>
                 <a href="#shortlist" data-view-link="shortlist">Shortlist (<span id="shortlist-count">0</span>)</a>
-                <a href="#advanced" data-view-link="advanced">Advanced tools</a>
+                <a href="#advanced" data-view-link="advanced">Scout table</a>
             </nav>
 
             <button id="theme-toggle" type="button" aria-label="Switch between light and dark theme">Dark mode</button>
@@ -168,170 +168,83 @@
         </div>
 
         <div id="advanced-view" class="view" hidden>
-            <nav class="advanced-nav" aria-label="Advanced tools">
-                <a href="#dashboard">Dashboard</a>
-                <a href="#discovery">Player Discovery</a>
-                <a href="#find-player">Find a Player</a>
-                <a href="#compare">Compare two players</a>
-                <a href="#leaderboard">Leaderboard</a>
-            </nav>
-        <section class="dashboard" id="dashboard">
-            <div class="stat-card">
-                <h2 id="total-players">--</h2>
-                <p>Total Players</p>
-            </div>
+            <section class="home-step">
+                <p class="eyebrow">For scouts</p>
+                <h2 class="home-title">Scout table</h2>
+                <p class="h2h-intro" id="t-data-note">Every player we cover. Filter, sort by any column and download as a spreadsheet.</p>
+            </section>
 
-            <div class="stat-card">
-                <h2 id="top-goals">--</h2>
-                <p>Highest Goals</p>
-            </div>
+            <section class="table-panel" aria-label="Scout table">
+                <div class="table-filters">
+                    <label>Name
+                        <input id="t-name" type="search" placeholder="Any" autocomplete="off">
+                    </label>
+                    <label>Position
+                        <select id="t-position">
+                            <option value="">Any position</option>
+                            <option value="Striker">Striker</option>
+                            <option value="Winger">Winger</option>
+                            <option value="Attacking Midfielder">Attacking midfielder</option>
+                            <option value="Midfielder">Midfielder</option>
+                            <option value="Fullback">Full-back</option>
+                            <option value="Centre Back">Centre-back</option>
+                            <option value="Goalkeeper">Goalkeeper</option>
+                        </select>
+                    </label>
+                    <label>Only this league
+                        <select id="t-league" class="league-select"><option value="">All leagues</option></select>
+                    </label>
+                    <label>Skip this league
+                        <select id="t-exclude" class="league-select"><option value="">Don't skip any</option></select>
+                    </label>
+                    <label>Nationality
+                        <input id="t-nationality" type="text" placeholder="Any" autocomplete="off">
+                    </label>
+                    <label>Played at least
+                        <select id="t-minutes">
+                            <option value="0">Any minutes</option>
+                            <option value="450" selected>5 full games</option>
+                            <option value="900">10 full games</option>
+                            <option value="1350">15 full games</option>
+                            <option value="1800">20 full games</option>
+                        </select>
+                    </label>
+                </div>
 
-            <div class="stat-card">
-                <h2 id="total-competitions">--</h2>
-                <p>Leagues &amp; Seasons</p>
-            </div>
-        </section>
+                <div class="table-conditions">
+                    <div id="t-conditions" class="table-condition-list"></div>
+                    <button type="button" id="t-add-condition" class="ghost-button">+ Must be good at…</button>
+                </div>
 
-        <section class="player-search" id="discovery">
-            <h2>Player Discovery</h2>
+                <div class="table-toolbar">
+                    <div class="table-presets" role="group" aria-label="Columns to show">
+                        <button type="button" data-preset="attacking" aria-pressed="true">Attacking</button>
+                        <button type="button" data-preset="creating" aria-pressed="false">Creating</button>
+                        <button type="button" data-preset="passing" aria-pressed="false">Passing</button>
+                        <button type="button" data-preset="defending" aria-pressed="false">Defending</button>
+                        <button type="button" data-preset="discipline" aria-pressed="false">Discipline</button>
+                    </div>
+                    <details class="table-columns">
+                        <summary>Choose columns</summary>
+                        <div id="t-column-list" class="table-column-list"></div>
+                    </details>
+                    <span id="t-count" class="table-count" aria-live="polite"></span>
+                    <button type="button" id="t-csv" class="ghost-button">Download CSV</button>
+                </div>
 
-            <input
-                type="text"
-                id="player-name"
-                placeholder="Search player by name"
-            >
+                <p class="table-legend"><span class="pct-chip pct-hi">Green</span> top quarter of their position in their league <span class="pct-chip pct-lo">Orange</span> bottom quarter. Hover a number for the exact rank.</p>
 
-            <select id="player-position">
-                <option value="">All Positions</option>
-                <option value="Striker">Striker</option>
-                <option value="Winger">Winger</option>
-                <option value="Midfielder">Midfielder</option>
-                <option value="Attacking Midfielder">Attacking Midfielder</option>
-                <option value="Centre Back">Centre Back</option>
-                <option value="Fullback">Fullback</option>
-                <option value="Goalkeeper">Goalkeeper</option>
-            </select>
+                <div class="table-wrap">
+                    <table id="t-table" class="scout-table"></table>
+                </div>
 
-            <select id="player-league" class="league-select" aria-label="League and season">
-                <option value="">All leagues</option>
-            </select>
-
-            <button id="search-button">Search Players</button>
-            <p id="search-summary">Showing all players</p>
-        </section>
-
-        <section class="player-results">
-            <h2>Players</h2>
-
-            <p id="status-message">Loading players...</p>
-
-            <table>
-                <thead>
-                    <tr>
-                        <th>Player</th>
-                        <th>Position</th>
-                        <th>Team</th>
-                        <th>League</th>
-                        <th>Key Performance Metrics</th>
-                    </tr>
-                </thead>
-
-                <tbody id="players-table">
-                </tbody>
-            </table>
-
-            <div class="pagination">
-                <button id="previous-page" disabled>Previous</button>
-                <span id="page-info">Page 1</span>
-                <button id="next-page">Next</button>
-            </div>
-
-        </section>        
-
-
-
-        
-        <section class="leaderboard find-player" id="find-player">
-            <h2>Find a Player</h2>
-            <p>Name the gap in your squad and get candidates from every league, scored on the stats that matter for the role. Scores are percentiles against the same role in the player's own league.</p>
-
-            <div class="leaderboard-controls">
-                <select id="find-role" aria-label="Role"></select>
-
-                <select id="find-league" class="league-select" aria-label="Only this league">
-                    <option value="">Any league</option>
-                </select>
-
-                <select id="find-exclude" class="league-select" aria-label="Leave out this league">
-                    <option value="">Leave out no league</option>
-                </select>
-
-                <input type="text" id="find-nationality" placeholder="Nationality (optional)" aria-label="Nationality">
-
-                <input type="number" id="find-minutes" min="0" value="900" aria-label="Minimum minutes" title="Minimum minutes">
-
-                <button id="find-button">Find Candidates</button>
-            </div>
-
-            <div id="find-results"></div>
-        </section>
-
-        <section class="leaderboard" id="leaderboard">
-            <h2>Player Leaderboard</h2>
-            <p>Rank players by their performance statistics.</p>
-
-            <div class="leaderboard-controls">
-                <select id="leaderboard-statistic">
-                    <option value="goals">Goals</option>
-                    <option value="assists">Assists</option>
-                    <option value="goals_per_90">Goals per 90</option>
-                    <option value="assists_per_90">Assists per 90</option>
-                    <option value="pass_accuracy">Passing Accuracy</option>
-                    <option value="interceptions">Interceptions</option>
-                    <option value="tackles_won">Tackles Won</option>
-                </select>
-
-                <select id="leaderboard-league" class="league-select" aria-label="League and season">
-                    <option value="">All leagues</option>
-                </select>
-
-                <select id="leaderboard-position" aria-label="Position">
-                    <option value="">All positions</option>
-                </select>
-
-                <input
-                    type="number"
-                    id="leaderboard-minutes"
-                    min="0"
-                    placeholder="Min. minutes (450 for rates)"
-                    aria-label="Minimum minutes"
-                >
-
-                <input
-                    type="number"
-                    id="leaderboard-limit"
-                    value="10"
-                    min="1"
-                    placeholder="Number of players"
-                >
-
-                <button id="leaderboard-button">Generate Leaderboard</button>
-            </div>
-
-            <div id="leaderboard-results"></div>
-        </section>
+                <div class="table-pager">
+                    <button type="button" id="t-prev" class="ghost-button">← Previous</button>
+                    <span id="t-page"></span>
+                    <button type="button" id="t-next" class="ghost-button">Next →</button>
+                </div>
+            </section>
         </div>
-
-        <section id="player-profile" class="player-profile" style="display: none;">
-
-            <div class="profile-header">
-                <h2>Player Scouting Report</h2>
-                <button id="close-profile">Close Profile</button>
-            </div>
-
-            <div id="profile-content" class="profile-content"></div>
-
-        </section>
 
     </main>
 
@@ -339,6 +252,7 @@
     <script src="shortlist.js"></script>
     <script src="compare.js"></script>
     <script src="similar.js"></script>
+    <script src="table.js"></script>
     <script src="home.js"></script>
 </body>
 </html>

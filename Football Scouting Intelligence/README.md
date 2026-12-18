@@ -8,16 +8,12 @@ An earlier version used generated National Super League data as a placeholder; i
 
 ## Features
 
-- **Manager home:** the first screen asks "What does your team need?" (more goals, more chances, win the ball back, stop goals), or lets a manager tap a position on a pitch. Results are cards in plain words: a one-line headline, season facts ("Scores every 135 minutes") and ratings as dots out of 10. The technical views live under **Advanced tools**. The wording comes from `app/plain_language.py`.
+- **Manager home:** the first screen asks "What does your team need?" (more goals, more chances, win the ball back, stop goals), or lets a manager tap a position on a pitch. Results are cards in plain words: a one-line headline, season facts ("Scores every 135 minutes") and ratings as dots out of 10. Scouts get the **Scout table**. The wording comes from `app/plain_language.py`.
 - **Scout report:** each player card opens a one-page report (`/players/{name}/report`, `app/report.py`): a one-sentence summary, season facts, strengths, things to watch out for and a bar per skill against an average player in the same position and league. It has its own link (`#report/<name>`) and prints or saves as PDF.
-- **Shortlist and compare:** add players from their card or report, keep a note on each, and compare up to four side by side as dots out of 10, with the leader on each skill marked and a one-line verdict. The shortlist is saved in the browser (`localStorage`) until user accounts exist.
-
-- **Dashboard:** headline figures such as total players, top scorer and positions covered.
-- **Find a Player:** name a squad gap (goal-scoring forward, creative attacker, ball-winning midfielder or defensive centre back) and get candidates from every league, scored on the stats that matter for the role. Filter to one league, leave a league out (for example your own), or filter by nationality.
-- **Player discovery:** search by name and position, filter by minimum goals and assists, with pagination.
-- **Player profiles:** a scouting report for each player with season statistics and positional ranking.
-- **Player comparison:** same-position and cross-position comparisons with per-90 metrics, percentiles against positional peers and radar charts.
-- **Leaderboards:** top players for a chosen statistic.
+- **Similar players:** the end of each scout report lists the closest styles from every league (`/players/{name}/similar`, `app/similarity.py`). Each player is profiled by their percentiles on the report's skills within their own position, league and season, so a striker in a smaller league can match one in a bigger league; each match says why ("Like Jamie Vardy, strong at scoring goals") and how they differ most.
+- **Compare:** a head-to-head of two players (`#compare/<a>/<b>`): skills won, a verdict in words and a bar per skill, with name suggestions as you type (`/players/suggest`).
+- **Shortlist:** add players from their card or report, keep a note on each, and compare up to four side by side as dots out of 10. Saved in the browser (`localStorage`) until user accounts exist.
+- **Scout table:** every player in one table (`/players/table`, `app/player_table.py`). Filter by name, position, league, nationality and minutes, add up to three skill filters ("top 25% for scoring goals"), switch column sets (attacking, creating, passing, defending, discipline) or pick columns, sort by any column and download the result as CSV (`/players/table.csv`). Cells are tinted by percentile within the player's position and league.
 
 ## Tech stack
 
@@ -151,6 +147,11 @@ alembic upgrade head
 | GET | `/scouting/search` | Candidates for a role (`role`, optional `competition`, `season`, `exclude_competition`, `nationality`, `minimum_minutes` (default 900), `limit`) |
 | GET | `/players/{player_name}/profile` | Player scouting profile |
 | GET | `/players/compare` | Compare two players (`player1`, `player2`, `mode`, `comparison_type`, optional `competition`, `season`, `team`) |
+| GET | `/players/table` | Scout table rows with values and percentiles (`name`, `position`, `competition`, `season`, `exclude_competition`, `nationality`, `minimum_minutes`, repeated `top=metric:percent`, `sort`, `order`, `limit`, `offset`) |
+| GET | `/players/table.csv` | The same filters as a CSV download, with optional repeated `columns` |
+| GET | `/players/suggest` | Name suggestions for a type-ahead (`q`, `limit`), accents ignored |
+| GET | `/players/{player_name}/report` | Plain-language scout report |
+| GET | `/players/{player_name}/similar` | Closest styles from any league (`limit`, `competition`, `exclude_competition`, `include_same_team`, `minimum_minutes` (default 900)) |
 | GET | `/players/leaderboard` | Top players for a statistic (`statistic`, `limit`, optional `position`, `minimum_minutes`, `competition`, `season`) |
 
 ## Minimum minutes

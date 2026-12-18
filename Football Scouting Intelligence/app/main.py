@@ -11,6 +11,8 @@ from app.schemas import PlayerResponse, PlayerProfileResponse
 from app.report import get_scout_report
 from app.similarity import find_similar_players, SIMILAR_MINIMUM_MINUTES
 from app.scouting import find_candidates, list_roles, SCOUTING_MINIMUM_MINUTES
+from app.player_table import search_table, table_csv
+from fastapi.responses import Response
 from fastapi.staticfiles import StaticFiles
 
 
@@ -158,6 +160,53 @@ def player_leaderboard(
 
     except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error))
+
+
+def table_filters(
+    name: str | None = None,
+    position: str | None = None,
+    competition: str | None = None,
+    season: str | None = None,
+    exclude_competition: str | None = None,
+    nationality: str | None = None,
+    minimum_minutes: int = Query(default=DEFAULT_MINIMUM_MINUTES, ge=0),
+    top: list[str] = Query(default=[], description="e.g. goals_per_90:25 for the top 25% at scoring"),
+    sort: str = "goals",
+    order: str = Query(default="desc", pattern="^(asc|desc)$"),
+):
+    return {
+        "name": name, "position": position, "competition": competition, "season": season,
+        "exclude_competition": exclude_competition, "nationality": nationality,
+        "minimum_minutes": minimum_minutes, "at_least": top, "sort": sort, "order": order,
+    }
+
+
+@app.get("/players/table")
+def player_table(
+    filters: dict = Depends(table_filters),
+    limit: int = Query(default=25, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
+    session_factory=Depends(get_session_factory),
+):
+    """Every player with stats and percentiles: filter, sort and page."""
+    try:
+        return search_table(limit=limit, offset=offset, session_factory=session_factory, **filters)
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error))
+
+
+@app.get("/players/table.csv")
+def player_table_csv(
+    filters: dict = Depends(table_filters),
+    columns: list[str] = Query(default=[]),
+    session_factory=Depends(get_session_factory),
+):
+    """The same table as a CSV download, every matching row."""
+    try:
+        text = table_csv(columns=columns or None, session_factory=session_factory, **filters)
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error))
+    return Response(text, media_type="text/csv", headers={"Content-Disposition": 'attachment; filename="players.csv"'})
 
 
 @app.get("/players/suggest")
