@@ -47,7 +47,10 @@ def setup_test_database():
                 assists=assists,
                 pass_accuracy=80.0,
                 interceptions=5,
-                tackles_won=3
+                tackles_won=3,
+                estimated_minutes=900,
+                goals_per_90=round(goals / 900 * 90, 2),
+                assists_per_90=round(assists / 900 * 90, 2)
             )
 
             session.add(statistics)

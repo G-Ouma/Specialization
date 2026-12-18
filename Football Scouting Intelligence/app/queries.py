@@ -3,6 +3,27 @@ from app.database import SessionLocal
 from app.models import Player, PlayerStatistics, Team, Competition, Season
 
 
+# Per-90 and percentage figures are unreliable over small samples, so rankings
+# and percentiles only count players with at least this many minutes (five full matches).
+DEFAULT_MINIMUM_MINUTES = 450
+
+
+def apply_player_filters(query, name=None, position=None, minimum_goals=None, minimum_assists=None):
+    if name:
+        query = query.filter(Player.name.ilike(f"%{name}%"))
+
+    if position:
+        query = query.filter(Player.position.ilike(position))
+
+    if minimum_goals is not None:
+        query = query.filter(PlayerStatistics.goals >= minimum_goals)
+
+    if minimum_assists is not None:
+        query = query.filter(PlayerStatistics.assists >= minimum_assists)
+
+    return query
+
+
 def search_players(
     name=None,
     position=None,
@@ -13,19 +34,10 @@ def search_players(
     session_factory=SessionLocal
 ):
     with session_factory() as session:
-        query = (session.query(Player, PlayerStatistics).join(PlayerStatistics))
-
-        if name:
-            query = query.filter(Player.name.ilike(f"%{name}%"))
-
-        if position:
-            query = query.filter(Player.position.ilike(position))
-
-        if minimum_goals is not None:
-            query = query.filter(PlayerStatistics.goals >= minimum_goals)
-
-        if minimum_assists is not None:
-            query = query.filter(PlayerStatistics.assists >= minimum_assists)
+        query = apply_player_filters(
+            session.query(Player, PlayerStatistics).join(PlayerStatistics),
+            name, position, minimum_goals, minimum_assists
+        )
 
         return (
             query
@@ -44,22 +56,10 @@ def count_players(
     session_factory=SessionLocal
 ):
     with session_factory() as session:
-        query = (
-            session.query(Player, PlayerStatistics)
-            .join(PlayerStatistics)
+        query = apply_player_filters(
+            session.query(Player, PlayerStatistics).join(PlayerStatistics),
+            name, position, minimum_goals, minimum_assists
         )
-
-        if name:
-            query = query.filter(Player.name.ilike(f"%{name}%"))
-
-        if position:
-            query = query.filter(Player.position.ilike(f"%{position}%"))
-
-        if minimum_goals is not None:
-            query = query.filter(PlayerStatistics.goals >= minimum_goals)
-
-        if minimum_assists is not None:
-            query = query.filter(PlayerStatistics.assists >= minimum_assists)
 
         return query.count()
 
@@ -191,7 +191,12 @@ def calculate_percentile(value, population):
     return round((lower_count + (equal_count - 1) / 2) / (len(valid_values) - 1) * 100, 2)
 
 
-def get_positional_population(session, position, competition=None, season=None):
+def is_qualified(statistics, minimum_minutes=DEFAULT_MINIMUM_MINUTES):
+    minutes = statistics.get("estimated_minutes")
+    return minutes is not None and minutes >= minimum_minutes
+
+
+def get_positional_population(session, position, competition=None, season=None, minimum_minutes=DEFAULT_MINIMUM_MINUTES):
     query = (
         session.query(Player, PlayerStatistics)
         .join(PlayerStatistics)
@@ -207,10 +212,9 @@ def get_positional_population(session, position, competition=None, season=None):
         player_records.setdefault(player.id, {"player": player, "records": []})["records"].append(record)
     population = []
     for player_id, data in player_records.items():
-        population.append({
-            "player_id": player_id,
-            "statistics": aggregate_player_statistics(data["records"])
-        })
+        statistics = aggregate_player_statistics(data["records"])
+        if is_qualified(statistics, minimum_minutes):
+            population.append({"player_id": player_id, "statistics": statistics})
     return population
 
 
@@ -241,12 +245,18 @@ PERFORMANCE_METRICS = {
 }
 
 
-def calculate_player_percentiles(session, player, competition=None, season=None, team=None):
+def calculate_player_percentiles(session, player, competition=None, season=None, team=None, minimum_minutes=DEFAULT_MINIMUM_MINUTES):
     player_records = get_player_statistics(session, player.id, competition, season, team)
     if not player_records:
         raise ValueError(f"No statistics found for {player.name} with the selected filters.")
     player_statistics = aggregate_player_statistics(player_records)
-    population = get_positional_population(session, player.position, competition, season)
+
+    # Compare against qualified peers, always including the player's own figures
+    population = [
+        item for item in get_positional_population(session, player.position, competition, season, minimum_minutes)
+        if item["player_id"] != player.id
+    ]
+    population.append({"player_id": player.id, "statistics": player_statistics})
 
     def get_metric_value(statistics, metric):
         source, direction, convert_to_per90 = PERFORMANCE_METRICS[metric]
@@ -303,37 +313,84 @@ def compare_players(player_name_1, player_name_2, mode="combined", comparison_ty
         ]
 
 
-def get_player_leaderboard(statistic="goals", limit=10, session_factory=SessionLocal):
-    allowed_statistics = {
-        "goals",
-        "assists",
-        "goals_per_90",
-        "assists_per_90",
-        "pass_accuracy",
-        "interceptions",
-        "tackles_won",
-    }
+LEADERBOARD_STATISTICS = {
+    "goals",
+    "assists",
+    "goals_per_90",
+    "assists_per_90",
+    "pass_accuracy",
+    "interceptions",
+    "tackles_won",
+}
 
-    if statistic not in allowed_statistics:
+# Rates need a minimum sample; totals already reward playing time
+RATE_STATISTICS = {"goals_per_90", "assists_per_90", "pass_accuracy"}
+
+
+def get_player_leaderboard(statistic="goals", limit=10, position=None, minimum_minutes=None, session_factory=SessionLocal):
+    if statistic not in LEADERBOARD_STATISTICS:
         raise ValueError("Invalid statistic selected.")
 
     if limit < 1:
         raise ValueError("Limit must be at least 1.")
 
+    if minimum_minutes is None:
+        minimum_minutes = DEFAULT_MINIMUM_MINUTES if statistic in RATE_STATISTICS else 0
+
     with session_factory() as session:
-        return (
+        query = (
             session.query(Player, PlayerStatistics)
             .join(PlayerStatistics)
-            .filter(
-                getattr(PlayerStatistics, statistic).isnot(None)
-            )
-            .order_by(
-                getattr(PlayerStatistics, statistic).desc(),
-                Player.name.asc()
-            )
+            .filter(getattr(PlayerStatistics, statistic).isnot(None))
+        )
+
+        if position:
+            query = query.filter(Player.position.ilike(position))
+
+        if minimum_minutes > 0:
+            query = query.filter(PlayerStatistics.estimated_minutes >= minimum_minutes)
+
+        return (
+            query
+            .order_by(getattr(PlayerStatistics, statistic).desc(), Player.name.asc())
             .limit(limit)
             .all()
         )
+
+
+def per_90(statistics, field):
+    value = getattr(statistics, field)
+    minutes = statistics.estimated_minutes
+    return round(value / minutes * 90, 2) if value is not None and minutes else None
+
+
+# Profile ranks compare rates, so a player is not ranked down for playing fewer minutes
+PROFILE_RANK_METRICS = {
+    "goals_rank": "goals_per_90",
+    "assists_rank": "assists_per_90",
+    "passing_accuracy_rank": "pass_accuracy",
+    "tackles_won_rank": "tackles_won_per_90",
+    "interceptions_rank": "interceptions_per_90",
+    "chances_created_rank": "chances_created",
+    "dribbles_rank": "dribbles_per_90",
+    "aerial_duels_won_rank": "aerial_duels_won",
+}
+
+COMPUTED_PER_90 = {"chances_created", "aerial_duels_won"}
+
+
+def rank_among(stats, peers, metric):
+    """Rank (1 = best) and how many peers have a value. Missing values are left out, not treated as 0."""
+    def value_of(record):
+        return per_90(record, metric) if metric in COMPUTED_PER_90 else getattr(record, metric)
+
+    values = [value for value in (value_of(peer) for peer in peers) if value is not None]
+    own_value = value_of(stats)
+
+    if own_value is None:
+        return None, len(values)
+
+    return 1 + sum(value > own_value for value in values), len(values)
 
 
 def get_player_profile(player_name, session_factory=SessionLocal):
@@ -359,60 +416,24 @@ def get_player_profile(player_name, session_factory=SessionLocal):
             .filter(
                 Player.position == player.position,
                 PlayerStatistics.competition_id == competition.id,
-                PlayerStatistics.season_id == season.id
+                PlayerStatistics.season_id == season.id,
+                PlayerStatistics.player_id != player.id,
+                PlayerStatistics.estimated_minutes >= DEFAULT_MINIMUM_MINUTES
             )
             .all()
         )
 
-        positional_count = len(positional_players)
+        peers = [other_stats for _, other_stats in positional_players] + [stats]
+        positional_ranking = {
+            "players_in_position": len(peers),
+            "minimum_minutes": DEFAULT_MINIMUM_MINUTES,
+            "qualified": (stats.estimated_minutes or 0) >= DEFAULT_MINIMUM_MINUTES,
+        }
 
-        goals_rank = 1 + sum(
-            1
-            for _, other_stats in positional_players
-            if (other_stats.goals or 0) > (stats.goals or 0)
-        )
-
-        assists_rank = 1 + sum(
-            1
-            for _, other_stats in positional_players
-            if (other_stats.assists or 0) > (stats.assists or 0)
-        )
-
-        passing_accuracy_rank = 1 + sum(
-            1
-            for _, other_stats in positional_players
-            if (other_stats.pass_accuracy or 0) > (stats.pass_accuracy or 0)
-        )
-
-        tackles_won_rank = 1 + sum(
-            1
-            for _, other_stats in positional_players
-            if (other_stats.tackles_won or 0) > (stats.tackles_won or 0)
-        )
-
-        interceptions_rank = 1 + sum(
-            1
-            for _, other_stats in positional_players
-            if (other_stats.interceptions or 0) > (stats.interceptions or 0)
-        )
-
-        chances_created_rank = 1 + sum(
-            1
-            for _, other_stats in positional_players
-            if (other_stats.chances_created or 0) > (stats.chances_created or 0)
-        )
-
-        dribbles_rank = 1 + sum(
-            1
-            for _, other_stats in positional_players
-            if (other_stats.dribbles or 0) > (stats.dribbles or 0)
-        )
-
-        aerial_duels_won_rank = 1 + sum(
-            1
-            for _, other_stats in positional_players
-            if (other_stats.aerial_duels_won or 0) > (stats.aerial_duels_won or 0)
-        )
+        for rank_name, metric in PROFILE_RANK_METRICS.items():
+            rank, total = rank_among(stats, peers, metric)
+            positional_ranking[rank_name] = rank
+            positional_ranking[rank_name.replace("_rank", "_total")] = total
 
         statistics = {
             column.name: getattr(stats, column.name)
@@ -426,22 +447,15 @@ def get_player_profile(player_name, session_factory=SessionLocal):
             }
         }
 
+        for field in ("chances_created", "key_passes", "aerial_duels_won"):
+            statistics[f"{field}_per_90"] = per_90(stats, field)
+
         return {
             "name": player.name,
             "position": player.position,
             "team": team.name,
             "competition": competition.name,
             "season": season.name,
-            "positional_ranking": {
-                "players_in_position": positional_count,
-                "goals_rank": goals_rank,
-                "assists_rank": assists_rank,
-                "passing_accuracy_rank": passing_accuracy_rank,
-                "tackles_won_rank": tackles_won_rank,
-                "interceptions_rank": interceptions_rank,
-                "chances_created_rank": chances_created_rank,
-                "dribbles_rank": dribbles_rank,
-                "aerial_duels_won_rank": aerial_duels_won_rank
-            },
+            "positional_ranking": positional_ranking,
             "statistics": statistics
         }

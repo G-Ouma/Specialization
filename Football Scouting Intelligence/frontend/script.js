@@ -243,6 +243,14 @@ function polar(cx, cy, r, i, n) {
 }
 
 
+function minutesWarning(players) {
+    const low = players.filter(p => p.minutes_qualified === false);
+    if (!low.length) return "";
+    const names = low.map(p => `${esc(p.name)} (${esc(Math.round(p.estimated_minutes ?? 0))} min)`).join(" and ");
+    return `<p class="minutes-warning">${names} played fewer than ${esc(low[0].minimum_minutes ?? 450)} minutes, so these scores rest on a small sample.</p>`;
+}
+
+
 function renderComparison(p1, p2) {
     const metrics = Object.entries(COMPARE_CATEGORIES).flatMap(([category, rows]) => rows.map(([label, field]) => ({category, label, scores: [p1.percentiles?.[field] ?? null, p2.percentiles?.[field] ?? null]})));
     const categoryScores = Object.keys(COMPARE_CATEGORIES).map(category => {
@@ -250,7 +258,9 @@ function renderComparison(p1, p2) {
         return {category, a: mean(own.map(m => m.scores[0])), b: mean(own.map(m => m.scores[1]))};
     });
     const overall = [mean(categoryScores.map(c => c.a)), mean(categoryScores.map(c => c.b))];
-    const lead = overall[0] !== null && overall[1] !== null && overall[0] !== overall[1] ? overall[0] > overall[1] ? 0 : 1 : -1;
+    // No "leader" highlight when either score rests on too few minutes
+    const bothQualified = p1.minutes_qualified !== false && p2.minutes_qualified !== false;
+    const lead = bothQualified && overall[0] !== null && overall[1] !== null && overall[0] !== overall[1] ? overall[0] > overall[1] ? 0 : 1 : -1;
     const card = (p, score, index) => `
         <div class="cmp-card ${lead === index ? "lead" : ""}">
             <div class="score-circle cmp-s${index}">${score === null ? "N/A" : score.toFixed(0)}</div>
@@ -286,7 +296,8 @@ function renderComparison(p1, p2) {
     const tableRows = COMPARE_TABLE_ROWS.map(([label, field]) => `<tr><td>${label}</td><td>${esc(p1[field] ?? "N/A")}</td><td>${esc(p2[field] ?? "N/A")}</td></tr>`).join("");
     return `
         <div class="cmp-head">${card(p1, overall[0], 0)}${card(p2, overall[1], 1)}</div>
-        <p class="cmp-note">Score is out of 100 and represent positional percentiles. Each category score is the average of its available metric percentiles. Lower-is-better metrics are adjusted accordingly. Missing statistics are excluded.</p>
+        ${minutesWarning([p1, p2])}
+        <p class="cmp-note">Scores are out of 100 and represent percentiles against players in the same position with at least ${esc(p1.minimum_minutes ?? 450)} minutes. Each category score is the average of its available metric percentiles. Lower-is-better metrics are adjusted accordingly. Missing statistics are excluded.</p>
         <div class="cmp-charts">
             <div class="cmp-panel"><h3>Category Scores</h3>
                 <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Category score comparison">${dots}</svg></div>
@@ -345,6 +356,9 @@ async function comparePlayers() {
 }
 
 
+const MINIMUM_MINUTES = 450;
+const RATE_STATISTICS = new Set(["goals_per_90", "assists_per_90", "pass_accuracy"]);
+
 async function loadLeaderboard() {
     const statistic = document.getElementById("leaderboard-statistic").value;
     const limit = document.getElementById("leaderboard-limit").value;
@@ -358,7 +372,9 @@ async function loadLeaderboard() {
 
     resultsContainer.textContent = "Generating leaderboard...";
 
+    const position = document.getElementById("leaderboard-position").value;
     const params = new URLSearchParams({statistic: statistic, limit: limit});
+    if (position) params.append("position", position);
 
     try {
         const response = await fetch(`${API_URL}/players/leaderboard?${params}`);
@@ -374,7 +390,8 @@ async function loadLeaderboard() {
                         <th>Rank</th>
                         <th>Player</th>
                         <th>Position</th>
-                        <th>${statistic.replaceAll("_", " ")}</th>
+                        <th>Minutes</th>
+                        <th>${esc(statistic.replaceAll("_", " "))}</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -384,9 +401,10 @@ async function loadLeaderboard() {
             table += `
                 <tr>
                     <td>${index + 1}</td>
-                    <td>${player.name}</td>
-                    <td>${player.position || "Unknown"}</td>
-                    <td>${player.value ?? "N/A"}</td>
+                    <td>${esc(player.name)}</td>
+                    <td>${esc(player.position || "Unknown")}</td>
+                    <td>${esc(player.minutes == null ? "N/A" : Math.round(player.minutes))}</td>
+                    <td>${esc(player.value ?? "N/A")}</td>
                 </tr>
             `;
         });
@@ -395,6 +413,9 @@ async function loadLeaderboard() {
                 </tbody>
             </table>
         `;
+
+        if (!data.length) table = "<p>No players match these settings.</p>";
+        if (RATE_STATISTICS.has(statistic)) table += `<p class="cmp-note">Rates only include players with at least ${MINIMUM_MINUTES} minutes, so a short cameo can't top the board.</p>`;
 
         resultsContainer.innerHTML = table;
 
@@ -449,11 +470,15 @@ function esc(value) {
     return String(value ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
 }
 
-// Rank 1 of N => 100th percentile, last place => 0
+// Rank 1 of N => 100th percentile, last place => 0. Each metric has its own N, since players missing a value are left out.
 function toPercentile(rank, total) {
     if (!rank || !total) return null;
     if (total < 2) return 100;
     return Math.max(0, Math.min(100, Math.round(100 * (1 - (rank - 1) / (total - 1)))));
+}
+
+function metricPeers(ranking, rankField, fallback) {
+    return ranking[rankField.replace(/_rank$/, "_total")] ?? fallback;
 }
 
 function percentileClass(p) {
@@ -467,27 +492,28 @@ function percentileClass(p) {
 // [label, statistic field, positional-ranking field | null, suffix]
 const PROFILE_PANELS = [
     ["Attacking Play", [
-        ["Goals", "goals", "goals_rank"],
-        ["Assists", "assists", "assists_rank"],
+        ["Goals", "goals"],
+        ["Assists", "assists"],
         ["Shots", "shots"],
-        ["Goals per 90", "goals_per_90"],
-        ["Assists per 90", "assists_per_90"],
+        ["Goals per 90", "goals_per_90", "goals_rank"],
+        ["Assists per 90", "assists_per_90", "assists_rank"],
         ["Shots per 90", "shots_per_90"],
-        ["Dribbles", "dribbles", "dribbles_rank"],
+        ["Dribbles per 90", "dribbles_per_90", "dribbles_rank"],
         ["Box touches", "box_touches"]
     ]],
     ["Passing & Creativity", [
         ["Pass accuracy", "pass_accuracy", "passing_accuracy_rank", "%"],
         ["Key passes", "key_passes"],
-        ["Chances created", "chances_created", "chances_created_rank"],
+        ["Chances created", "chances_created"],
+        ["Chances created per 90", "chances_created_per_90", "chances_created_rank"],
         ["Progressive passes", "progressive_passes_complete"],
         ["Passes completed", "passes_complete"],
         ["Box carries", "box_carries"]
     ]],
     ["Defensive Performance", [
-        ["Tackles won", "tackles_won", "tackles_won_rank"],
-        ["Interceptions", "interceptions", "interceptions_rank"],
-        ["Aerial duels won", "aerial_duels_won", "aerial_duels_won_rank"],
+        ["Tackles won per 90", "tackles_won_per_90", "tackles_won_rank"],
+        ["Interceptions per 90", "interceptions_per_90", "interceptions_rank"],
+        ["Aerial duels won per 90", "aerial_duels_won_per_90", "aerial_duels_won_rank"],
         ["Aerial success", "aerial_duels_success_rate", null, "%"],
         ["Tackle success", "tackle_success_rate", null, "%"],
         ["Clearances", "clearances"],
@@ -508,7 +534,8 @@ function buildPanel(title, rows, stats, ranking, total) {
 
     rows.forEach(([label, field, rankField, suffix = ""]) => {
         const value = stats[field];
-        const percentile = rankField ? toPercentile(ranking[rankField], total) : null;
+        const metricTotal = rankField ? metricPeers(ranking, rankField, total) : total;
+        const percentile = rankField ? toPercentile(ranking[rankField], metricTotal) : null;
         // Percent-based stats with no ranking still get a neutral bar on a 0-100 scale
         const width = percentile !== null ? percentile : (suffix === "%" && value != null ? Math.min(100, value) : 0);
 
@@ -519,10 +546,10 @@ function buildPanel(title, rows, stats, ranking, total) {
         const fill = el("div", `bar-fill ${percentileClass(percentile)}`);
         fill.style.width = `${width}%`;
         track.appendChild(fill);
-        if (percentile !== null) track.title = `${percentile}th percentile among ${total} players in this position`;
+        if (percentile !== null) track.title = `${percentile}th percentile among ${metricTotal} players in this position`;
         row.appendChild(track);
 
-        row.appendChild(el("span", "bar-value", value == null ? "N/A" : `${value}${suffix}`));
+        row.appendChild(el("span", "bar-value", value == null ? "N/A" : `${Number.isFinite(value) ? Math.round(value * 100) / 100 : value}${suffix}`));
         panel.appendChild(row);
     });
 
@@ -540,12 +567,14 @@ function renderPlayerProfile(data) {
     // Percentiles derived from positional rankings
     const ranked = PROFILE_PANELS.flatMap(([, rows]) => rows)
         .filter(([, , rankField]) => rankField)
-        .map(([label, field, rankField]) => ({label, value: stats[field], percentile: toPercentile(ranking[rankField], total)}))
+        .map(([label, field, rankField]) => ({label, value: stats[field], percentile: toPercentile(ranking[rankField], metricPeers(ranking, rankField, total))}))
         .filter(item => item.percentile !== null);
 
-    const average = ranked.length ? Math.round(ranked.reduce((sum, item) => sum + item.percentile, 0) / ranked.length) : null;
-    const strengths = ranked.filter(item => item.percentile >= 80 && Number(item.value) > 0);
-    const weaknesses = ranked.filter(item => item.percentile <= 25);
+    // A player under the minutes threshold is shown their bars, but gets no overall rating or tags
+    const rated = ranking.qualified !== false;
+    const average = rated && ranked.length ? Math.round(ranked.reduce((sum, item) => sum + item.percentile, 0) / ranked.length) : null;
+    const strengths = !rated ? [] : ranked.filter(item => item.percentile >= 80 && Number(item.value) > 0);
+    const weaknesses = !rated ? [] : ranked.filter(item => item.percentile <= 25);
 
     const layout = el("div", "profile-layout");
 
@@ -561,6 +590,9 @@ function renderPlayerProfile(data) {
     rating.title = "Average positional percentile";
     sidebar.appendChild(rating);
     sidebar.appendChild(el("p", "rating-caption", `Average percentile vs ${total} ${data.position || "players"}`));
+    if (ranking.qualified === false) {
+        sidebar.appendChild(el("p", "minutes-warning", `Fewer than ${ranking.minimum_minutes} minutes played, so these rankings rest on a small sample.`));
+    }
 
     const facts = el("div", "sidebar-facts");
     [["Goals", stats.goals], ["Assists", stats.assists], ["Matches", stats.matches], ["Minutes", stats.estimated_minutes]]
@@ -570,7 +602,7 @@ function renderPlayerProfile(data) {
     const addTags = (heading, items, cls) => {
         sidebar.appendChild(el("h4", "", heading));
         const group = el("div", "tag-group");
-        if (!items.length) group.appendChild(el("span", "tag tag-none", "None identified"));
+        if (!items.length) group.appendChild(el("span", "tag tag-none", rated ? "None identified" : "Not rated: too few minutes"));
         items.forEach(item => group.appendChild(el("span", `tag ${cls}`, item.label)));
         sidebar.appendChild(group);
     };
@@ -581,7 +613,7 @@ function renderPlayerProfile(data) {
     const panels = el("div", "profile-panels");
     PROFILE_PANELS.forEach(([title, rows]) => panels.appendChild(buildPanel(title, rows, stats, ranking, total)));
 
-    const note = el("p", "profile-note", "Coloured bars show percentile among players in the same position (from positional rankings). Grey bars have no ranking available.");
+    const note = el("p", "profile-note", `Coloured bars show per-90 percentiles among players in the same position with at least ${ranking.minimum_minutes ?? 450} minutes. Grey bars have no ranking available.`);
 
     const main = el("div", "profile-main");
     main.appendChild(panels);
@@ -596,6 +628,11 @@ document.getElementById("close-profile").addEventListener("click", () => {docume
 
 // Leaderboard button (was not connected before)
 document.getElementById("leaderboard-button").addEventListener("click", loadLeaderboard);
+
+// Leaderboard offers the same positions as player discovery
+document.querySelectorAll("#player-position option[value]:not([value=''])").forEach(option => {
+    document.getElementById("leaderboard-position").appendChild(new Option(option.textContent, option.value));
+});
 
 // Light / dark theme toggle
 const themeToggle = document.getElementById("theme-toggle");

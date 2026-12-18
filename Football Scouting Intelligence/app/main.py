@@ -1,12 +1,11 @@
 from fastapi import FastAPI, HTTPException, Depends, Query
-from fastapi.middleware.cors import CORSMiddleware
 
 from app.database import SessionLocal
 
 from app.queries import search_players, count_players, get_dashboard_stats, get_player_profile
 from app.queries import compare_players
 from app.queries import get_player_leaderboard
-from app.queries import calculate_player_percentiles
+from app.queries import calculate_player_percentiles, is_qualified, DEFAULT_MINIMUM_MINUTES
 
 from app.schemas import PlayerResponse, PlayerProfileResponse
 from fastapi.staticfiles import StaticFiles
@@ -17,9 +16,6 @@ app = FastAPI(
     description="API for searching, comparing and analysing football players.",
     version="1.0.0"
 )
-
-
-app.add_middleware(CORSMiddleware, allow_origins=["http://127.0.0.1:5500"], allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
 
 
 def get_session_factory():
@@ -61,13 +57,13 @@ def get_players(
 
 
 @app.get("/players/count")
-def get_players_count(name:str|None=None, position:str|None=None, minimum_goals:int|None=Query(default=None, ge=0), minimum_assists:int|None=Query(default=None, ge=0)):
-    return {"total": count_players(name=name, position=position, minimum_goals=minimum_goals, minimum_assists=minimum_assists)}
+def get_players_count(name:str|None=None, position:str|None=None, minimum_goals:int|None=Query(default=None, ge=0), minimum_assists:int|None=Query(default=None, ge=0), session_factory=Depends(get_session_factory)):
+    return {"total": count_players(name=name, position=position, minimum_goals=minimum_goals, minimum_assists=minimum_assists, session_factory=session_factory)}
 
 
 @app.get("/dashboard")
-def dashboard():
-    return get_dashboard_stats()
+def dashboard(session_factory=Depends(get_session_factory)):
+    return get_dashboard_stats(session_factory=session_factory)
 
 
 @app.get(
@@ -86,6 +82,8 @@ def compare_two_players(player1:str, player2:str, mode:str="combined", compariso
                     "name": player.name,
                     "position": player.position,
                     **statistics,
+                    "minimum_minutes": DEFAULT_MINIMUM_MINUTES,
+                    "minutes_qualified": is_qualified(statistics),
                     "percentiles": calculate_player_percentiles(session, player, competition, season, team)
                 }
                 for player, statistics in results
@@ -100,8 +98,8 @@ def compare_two_players(player1:str, player2:str, mode:str="combined", compariso
 
 
 @app.get("/players/{player_name}/profile", response_model=PlayerProfileResponse)
-def player_profile(player_name: str):
-    profile = get_player_profile(player_name)
+def player_profile(player_name: str, session_factory=Depends(get_session_factory)):
+    profile = get_player_profile(player_name, session_factory=session_factory)
 
     if profile is None:
         raise HTTPException(
@@ -113,17 +111,23 @@ def player_profile(player_name: str):
 
 
 @app.get("/players/leaderboard")
-def player_leaderboard(statistic: str = "goals", limit: int = Query(default=10, ge=1, le=100), session_factory=Depends(get_session_factory)
+def player_leaderboard(
+    statistic: str = "goals",
+    limit: int = Query(default=10, ge=1, le=100),
+    position: str | None = None,
+    minimum_minutes: int | None = Query(default=None, ge=0),
+    session_factory=Depends(get_session_factory)
 ):
     try:
-        results = get_player_leaderboard(statistic=statistic, limit=limit, session_factory=session_factory)
+        results = get_player_leaderboard(statistic=statistic, limit=limit, position=position, minimum_minutes=minimum_minutes, session_factory=session_factory)
 
         return [
             {
                 "name": player.name,
                 "position": player.position,
                 "statistic": statistic,
-                "value": getattr(statistics, statistic)
+                "value": getattr(statistics, statistic),
+                "minutes": statistics.estimated_minutes
             }
             for player, statistics in results
         ]
