@@ -18,6 +18,7 @@
 
             <nav aria-label="Main">
                 <a href="#home" data-view-link="home">Find a player</a>
+                <a href="#compare" data-view-link="compare">Compare</a>
                 <a href="#shortlist" data-view-link="shortlist">Shortlist (<span id="shortlist-count">0</span>)</a>
                 <a href="#advanced" data-view-link="advanced">Advanced tools</a>
             </nav>
@@ -113,11 +114,37 @@
             <div class="report-toolbar">
                 <button type="button" id="report-back" class="ghost-button">← Back to players</button>
                 <div class="report-toolbar-actions">
+                    <a id="report-compare" class="ghost-button" href="#compare">Compare with another player</a>
                     <button type="button" id="report-shortlist" class="ghost-button" aria-pressed="false">Add to shortlist</button>
                     <button type="button" id="report-print" class="ghost-button">Print or save as PDF</button>
                 </div>
             </div>
             <article id="report-content" class="scout-report" aria-live="polite"></article>
+        </div>
+
+        <div id="compare-view" class="view" hidden>
+            <section class="home-step">
+                <p class="eyebrow">Head to head</p>
+                <h2 class="home-title">Compare two players</h2>
+                <p class="h2h-intro">Type two names and we'll show who is better at what, in plain words.</p>
+
+                <form id="h2h-form" class="h2h-form" autocomplete="off">
+                    <label class="h2h-field is-a">
+                        <span>First player</span>
+                        <input id="h2h-one" type="text" list="h2h-names" placeholder="Start typing a name, e.g. Kane">
+                    </label>
+                    <span class="h2h-vs" aria-hidden="true">vs</span>
+                    <label class="h2h-field is-b">
+                        <span>Second player</span>
+                        <input id="h2h-two" type="text" list="h2h-names" placeholder="Start typing a name, e.g. Vardy">
+                    </label>
+                    <button type="submit" class="primary-button h2h-go">Compare</button>
+                    <datalist id="h2h-names"></datalist>
+                </form>
+                <div id="h2h-picks" class="h2h-picks"></div>
+            </section>
+
+            <section id="h2h-result" class="h2h-result" aria-live="polite"></section>
         </div>
 
         <div id="shortlist-view" class="view" hidden>
@@ -145,7 +172,7 @@
                 <a href="#dashboard">Dashboard</a>
                 <a href="#discovery">Player Discovery</a>
                 <a href="#find-player">Find a Player</a>
-                <a href="#comparison">Comparison</a>
+                <a href="#compare">Compare two players</a>
                 <a href="#leaderboard">Leaderboard</a>
             </nav>
         <section class="dashboard" id="dashboard">
@@ -249,34 +276,6 @@
             <div id="find-results"></div>
         </section>
 
-        <section class="player-comparison" id="comparison">
-            <h2>Compare Players</h2>
-            <p>Select two players and configure the comparison.</p>
-
-            <div class="comparison-controls">
-                <input type="text" id="player-one" placeholder="First player name">
-                <input type="text" id="player-two" placeholder="Second player name">
-
-                <select id="comparison-type">
-                    <option value="same-position">Same Position (Default)</option>
-                    <option value="cross-position">Cross Position</option>
-                </select>
-
-                <select id="comparison-mode">
-                    <option value="combined">Combined Statistics</option>
-                    <option value="single">Single Competition & Season</option>
-                </select>
-
-                <input type="text" id="comparison-competition" placeholder="Competition (e.g. Premier League)">
-                <input type="text" id="comparison-season" placeholder="Season (e.g. 2015-16)">
-                <input type="text" id="comparison-team" placeholder="Team (optional)">
-
-                <button id="compare-button">Compare Players</button>
-            </div>
-
-            <div id="comparison-results"></div>
-        </section>
-        
         <section class="leaderboard" id="leaderboard">
             <h2>Player Leaderboard</h2>
             <p>Rank players by their performance statistics.</p>
@@ -338,6 +337,7 @@
 
     <script src="script.js"></script>
     <script src="shortlist.js"></script>
+    <script src="compare.js"></script>
     <script src="home.js"></script>
 </body>
 </html>

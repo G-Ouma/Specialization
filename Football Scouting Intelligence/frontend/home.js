@@ -11,16 +11,18 @@ const RESULT_TITLES = {
 const homeState = {role: "goalscorer", position: null, label: null};
 
 // ---------- Views: the manager home and the advanced tools ----------
-const ADVANCED_ANCHORS = ["advanced", "dashboard", "discovery", "find-player", "comparison", "leaderboard"];
+const ADVANCED_ANCHORS = ["advanced", "dashboard", "discovery", "find-player", "leaderboard"];
 
 function showView() {
-    const anchor = location.hash.replace("#", "");
+    let anchor = location.hash.replace("#", "");
+    if (anchor === "comparison") anchor = "compare";  // old link to the advanced comparison
     const view = ADVANCED_ANCHORS.includes(anchor) ? "advanced"
         : anchor.startsWith("report/") ? "report"
         : anchor === "shortlist" ? "shortlist"
+        : anchor === "compare" || anchor.startsWith("compare/") ? "compare"
         : "home";
 
-    ["home", "report", "shortlist", "advanced"].forEach(name => {
+    ["home", "report", "compare", "shortlist", "advanced"].forEach(name => {
         document.getElementById(`${name}-view`).hidden = name !== view;
     });
     document.querySelectorAll("[data-view-link]").forEach(link => {
@@ -31,6 +33,7 @@ function showView() {
 
     if (view === "report") openReport(decodeURIComponent(anchor.slice("report/".length)));
     if (view === "shortlist") renderShortlist();
+    if (view === "compare") openCompare(anchor.slice("compare/".length));
     if (view !== "report") document.title = "Football Scouting Intelligence";
 }
 
@@ -172,6 +175,7 @@ async function openReport(name) {
         if (!response.ok) throw new Error(data.detail || "Could not load the scout report.");
         renderReport(data);
         syncReportShortlist(data);
+        document.getElementById("report-compare").href = `#compare/${encodeURIComponent(data.name)}`;
         document.title = `${data.name} · Scout report`;
     } catch (error) {
         content.replaceChildren(el("p", "home-message", error.message));
