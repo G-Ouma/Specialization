@@ -54,6 +54,11 @@ def test_goalscorers_rank_by_scoring_within_their_league():
     assert result["candidates"][0]["score"] == 100
     assert result["candidates"][-1]["score"] == 0
 
+    # total counts every match, so the page can say "top 2 of 3"
+    top_two = find_candidates("goalscorer", competition="Super League", limit=2, session_factory=TestSessionLocal)
+    assert len(top_two["candidates"]) == 2
+    assert top_two["total"] == 3
+
 
 def test_best_player_in_a_weaker_league_scores_as_high_as_in_a_stronger_one():
     add_forward("Kenyan Star", "Super League", "Kenya", 0.6)

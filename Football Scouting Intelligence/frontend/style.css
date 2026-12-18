@@ -535,3 +535,6 @@ a.primary-button:hover { background: var(--accent-hover); }
     .table-count { margin-left: 0; }
     .table-player-sub { max-width: 150px; }
 }
+
+.home-more { display: block; margin: 18px auto 0; min-width: 200px; padding: 0 20px; border-radius: 10px; }
+.home-more[hidden] { display: none; }

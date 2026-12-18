@@ -8,7 +8,8 @@ const RESULT_TITLES = {
     centre_back: "centre-backs who stop goals",
 };
 
-const homeState = {role: "goalscorer", position: null, label: null};
+const HOME_PAGE_SIZE = 9;
+const homeState = {role: "goalscorer", position: null, label: null, limit: HOME_PAGE_SIZE};
 
 // ---------- Views: the manager home and the advanced tools ----------
 const ADVANCED_ANCHORS = ["advanced", "dashboard", "discovery", "find-player", "leaderboard", "scout-table"];
@@ -58,7 +59,7 @@ document.querySelectorAll(".need-card").forEach(card => {
     card.addEventListener("click", () => {
         setPressed(".need-card", card);
         Object.assign(homeState, {role: card.dataset.role, position: null, label: null});
-        searchHome();
+        newHomeSearch();
     });
 });
 
@@ -71,12 +72,16 @@ document.querySelectorAll(".pitch-spot").forEach(spot => {
             return;
         }
         Object.assign(homeState, {role: spot.dataset.role, position: spot.dataset.position, label: spot.dataset.label});
-        searchHome();
+        newHomeSearch();
         document.getElementById("home-results-title").scrollIntoView({behavior: "smooth", block: "start"});
     });
 });
 
-document.getElementById("home-search").addEventListener("click", searchHome);
+document.getElementById("home-search").addEventListener("click", newHomeSearch);
+document.getElementById("home-more").addEventListener("click", () => {
+    homeState.limit += HOME_PAGE_SIZE;
+    searchHome();
+});
 
 // ---------- Search and cards ----------
 function showHomeMessage(text) {
@@ -84,8 +89,14 @@ function showHomeMessage(text) {
     results.replaceChildren(el("p", "home-message", text));
 }
 
+// A new search starts again from the top 9; "Show more" keeps the search and asks for more
+function newHomeSearch() {
+    homeState.limit = HOME_PAGE_SIZE;
+    searchHome();
+}
+
 async function searchHome() {
-    const params = new URLSearchParams({role: homeState.role, limit: "9", minimum_minutes: document.getElementById("home-minutes").value});
+    const params = new URLSearchParams({role: homeState.role, limit: String(homeState.limit), minimum_minutes: document.getElementById("home-minutes").value});
     const {competition, season} = leagueFilter(document.getElementById("home-league").value);
     if (competition) params.set("competition", competition);
     if (season) params.set("season", season);
@@ -95,7 +106,9 @@ async function searchHome() {
     if (nationality) params.set("nationality", nationality);
     if (homeState.position) params.set("position", homeState.position);
 
-    showHomeMessage("Finding players...");
+    // Keep the cards on screen while more are loading
+    if (homeState.limit === HOME_PAGE_SIZE) showHomeMessage("Finding players...");
+    else document.getElementById("home-more").textContent = "Loading...";
 
     try {
         const response = await fetch(`${API_URL}/scouting/search?${params}`);
@@ -103,9 +116,16 @@ async function searchHome() {
         if (!response.ok) throw new Error(data.detail || "Could not find players.");
 
         const what = homeState.label ? `${homeState.label.toLowerCase()}s for you` : RESULT_TITLES[homeState.role];
-        document.getElementById("home-results-title").textContent = data.candidates.length ? `${data.candidates.length} ${what}` : `No ${what} yet`;
+        const shown = data.candidates.length;
+        document.getElementById("home-results-title").textContent = !shown ? `No ${what} yet`
+            : shown < data.total ? `Top ${shown} of ${data.total} ${what}`
+            : `${shown} ${what}`;
 
-        if (!data.candidates.length) {
+        const more = document.getElementById("home-more");
+        more.hidden = shown >= data.total;
+        more.textContent = `Show ${Math.min(HOME_PAGE_SIZE, data.total - shown)} more`;
+
+        if (!shown) {
             showHomeMessage("Nobody matches yet. Try all leagues, or fewer games played.");
             return;
         }
@@ -218,7 +238,7 @@ function renderReport(data) {
         el("p", "report-meta", [data.team, data.competition, data.nationality, data.games ? `${data.games} games, ${data.starts ?? "?"} starts` : null].filter(Boolean).join(" · "))
     );
     const ranked = el("div", "report-ranked");
-    ranked.append(el("span", "report-ranked-number", String(data.peer_count)), el("span", null, `${data.peers} in ${data.competition} to compare with`));
+    ranked.append(el("span", null, "Ranked against"), el("span", "report-ranked-number", String(data.peer_count)), el("span", null, `${data.peers} in ${data.competition}`));
     hero.append(who, ranked);
 
     const parts = [hero];
@@ -255,4 +275,4 @@ function renderReport(data) {
     content.replaceChildren(...parts);
 }
 
-document.addEventListener("DOMContentLoaded", () => {showView(); searchHome();});
+document.addEventListener("DOMContentLoaded", () => {showView(); newHomeSearch();});
