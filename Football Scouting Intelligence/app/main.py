@@ -8,6 +8,7 @@ from app.queries import get_player_leaderboard
 from app.queries import calculate_player_percentiles, is_qualified, DEFAULT_MINIMUM_MINUTES
 
 from app.schemas import PlayerResponse, PlayerProfileResponse
+from app.scouting import find_candidates, list_roles, SCOUTING_MINIMUM_MINUTES
 from fastapi.staticfiles import StaticFiles
 
 
@@ -153,6 +154,33 @@ def player_leaderboard(
             for player, statistics, team, competition_row, season_row in results
         ]
 
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error))
+
+
+@app.get("/scouting/roles")
+def scouting_roles():
+    """Roles a club can search for, with the positions and metrics behind each."""
+    return list_roles()
+
+
+@app.get("/scouting/search")
+def scouting_search(
+    role: str = "goalscorer",
+    competition: str | None = None,
+    season: str | None = None,
+    exclude_competition: str | None = None,
+    nationality: str | None = None,
+    minimum_minutes: int = Query(default=SCOUTING_MINIMUM_MINUTES, ge=0),
+    limit: int = Query(default=20, ge=1, le=100),
+    session_factory=Depends(get_session_factory)
+):
+    """Candidates for a squad gap, scored on the role's metrics within their own league."""
+    try:
+        return find_candidates(
+            role, competition=competition, season=season, exclude_competition=exclude_competition,
+            nationality=nationality, minimum_minutes=minimum_minutes, limit=limit, session_factory=session_factory
+        )
     except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error))
 

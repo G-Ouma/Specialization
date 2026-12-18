@@ -853,3 +853,22 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
     font-size: 12px;
     line-height: 1.5;
 }
+
+#find-results {
+    margin-top: 25px;
+    overflow-x: auto;
+}
+
+#find-results small {
+    color: var(--muted);
+}
+
+.score-pill {
+    display: inline-block;
+    min-width: 40px;
+    padding: 4px 8px;
+    border-radius: 999px;
+    color: #fff;
+    font-weight: 700;
+    text-align: center;
+}

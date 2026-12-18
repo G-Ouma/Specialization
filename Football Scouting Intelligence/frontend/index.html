@@ -19,6 +19,7 @@
             <nav>
                 <a href="#dashboard">Dashboard</a>
                 <a href="#discovery">Player Discovery</a>
+                <a href="#find-player">Find a Player</a>
                 <a href="#comparison">Comparison</a>
                 <a href="#leaderboard">Leaderboard</a>
             </nav>
@@ -113,6 +114,31 @@
         </section>
 
         
+        <section class="leaderboard find-player" id="find-player">
+            <h2>Find a Player</h2>
+            <p>Name the gap in your squad and get candidates from every league, scored on the stats that matter for the role. Scores are percentiles against the same role in the player's own league.</p>
+
+            <div class="leaderboard-controls">
+                <select id="find-role" aria-label="Role"></select>
+
+                <select id="find-league" class="league-select" aria-label="Only this league">
+                    <option value="">Any league</option>
+                </select>
+
+                <select id="find-exclude" class="league-select" aria-label="Leave out this league">
+                    <option value="">Leave out no league</option>
+                </select>
+
+                <input type="text" id="find-nationality" placeholder="Nationality (optional)" aria-label="Nationality">
+
+                <input type="number" id="find-minutes" min="0" value="900" aria-label="Minimum minutes" title="Minimum minutes">
+
+                <button id="find-button">Find Candidates</button>
+            </div>
+
+            <div id="find-results"></div>
+        </section>
+
         <section class="player-comparison" id="comparison">
             <h2>Compare Players</h2>
             <p>Select two players and configure the comparison.</p>

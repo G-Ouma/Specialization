@@ -466,13 +466,21 @@ async function loadLeaderboard() {
 }
 
 
-document.getElementById("players-table").addEventListener("click", async (event) => {const link = event.target.closest(".player-profile-link");
-
+document.getElementById("players-table").addEventListener("click", (event) => {
+    const link = event.target.closest(".player-profile-link");
     if (!link) return;
-
     event.preventDefault();
+    openProfile(decodeURIComponent(link.dataset.player));
+});
 
-    const playerName = decodeURIComponent(link.dataset.player);
+document.getElementById("find-results").addEventListener("click", (event) => {
+    const link = event.target.closest(".find-profile-link");
+    if (!link) return;
+    event.preventDefault();
+    openProfile(decodeURIComponent(link.dataset.player));
+});
+
+async function openProfile(playerName) {
     const profileSection = document.getElementById("player-profile");
     const profileContent = document.getElementById("profile-content");
 
@@ -494,7 +502,7 @@ document.getElementById("players-table").addEventListener("click", async (event)
         profileContent.textContent = error.message;
         console.error(error);
     }
-});
+}
 
 
 
@@ -689,3 +697,80 @@ themeToggle.addEventListener("click", () => {
 });
 
 syncThemeButton();
+
+
+// ---------- Find a player for a squad gap ----------
+const METRIC_LABELS = {
+    goals_per_90: "Goals/90", shots_per_90: "Shots/90", box_touches_per_90: "Box touches/90",
+    assists_per_90: "Assists/90", chances_created_per_90: "Chances/90", dribbles_per_90: "Dribbles/90",
+    progressive_passes_complete_per_90: "Prog. passes/90", tackles_won_per_90: "Tackles won/90",
+    interceptions_per_90: "Interceptions/90", ball_won_opponent_per_90: "Ball won high/90",
+    pass_accuracy: "Pass %", aerial_duels_success_rate: "Aerial %", clearances_per_90: "Clearances/90",
+    tackle_success_rate: "Tackle %"
+};
+
+async function loadRoles() {
+    try {
+        const response = await fetch(`${API_URL}/scouting/roles`);
+        if (!response.ok) throw new Error("Could not retrieve roles.");
+        const roles = await response.json();
+        const select = document.getElementById("find-role");
+        roles.forEach(role => select.appendChild(new Option(role.label, role.role)));
+    } catch (error) {console.error(error);}
+}
+
+async function findCandidates() {
+    const resultsContainer = document.getElementById("find-results");
+    const params = new URLSearchParams({role: document.getElementById("find-role").value, limit: 15});
+
+    const only = leagueFilter(document.getElementById("find-league").value);
+    if (only.competition) {params.append("competition", only.competition); params.append("season", only.season);}
+
+    const exclude = leagueFilter(document.getElementById("find-exclude").value);
+    if (exclude.competition) params.append("exclude_competition", exclude.competition);
+
+    const nationality = document.getElementById("find-nationality").value.trim();
+    if (nationality) params.append("nationality", nationality);
+
+    const minutes = document.getElementById("find-minutes").value;
+    if (minutes !== "") params.append("minimum_minutes", minutes);
+
+    resultsContainer.textContent = "Finding candidates...";
+
+    try {
+        const response = await fetch(`${API_URL}/scouting/search?${params}`);
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.detail || "Could not find candidates.");
+
+        if (!data.candidates.length) {
+            resultsContainer.textContent = "No players match these settings. Try fewer filters or lower the minimum minutes.";
+            return;
+        }
+
+        const metrics = Object.keys(data.candidates[0].metrics);
+        const header = metrics.map(metric => `<th>${esc(METRIC_LABELS[metric] || metric)}</th>`).join("");
+        const rows = data.candidates.map((player, index) => `
+            <tr>
+                <td>${index + 1}</td>
+                <td><span class="score-pill ${percentileClass(player.score)}">${esc(Math.round(player.score))}</span></td>
+                <td><a href="#" class="player-profile-link find-profile-link" data-player="${encodeURIComponent(player.name)}">${esc(player.name)}</a><br><small>${esc(player.position || "")}${player.nationality ? `, ${esc(player.nationality)}` : ""}</small></td>
+                <td>${esc(player.team)}</td>
+                <td>${esc(`${player.competition} ${player.season}`)}</td>
+                <td>${esc(Math.round(player.minutes))}</td>
+                ${metrics.map(metric => `<td>${esc(player.metrics[metric] ?? "N/A")}</td>`).join("")}
+            </tr>`).join("");
+
+        resultsContainer.innerHTML = `
+            <table>
+                <thead><tr><th>#</th><th>Score</th><th>Player</th><th>Team</th><th>League</th><th>Minutes</th>${header}</tr></thead>
+                <tbody>${rows}</tbody>
+            </table>
+            <p class="cmp-note">${esc(data.label)}: ${esc(data.positions.join(", "))} with at least ${esc(data.minimum_minutes)} minutes. Score = weighted average of the player's percentiles on these stats, against the same role in their league and season.</p>`;
+    } catch (error) {
+        resultsContainer.textContent = error.message;
+        console.error(error);
+    }
+}
+
+document.getElementById("find-button").addEventListener("click", findCandidates);
+document.addEventListener("DOMContentLoaded", loadRoles);
