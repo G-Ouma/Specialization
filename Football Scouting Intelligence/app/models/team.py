@@ -8,6 +8,7 @@ class Team(Base):
     __tablename__ = "teams"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    name: Mapped[str] = mapped_column(String(100), nullable=False, unique=True)
-    
+    external_id: Mapped[str | None] = mapped_column(String(50), unique=True)
+    name: Mapped[str] = mapped_column(String(100), nullable=False, index=True)
+
     statistics: Mapped[list["PlayerStatistics"]] = relationship(back_populates="team")

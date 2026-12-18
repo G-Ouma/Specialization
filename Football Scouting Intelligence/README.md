@@ -45,9 +45,9 @@ Football Scouting Intelligence/
 
 ## Data model
 
-- **Player:** name and position.
-- **Team**, **Competition**, **Season:** reference tables.
-- **PlayerStatistics:** one record per player, team, competition and season (enforced as unique). Holds passing, attacking, defensive, crossing, possession and per-90 metrics plus estimated minutes.
+- **Player:** name, nationality, main position and a stable `external_id` from the data source. Names are not unique, because two players can share one.
+- **Team:** name and `external_id`. **Competition:** name and country, unique together, since Kenya and England both have a "Premier League". **Season:** name.
+- **PlayerStatistics:** one record per player, team, competition and season (enforced as unique), including the position played that season. Holds passing, attacking, defensive, crossing, possession and per-90 metrics plus estimated minutes.
 
 ## Local setup
 
@@ -72,11 +72,13 @@ The project uses the shared virtual environment and `.env` file at the repositor
    cd "Football Scouting Intelligence"
    ```
 
-4. Check the connections and create the tables:
+4. Check the connections and bring the database up to the latest schema:
 
    ```powershell
    python -m app.database
    ```
+
+   This runs the Alembic migrations on `DATABASE_URL` and creates the test tables.
 
 5. Import the cleaned NSL dataset:
 
@@ -93,6 +95,24 @@ The project uses the shared virtual environment and `.env` file at the repositor
    ```
 
    Open http://127.0.0.1:8000 for the dashboard and http://127.0.0.1:8000/docs for the interactive API docs.
+
+## Database migrations
+
+The schema is versioned with [Alembic](https://alembic.sqlalchemy.org/), in `migrations/`. Run these from the `Football Scouting Intelligence` folder:
+
+| Task | Command |
+|---|---|
+| Upgrade a database to the latest schema | `alembic upgrade head` |
+| Record a schema change after editing the models | `alembic revision --autogenerate -m "Describe the change"`, then read the generated file |
+| Check the models and migrations agree | `alembic check` |
+| See which version a database is on | `alembic current` |
+
+A database created before migrations existed, such as the first Render database, already has the version 1.0.0 tables. Mark it as being on the baseline once, then upgrade:
+
+```powershell
+alembic stamp 0001
+alembic upgrade head
+```
 
 ## API endpoints
 
@@ -131,6 +151,7 @@ The app is deployed as a Render web service backed by a Render PostgreSQL databa
 - **Start command:** `uvicorn app.main:app --host 0.0.0.0 --port $PORT`
 - **Environment variable:** `DATABASE_URL` set to the Render database's connection string, with the scheme changed from `postgresql://` to `postgresql+psycopg://` (only psycopg 3 is installed)
 - **Health check path:** `/health`
+- **Schema changes:** after deploying a change that adds a migration, run `alembic upgrade head` against the Render database (from the Render shell, or locally with `DATABASE_URL` pointed at it)
 
 The production database was populated by restoring a backup of the local database.
 

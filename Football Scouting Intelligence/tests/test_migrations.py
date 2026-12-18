@@ -1,0 +1,25 @@
+from sqlalchemy import inspect, text
+
+from app.database import TEST_DATABASE_URL, upgrade_database, test_engine
+from app.models import Base
+
+
+def test_migrations_build_the_current_schema():
+    # Start from an empty test database and build it only from the migrations
+    Base.metadata.drop_all(bind=test_engine)
+    with test_engine.begin() as connection:
+        connection.execute(text("DROP TABLE IF EXISTS alembic_version"))
+
+    upgrade_database(TEST_DATABASE_URL)
+
+    inspector = inspect(test_engine)
+    player_columns = {column["name"] for column in inspector.get_columns("players")}
+    statistics_columns = {column["name"] for column in inspector.get_columns("player_statistics")}
+    competition_columns = {column["name"] for column in inspector.get_columns("competitions")}
+
+    assert {"external_id", "nationality", "position"} <= player_columns
+    assert "position" in statistics_columns
+    assert "country" in competition_columns
+
+    with test_engine.connect() as connection:
+        assert connection.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0002"

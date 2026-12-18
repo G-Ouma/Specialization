@@ -200,8 +200,9 @@ def import_player_statistics():
                 player.position = row["Position"]
 
             # Convert the player's statistics
-            stats_data = {database_field: convert_value(database_field, row[csv_column]) 
+            stats_data = {database_field: convert_value(database_field, row[csv_column])
                 for csv_column, database_field in COLUMN_MAPPING.items()}
+            stats_data["position"] = row["Position"]
 
             validation_errors = validate_player_statistics(stats_data, row["Player"])
 

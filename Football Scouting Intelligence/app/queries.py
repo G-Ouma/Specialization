@@ -110,7 +110,7 @@ def get_player_statistics(session, player_id, competition=None, season=None, tea
 
 
 def aggregate_player_statistics(records):
-    excluded_fields = {"id", "player_id", "team_id", "competition_id", "season_id", "pass_accuracy", "tackle_success_rate", "cross_accuracy", "aerial_duels_success_rate", "estimated_90s"}
+    excluded_fields = {"id", "player_id", "team_id", "competition_id", "season_id", "position", "pass_accuracy", "tackle_success_rate", "cross_accuracy", "aerial_duels_success_rate", "estimated_90s"}
 
     statistics = {}
 
@@ -443,7 +443,8 @@ def get_player_profile(player_name, session_factory=SessionLocal):
                 "player_id",
                 "team_id",
                 "competition_id",
-                "season_id"
+                "season_id",
+                "position"
             }
         }
 
