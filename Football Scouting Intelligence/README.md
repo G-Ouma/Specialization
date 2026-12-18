@@ -10,6 +10,7 @@ An earlier version used generated National Super League data as a placeholder; i
 
 - **Manager home:** the first screen asks "What does your team need?" (more goals, more chances, win the ball back, stop goals), or lets a manager tap a position on a pitch. Results are cards in plain words: a one-line headline, season facts ("Scores every 135 minutes") and ratings as dots out of 10. The technical views live under **Advanced tools**. The wording comes from `app/plain_language.py`.
 - **Scout report:** each player card opens a one-page report (`/players/{name}/report`, `app/report.py`): a one-sentence summary, season facts, strengths, things to watch out for and a bar per skill against an average player in the same position and league. It has its own link (`#report/<name>`) and prints or saves as PDF.
+- **Shortlist and compare:** add players from their card or report, keep a note on each, and compare up to four side by side as dots out of 10, with the leader on each skill marked and a one-line verdict. The shortlist is saved in the browser (`localStorage`) until user accounts exist.
 
 - **Dashboard:** headline figures such as total players, top scorer and positions covered.
 - **Find a Player:** name a squad gap (goal-scoring forward, creative attacker, ball-winning midfielder or defensive centre back) and get candidates from every league, scored on the stats that matter for the role. Filter to one league, leave a league out (for example your own), or filter by nationality.

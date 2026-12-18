@@ -938,8 +938,9 @@ nav a[aria-current="page"] { color: #86efac; border-bottom: 2px solid #86efac; }
 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--track); }
 .dot-on { background: var(--accent); }
 .dot-band { text-align: right; color: var(--muted-2); }
-.player-card-actions { margin-top: auto; }
-.primary-button { width: 100%; min-height: 44px; font-weight: 700; border-radius: 10px; }
+.player-card-actions { margin-top: auto; display: flex; flex-wrap: wrap; gap: 10px; }
+.player-card-actions > * { flex: 1 1 140px; }
+.primary-button { min-height: 44px; font-weight: 700; border-radius: 10px; }
 
 @media (max-width: 600px) {
     .home-title { font-size: 26px; }
@@ -1000,8 +1001,44 @@ a.primary-button:hover { background: var(--accent-hover); }
 }
 
 @media print {
-    header, .report-toolbar, #home-view, #advanced-view, #player-profile { display: none !important; }
+    header, .report-toolbar, #home-view, #advanced-view, #player-profile, .shortlist-side, #shortlist-print { display: none !important; }
     main { width: 100%; margin: 0; }
     .scout-report { box-shadow: none; }
     .report-hero { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
+
+/* ---------- Shortlist and compare ---------- */
+.shortlist-toggle[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+.report-toolbar-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.shortlist-layout { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
+.shortlist-side { flex: 1 1 260px; max-width: 340px; display: flex; flex-direction: column; gap: 12px; padding: 22px; background: var(--surface); border-radius: 16px; box-shadow: var(--shadow); }
+.shortlist-side h2, .compare-heading h2 { font-size: 24px; }
+.shortlist-help { font-size: 14px; color: var(--muted-2); line-height: 1.45; }
+#shortlist-items { display: flex; flex-direction: column; gap: 10px; }
+.shortlist-item { display: flex; flex-direction: column; gap: 6px; padding: 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg-soft); }
+.shortlist-name { font-weight: 700; color: var(--text); }
+.shortlist-name:hover { color: var(--accent); }
+.shortlist-club { font-size: 13px; color: var(--muted-2); }
+.shortlist-note-label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600; color: var(--muted-2); }
+.shortlist-note { min-height: 40px; padding: 0 10px; border: 1px solid var(--border-input); border-radius: 8px; font-size: 14px; }
+.link-button { align-self: flex-start; min-height: 32px; padding: 4px 0; background: none; color: #b91c1c; font-size: 13px; font-weight: 600; text-decoration: underline; }
+.link-button:hover { background: none; color: #7f1d1d; }
+:root[data-theme="dark"] .link-button { color: #fca5a5; }
+.shortlist-add { display: flex; align-items: center; justify-content: center; text-decoration: none; border-radius: 10px; border-style: dashed; }
+
+.shortlist-main { flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 14px; }
+.compare-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; }
+.compare-table-wrap { overflow-x: auto; background: var(--surface); border-radius: 16px; box-shadow: var(--shadow); }
+.compare-table-wrap > .home-message { box-shadow: none; }
+.compare-table { width: 100%; min-width: 640px; border-collapse: collapse; font-size: 14px; }
+.compare-table th, .compare-table td { padding: 12px 16px; text-align: left; border-top: 1px solid var(--border); vertical-align: middle; }
+.compare-table thead th { border-top: 0; vertical-align: bottom; }
+.compare-table tbody th { font-weight: 600; width: 180px; }
+.compare-table td { white-space: nowrap; }
+.compare-table td .dots { display: inline-flex; vertical-align: middle; }
+.compare-player { display: block; font-size: 16px; }
+.compare-sub { display: block; font-size: 12px; font-weight: 400; color: var(--muted-2); margin-top: 2px; }
+.compare-missing { font-size: 12px; color: var(--muted); }
+.best-pill { margin-left: 8px; padding: 2px 8px; border-radius: 999px; background: rgba(22, 125, 86, 0.14); color: var(--accent); font-size: 12px; font-weight: 700; vertical-align: middle; }
+.compare-verdict { padding: 18px 22px; border-radius: 16px; background: rgba(22, 125, 86, 0.08); border: 1px solid rgba(22, 125, 86, 0.3); font-size: 16px; line-height: 1.5; }
+.compare-verdict .eyebrow { margin-bottom: 4px; color: var(--accent); }

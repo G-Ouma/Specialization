@@ -18,6 +18,7 @@
 
             <nav aria-label="Main">
                 <a href="#home" data-view-link="home">Find a player</a>
+                <a href="#shortlist" data-view-link="shortlist">Shortlist (<span id="shortlist-count">0</span>)</a>
                 <a href="#advanced" data-view-link="advanced">Advanced tools</a>
             </nav>
 
@@ -111,9 +112,32 @@
         <div id="report-view" class="view" hidden>
             <div class="report-toolbar">
                 <button type="button" id="report-back" class="ghost-button">← Back to players</button>
-                <button type="button" id="report-print" class="ghost-button">Print or save as PDF</button>
+                <div class="report-toolbar-actions">
+                    <button type="button" id="report-shortlist" class="ghost-button" aria-pressed="false">Add to shortlist</button>
+                    <button type="button" id="report-print" class="ghost-button">Print or save as PDF</button>
+                </div>
             </div>
             <article id="report-content" class="scout-report" aria-live="polite"></article>
+        </div>
+
+        <div id="shortlist-view" class="view" hidden>
+            <div class="shortlist-layout">
+                <aside class="shortlist-side" aria-labelledby="shortlist-title">
+                    <h2 id="shortlist-title">My shortlist</h2>
+                    <p class="shortlist-help">Saved on this device. Add notes for your coach.</p>
+                    <div id="shortlist-items"></div>
+                    <a href="#home" class="ghost-button shortlist-add">+ Find more players</a>
+                </aside>
+                <section class="shortlist-main" aria-labelledby="compare-title">
+                    <div class="compare-heading">
+                        <h2 id="compare-title">Who should we sign?</h2>
+                        <button type="button" id="shortlist-print" class="ghost-button">Print for the coach</button>
+                    </div>
+                    <p class="shortlist-help">Each dot means beating 1 in 10 players in the same position in their own league. 10 dots is the best.</p>
+                    <div id="compare-table" class="compare-table-wrap"></div>
+                    <div id="compare-verdict" class="compare-verdict" hidden></div>
+                </section>
+            </div>
         </div>
 
         <div id="advanced-view" class="view" hidden>
@@ -313,6 +337,7 @@
     </main>
 
     <script src="script.js"></script>
+    <script src="shortlist.js"></script>
     <script src="home.js"></script>
 </body>
 </html>

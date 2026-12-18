@@ -15,17 +15,23 @@ const ADVANCED_ANCHORS = ["advanced", "dashboard", "discovery", "find-player", "
 
 function showView() {
     const anchor = location.hash.replace("#", "");
-    const advanced = ADVANCED_ANCHORS.includes(anchor);
-    const report = anchor.startsWith("report/");
-    document.getElementById("home-view").hidden = advanced || report;
-    document.getElementById("advanced-view").hidden = !advanced;
-    document.getElementById("report-view").hidden = !report;
-    if (report) openReport(decodeURIComponent(anchor.slice("report/".length)));
+    const view = ADVANCED_ANCHORS.includes(anchor) ? "advanced"
+        : anchor.startsWith("report/") ? "report"
+        : anchor === "shortlist" ? "shortlist"
+        : "home";
+
+    ["home", "report", "shortlist", "advanced"].forEach(name => {
+        document.getElementById(`${name}-view`).hidden = name !== view;
+    });
     document.querySelectorAll("[data-view-link]").forEach(link => {
-        const current = (link.dataset.viewLink === "advanced") === advanced;
+        const current = link.dataset.viewLink === view || (view === "report" && link.dataset.viewLink === "home");
         if (current) link.setAttribute("aria-current", "page");
         else link.removeAttribute("aria-current");
     });
+
+    if (view === "report") openReport(decodeURIComponent(anchor.slice("report/".length)));
+    if (view === "shortlist") renderShortlist();
+    if (view !== "report") document.title = "Football Scouting Intelligence";
 }
 
 window.addEventListener("hashchange", showView);
@@ -137,7 +143,7 @@ function playerCard(player) {
     const actions = el("div", "player-card-actions");
     const profile = el("a", "primary-button", "Read scout report");
     profile.href = `#report/${encodeURIComponent(player.name)}`;
-    actions.append(profile);
+    actions.append(profile, shortlistButton(player));
 
     card.append(top, el("p", "player-card-headline", player.headline), facts, ratings, actions);
     return card;
@@ -165,6 +171,7 @@ async function openReport(name) {
         const data = await response.json();
         if (!response.ok) throw new Error(data.detail || "Could not load the scout report.");
         renderReport(data);
+        syncReportShortlist(data);
         document.title = `${data.name} · Scout report`;
     } catch (error) {
         content.replaceChildren(el("p", "home-message", error.message));
