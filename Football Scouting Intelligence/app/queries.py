@@ -8,18 +8,36 @@ from app.models import Player, PlayerStatistics, Team, Competition, Season
 DEFAULT_MINIMUM_MINUTES = 450
 
 
-def apply_player_filters(query, name=None, position=None, minimum_goals=None, minimum_assists=None):
+def player_rows(session):
+    """Each player's statistics record with its team, competition and season."""
+    return (
+        session.query(Player, PlayerStatistics, Team, Competition, Season)
+        .join(PlayerStatistics, Player.id == PlayerStatistics.player_id)
+        .join(Team, PlayerStatistics.team_id == Team.id)
+        .join(Competition, PlayerStatistics.competition_id == Competition.id)
+        .join(Season, PlayerStatistics.season_id == Season.id)
+    )
+
+
+def apply_player_filters(query, name=None, position=None, minimum_goals=None, minimum_assists=None, competition=None, season=None):
     if name:
         query = query.filter(Player.name.ilike(f"%{name}%"))
 
     if position:
-        query = query.filter(Player.position.ilike(position))
+        # The position played that season, not the player's main position
+        query = query.filter(PlayerStatistics.position.ilike(position))
 
     if minimum_goals is not None:
         query = query.filter(PlayerStatistics.goals >= minimum_goals)
 
     if minimum_assists is not None:
         query = query.filter(PlayerStatistics.assists >= minimum_assists)
+
+    if competition:
+        query = query.filter(Competition.name.ilike(competition))
+
+    if season:
+        query = query.filter(Season.name.ilike(season))
 
     return query
 
@@ -29,19 +47,18 @@ def search_players(
     position=None,
     minimum_goals=None,
     minimum_assists=None,
+    competition=None,
+    season=None,
     skip=0,
     limit=10,
     session_factory=SessionLocal
 ):
     with session_factory() as session:
-        query = apply_player_filters(
-            session.query(Player, PlayerStatistics).join(PlayerStatistics),
-            name, position, minimum_goals, minimum_assists
-        )
+        query = apply_player_filters(player_rows(session), name, position, minimum_goals, minimum_assists, competition, season)
 
         return (
             query
-            .order_by(PlayerStatistics.goals.desc(), Player.name.asc())
+            .order_by(PlayerStatistics.goals.desc(), Player.name.asc(), PlayerStatistics.id.asc())
             .offset(skip)
             .limit(limit)
             .all()
@@ -53,15 +70,32 @@ def count_players(
     position=None,
     minimum_goals=None,
     minimum_assists=None,
+    competition=None,
+    season=None,
     session_factory=SessionLocal
 ):
     with session_factory() as session:
-        query = apply_player_filters(
-            session.query(Player, PlayerStatistics).join(PlayerStatistics),
-            name, position, minimum_goals, minimum_assists
-        )
+        query = apply_player_filters(player_rows(session), name, position, minimum_goals, minimum_assists, competition, season)
 
         return query.count()
+
+
+def get_competitions(session_factory=SessionLocal):
+    """Every competition and season that has player data, with how many player records each holds."""
+    with session_factory() as session:
+        rows = (
+            session.query(Competition.name, Competition.country, Season.name, func.count(PlayerStatistics.id))
+            .join(PlayerStatistics, PlayerStatistics.competition_id == Competition.id)
+            .join(Season, PlayerStatistics.season_id == Season.id)
+            .group_by(Competition.name, Competition.country, Season.name)
+            .order_by(Competition.name, Season.name.desc())
+            .all()
+        )
+
+        return [
+            {"competition": name, "country": country, "season": season, "players": players}
+            for name, country, season, players in rows
+        ]
 
 
 def get_dashboard_stats(session_factory=SessionLocal):
@@ -72,10 +106,17 @@ def get_dashboard_stats(session_factory=SessionLocal):
 
         total_positions = (session.query(func.count(func.distinct(Player.position))).filter(Player.position.isnot(None)).scalar())
 
+        total_competitions = (
+            session.query(PlayerStatistics.competition_id, PlayerStatistics.season_id)
+            .distinct()
+            .count()
+        )
+
         return {
             "total_players": total_players,
-            "top_goals": top_goals[0] if top_goals else 0,
-            "total_positions": total_positions
+            "top_goals": top_goals[0] if top_goals and top_goals[0] is not None else 0,
+            "total_positions": total_positions,
+            "total_competitions": total_competitions
         }
 
 
@@ -196,17 +237,21 @@ def is_qualified(statistics, minimum_minutes=DEFAULT_MINIMUM_MINUTES):
     return minutes is not None and minutes >= minimum_minutes
 
 
-def get_positional_population(session, position, competition=None, season=None, minimum_minutes=DEFAULT_MINIMUM_MINUTES):
+def get_positional_population(session, position, competition=None, season=None, minimum_minutes=DEFAULT_MINIMUM_MINUTES, scope=None):
+    """Qualified players in a position. scope, a set of (competition_id, season_id), limits it to those leagues."""
     query = (
         session.query(Player, PlayerStatistics)
         .join(PlayerStatistics)
-        .filter(Player.position == position)
+        .filter(PlayerStatistics.position == position)
     )
     if competition:
         query = query.join(Competition).filter(Competition.name.ilike(competition))
     if season:
         query = query.join(Season).filter(Season.name.ilike(season))
-    records = query.all()
+    records = [
+        (player, record) for player, record in query.all()
+        if scope is None or (record.competition_id, record.season_id) in scope
+    ]
     player_records = {}
     for player, record in records:
         player_records.setdefault(player.id, {"player": player, "records": []})["records"].append(record)
@@ -251,9 +296,12 @@ def calculate_player_percentiles(session, player, competition=None, season=None,
         raise ValueError(f"No statistics found for {player.name} with the selected filters.")
     player_statistics = aggregate_player_statistics(player_records)
 
+    # With no league chosen, compare the player with peers in the leagues and seasons they played in
+    scope = None if competition or season else {(record.competition_id, record.season_id) for record in player_records}
+
     # Compare against qualified peers, always including the player's own figures
     population = [
-        item for item in get_positional_population(session, player.position, competition, season, minimum_minutes)
+        item for item in get_positional_population(session, player.position, competition, season, minimum_minutes, scope)
         if item["player_id"] != player.id
     ]
     population.append({"player_id": player.id, "statistics": player_statistics})
@@ -327,7 +375,7 @@ LEADERBOARD_STATISTICS = {
 RATE_STATISTICS = {"goals_per_90", "assists_per_90", "pass_accuracy"}
 
 
-def get_player_leaderboard(statistic="goals", limit=10, position=None, minimum_minutes=None, session_factory=SessionLocal):
+def get_player_leaderboard(statistic="goals", limit=10, position=None, minimum_minutes=None, competition=None, season=None, session_factory=SessionLocal):
     if statistic not in LEADERBOARD_STATISTICS:
         raise ValueError("Invalid statistic selected.")
 
@@ -338,21 +386,15 @@ def get_player_leaderboard(statistic="goals", limit=10, position=None, minimum_m
         minimum_minutes = DEFAULT_MINIMUM_MINUTES if statistic in RATE_STATISTICS else 0
 
     with session_factory() as session:
-        query = (
-            session.query(Player, PlayerStatistics)
-            .join(PlayerStatistics)
-            .filter(getattr(PlayerStatistics, statistic).isnot(None))
-        )
-
-        if position:
-            query = query.filter(Player.position.ilike(position))
+        query = apply_player_filters(player_rows(session), position=position, competition=competition, season=season)
+        query = query.filter(getattr(PlayerStatistics, statistic).isnot(None))
 
         if minimum_minutes > 0:
             query = query.filter(PlayerStatistics.estimated_minutes >= minimum_minutes)
 
         return (
             query
-            .order_by(getattr(PlayerStatistics, statistic).desc(), Player.name.asc())
+            .order_by(getattr(PlayerStatistics, statistic).desc(), Player.name.asc(), PlayerStatistics.id.asc())
             .limit(limit)
             .all()
         )
@@ -402,6 +444,8 @@ def get_player_profile(player_name, session_factory=SessionLocal):
             .join(Competition, PlayerStatistics.competition_id == Competition.id)
             .join(Season, PlayerStatistics.season_id == Season.id)
             .filter(Player.name.ilike(player_name))
+            # A player with several records is profiled on the one where they played most
+            .order_by(PlayerStatistics.estimated_minutes.desc().nullslast(), PlayerStatistics.id.asc())
             .first()
         )
 
@@ -414,7 +458,7 @@ def get_player_profile(player_name, session_factory=SessionLocal):
             session.query(Player, PlayerStatistics)
             .join(PlayerStatistics, Player.id == PlayerStatistics.player_id)
             .filter(
-                Player.position == player.position,
+                PlayerStatistics.position == stats.position,
                 PlayerStatistics.competition_id == competition.id,
                 PlayerStatistics.season_id == season.id,
                 PlayerStatistics.player_id != player.id,
@@ -453,7 +497,7 @@ def get_player_profile(player_name, session_factory=SessionLocal):
 
         return {
             "name": player.name,
-            "position": player.position,
+            "position": stats.position or player.position,
             "team": team.name,
             "competition": competition.name,
             "season": season.name,

@@ -139,18 +139,19 @@ alembic upgrade head
 |---|---|---|
 | GET | `/health` | Health check |
 | GET | `/dashboard` | Dashboard statistics |
-| GET | `/players` | Search players (`name`, `position`, `minimum_goals`, `minimum_assists`, `skip`, `limit`) |
+| GET | `/competitions` | Competitions and seasons that have data, with player counts |
+| GET | `/players` | Search player seasons (`name`, `position`, `minimum_goals`, `minimum_assists`, `competition`, `season`, `skip`, `limit`), each with team and league |
 | GET | `/players/count` | Count players matching the same filters |
 | GET | `/players/{player_name}/profile` | Player scouting profile |
 | GET | `/players/compare` | Compare two players (`player1`, `player2`, `mode`, `comparison_type`, optional `competition`, `season`, `team`) |
-| GET | `/players/leaderboard` | Top players for a statistic (`statistic`, `limit`, optional `position`, `minimum_minutes`) |
+| GET | `/players/leaderboard` | Top players for a statistic (`statistic`, `limit`, optional `position`, `minimum_minutes`, `competition`, `season`) |
 
 ## Minimum minutes
 
 Per-90 rates and accuracy figures swing wildly over small samples, so rankings only count players with at least **450 minutes** (five full matches), set by `DEFAULT_MINIMUM_MINUTES` in `app/queries.py`:
 
 - **Leaderboards:** per-90 and accuracy boards leave out players below the threshold; totals such as goals keep everyone. Pass `minimum_minutes` to change it.
-- **Percentiles and profile ranks:** a player is compared with qualified peers in the same position, using per-90 values. Players missing a statistic are left out of that metric rather than counted as zero.
+- **Percentiles and profile ranks:** a player is compared with qualified peers in the same position and in the same league and season, using per-90 values. Choosing a competition or season in a comparison compares across that selection instead. Players missing a statistic are left out of that metric rather than counted as zero.
 - **Players below the threshold** still see their bars, flagged with a small-sample warning, but get no overall rating, strengths or weaknesses.
 
 ## Testing
@@ -176,7 +177,8 @@ The production database was populated by restoring a backup of the local databas
 
 ## Known limitations
 
-- One competition and season so far, so percentiles and rankings rest on a single season of data.
+- League strength is not adjusted yet, so cross-league leaderboards treat a goal in any league as equal.
+- The minutes floor is the same for a 38-game league and a 7-game tournament; lower it on the leaderboard for tournaments.
 - No authentication yet: all data is public.
 - Render's free tier sleeps when idle, so the first request after a pause can be slow.
 

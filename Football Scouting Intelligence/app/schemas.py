@@ -9,6 +9,11 @@ class PlayerResponse(BaseModel):
 
     name: str
     position: str | None = None
+    team: str | None = None
+    competition: str | None = None
+    country: str | None = None
+    season: str | None = None
+    estimated_minutes: float | None = None
 
     goals: int | None = None
     assists: int | None = None
