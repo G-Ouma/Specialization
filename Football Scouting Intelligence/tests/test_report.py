@@ -42,8 +42,8 @@ def test_report_ranks_a_player_against_strikers_in_their_league():
 
     assert report["peer_count"] == 3
     assert report["peers"] == "strikers"
-    assert report["strengths"][0] == "Scoring goals: better than almost all strikers."
-    assert "Winning headers: weaker than almost all strikers." in report["watch_outs"]
+    assert report["strengths"][0] == "Scoring goals: top 1% of strikers."
+    assert "Winning headers: bottom 1% of strikers." in report["watch_outs"]
     assert report["watch_outs"][-1] == "Started 12 of 20 games, so check their fitness or role."
     assert report["summary"].startswith("A striker whose biggest strength is scoring goals")
 
@@ -64,6 +64,12 @@ def test_summary_mentions_a_weak_spot_only_when_there_is_one():
 class Season_:
     estimated_starts = 18
     matches = 20
+
+
+def test_every_orange_bar_is_a_watch_out():
+    # Below average (orange on the report) is always listed; average (grey) never is
+    items = watch_outs([rating("blocks_per_90", 34), rating("goals_per_90", 10), rating("shots_per_90", 50)], "centre-backs", Season_())
+    assert items == ["Scoring goals: bottom 10% of centre-backs.", "Blocking shots: below average for centre-backs."]
 
 
 def test_regular_starters_get_no_fitness_warning():
