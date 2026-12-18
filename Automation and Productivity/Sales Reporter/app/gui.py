@@ -1,3 +1,4 @@
+import logging
 import sys
 
 from dotenv import load_dotenv
@@ -6,6 +7,7 @@ from PySide6.QtWidgets import QMessageBox, QApplication, QMainWindow, QWidget, Q
 
 from app.config import load_config, needs_setup, save_config, set_aside_broken_config
 from app.errors import friendly_error
+from app.logs import log_unhandled, setup_logging
 from app.pages.business_settings import BusinessSettingsPage
 from app.pages.dashboard import DashboardPage
 from app.pages.email_settings import EmailSettingsPage
@@ -133,7 +135,8 @@ class SalesReporterWindow(QMainWindow):
 
 
 def show_unexpected_error(error_type, error, traceback):
-    """Last resort for errors no page caught: say so in a dialog instead of failing silently."""
+    """Last resort for errors no page caught: log it and say so in a dialog instead of failing silently."""
+    log_unhandled(error_type, error, traceback)
     sys.__excepthook__(error_type, error, traceback)
     if QApplication.instance() is not None:
         QMessageBox.warning(None, "Daily Sales Reporter", friendly_error(error, "finish that"))
@@ -141,11 +144,14 @@ def show_unexpected_error(error_type, error, traceback):
 
 def run_app():
     load_dotenv()
+    setup_logging()
+    logging.getLogger(__name__).info("App started")
     app = QApplication(sys.argv)
     sys.excepthook = show_unexpected_error
 
     broken_settings = set_aside_broken_config()
     if broken_settings is not None:
+        logging.getLogger(__name__).warning("Settings file was damaged, set aside as %s", broken_settings.name)
         QMessageBox.warning(
             None,
             "Daily Sales Reporter",

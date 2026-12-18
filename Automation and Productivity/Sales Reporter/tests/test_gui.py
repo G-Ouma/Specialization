@@ -467,3 +467,16 @@ def test_out_of_stock_status_stays_readable_in_dark_theme(app):
     window.theme_selector.setCurrentText("Light")
     assert table.table.item(0, 3).foreground().color().name() == palette("Light")["danger"].lower()
     window.close()
+
+
+def test_open_data_folder_opens_the_settings_folder(app, monkeypatch):
+    from app.pages import business_settings
+
+    opened = []
+    monkeypatch.setattr(business_settings.QDesktopServices, "openUrl", lambda url: opened.append(url.toLocalFile()))
+    page = business_settings.BusinessSettingsPage()
+
+    page.open_data_folder()
+
+    assert opened == [str(config.CONFIG_PATH.parent)]
+    assert "logs" in page.data_folder_label.text()

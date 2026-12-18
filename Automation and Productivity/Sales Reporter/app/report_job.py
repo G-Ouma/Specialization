@@ -1,3 +1,4 @@
+import logging
 import os
 from datetime import datetime
 
@@ -8,6 +9,8 @@ from app.email_service import send_email, describe_email_error
 from app.errors import friendly_error
 from app.report_template import generate_html_report, generate_text_report
 from app.reporting import generate_sales_report, period_range
+
+logger = logging.getLogger(__name__)
 
 
 def smtp_login_name(config):
@@ -41,6 +44,7 @@ def send_report_now(config=None, period=None, custom_range=None):
 
     errors = validate_config(config)
     if errors:
+        logger.warning("Report not sent, settings incomplete: %s", "; ".join(errors))
         raise ValueError("\n".join(errors))
 
     try:
@@ -52,6 +56,7 @@ def send_report_now(config=None, period=None, custom_range=None):
         )
     except Exception as error:
         # A missing or locked sales file is an OSError too; keep it from being reported as a mail-server problem.
+        logger.error("Report not sent, could not read the sales file: %s", error)
         raise ValueError(friendly_error(error)) from error
     report_parts = (report["metrics"], report["low_stock"], config["currency"], config["business_name"], report["period"])
     html_content = generate_html_report(*report_parts)
@@ -73,6 +78,7 @@ def send_report_now(config=None, period=None, custom_range=None):
                 html=html_content,
             )
         except Exception:
+            logger.exception("Could not save the report to Report History")
             # History is a convenience: never let it hide whether the email went out.
             pass
 
@@ -96,8 +102,10 @@ def send_report_now(config=None, period=None, custom_range=None):
         )
     except Exception as error:
         message = str(error) if isinstance(error, ValueError) else describe_email_error(error, config["smtp_host"], config["smtp_port"])
+        logger.error("Report not sent: %s", message)
         record(history.FAILED, message)
         raise
 
+    logger.info("Report sent to %d recipient(s), period: %s", len(recipients), report["period"])
     record(history.SENT)
     return recipients
