@@ -2,7 +2,7 @@ import logging
 import os
 from datetime import datetime
 
-from app.config import load_config, validate_config, resolve_sales_file_path, parse_recipients
+from app.config import load_config, validate_config, resolve_sales_file_path, parse_recipients, sender_display_name
 from app.credentials import get_password
 from app import history
 from app.email_service import send_email, describe_email_error
@@ -105,7 +105,7 @@ def send_report_now(config=None, period=None, custom_range=None):
             smtp_security=config["smtp_security"],
             smtp_username=config["smtp_username"],
             text_content=text_content,
-            sender_name=f"{config['business_name']} Reports",
+            sender_name=sender_display_name(config),
         )
     except Exception as error:
         message = str(error) if isinstance(error, ValueError) else describe_email_error(error, config["smtp_host"], config["smtp_port"])

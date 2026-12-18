@@ -193,3 +193,12 @@ def test_history_errors_do_not_hide_a_successful_send(stub_report, monkeypatch):
     monkeypatch.setattr(history, "record_report", MagicMock(side_effect=OSError("disk full")))
 
     assert report_job.send_report_now(valid_config()) == ["owner@example.com", "manager@example.com"]
+
+
+def test_send_report_now_uses_the_chosen_sender_name(stub_report):
+    _, send = stub_report
+    save_password("sender@example.com", "saved-password")
+
+    report_job.send_report_now(valid_config(sender_name="Gerald at My Store"))
+
+    assert send.call_args.kwargs["sender_name"] == "Gerald at My Store"

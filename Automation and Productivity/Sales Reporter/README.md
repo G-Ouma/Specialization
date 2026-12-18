@@ -214,7 +214,7 @@ python main.py
 
 Both validate the configuration, calculate the report and send it to the configured recipients. The script prints the recipient addresses when delivery succeeds.
 
-Each email has a plain-text version that matches the HTML, a sender name (`<business name> Reports`), and the Date and Message-ID headers mail clients normally add, so spam filters are less likely to flag it. If the first reports still land in spam, open one and choose **Report not spam**, and add the sender to the recipient's contacts.
+Each email has a plain-text version that matches the HTML, a sender name (`<business name> Reports` unless you type your own in **Sender name** on the Email Settings page), and the Date and Message-ID headers mail clients normally add, so spam filters are less likely to flag it. If the first reports still land in spam, open one and choose **Report not spam**, and add the sender to the recipient's contacts.
 
 **Important:** Both send a real email. Configure and verify the recipient before executing it.
 
