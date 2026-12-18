@@ -480,3 +480,38 @@ def test_open_data_folder_opens_the_settings_folder(app, monkeypatch):
 
     assert opened == [str(config.CONFIG_PATH.parent)]
     assert "logs" in page.data_folder_label.text()
+
+
+def test_each_page_has_an_icon(app):
+    window = SalesReporterWindow(tray_available=False)
+    assert all(not window.navigation.item(i).icon().isNull() for i in range(window.navigation.count()))
+    assert not window.sidebar_toggle.icon().isNull()
+
+
+def test_hamburger_collapses_the_sidebar_to_icons_and_remembers_it(app):
+    from app.gui import PAGE_NAMES, SIDEBAR_COLLAPSED_WIDTH, SIDEBAR_WIDTH
+
+    window = SalesReporterWindow(tray_available=False)
+    assert window.sidebar.width() == SIDEBAR_WIDTH or window.sidebar.maximumWidth() == SIDEBAR_WIDTH
+
+    window.sidebar_toggle.click()
+
+    assert window.sidebar.maximumWidth() == SIDEBAR_COLLAPSED_WIDTH
+    assert [window.navigation.item(i).text() for i in range(len(PAGE_NAMES))] == [""] * len(PAGE_NAMES)
+    assert window.navigation.item(3).toolTip() == "Email Settings"
+    assert window.theme_selector.isHidden() and window.sidebar_title.isHidden()
+    assert config.load_config()["sidebar_collapsed"] is True
+
+    reopened = SalesReporterWindow(tray_available=False)
+    assert reopened.sidebar_collapsed
+
+    reopened.sidebar_toggle.click()
+    assert reopened.sidebar.maximumWidth() == SIDEBAR_WIDTH
+    assert reopened.navigation.item(0).text() == "Dashboard"
+    assert config.load_config()["sidebar_collapsed"] is False
+
+
+def test_selected_page_has_no_focus_box(app):
+    from app.theme import build_stylesheet
+
+    assert "outline: none" in build_stylesheet("Light").split("QListWidget {", 1)[1].split("}", 1)[0]

@@ -3,8 +3,9 @@ import sys
 from datetime import datetime
 
 from dotenv import load_dotenv
-from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QSystemTrayIcon, QMessageBox, QApplication, QMainWindow, QWidget, QHBoxLayout, QVBoxLayout, QLabel, QListWidget, QPushButton, QStackedWidget, QFrame, QComboBox, QScrollArea
+from PySide6.QtCore import Qt, QSize
+from PySide6.QtGui import QIcon
+from PySide6.QtWidgets import QSystemTrayIcon, QMessageBox, QApplication, QMainWindow, QWidget, QHBoxLayout, QVBoxLayout, QLabel, QListWidget, QListWidgetItem, QPushButton, QStackedWidget, QFrame, QComboBox, QScrollArea
 
 from app.config import load_config, needs_setup, save_config, set_aside_broken_config
 from app.errors import friendly_error
@@ -19,10 +20,14 @@ from app.scheduler import ReportScheduler, describe_next_send
 from app.setup_wizard import SetupWizard
 from app.single_instance import SingleInstance
 from app.version import __version__
-from app.theme import build_stylesheet, palette
+from app.theme import ASSETS, build_stylesheet, palette
 from app.tray import TrayIcon, app_icon
 
 BACKGROUND_FLAG = "--background"
+
+SIDEBAR_WIDTH = 210
+SIDEBAR_COLLAPSED_WIDTH = 64
+PAGE_ICONS = ["nav-dashboard.svg", "nav-business.svg", "nav-sales.svg", "nav-email.svg", "nav-history.svg", "nav-licence.svg"]
 
 PAGE_NAMES = ["Dashboard", "Business Settings", "Sales Data", "Email Settings", "Report History", "Licence"]
 
@@ -65,8 +70,11 @@ class SalesReporterWindow(QMainWindow):
             self.pages.addWidget(page)
 
         self.navigation = QListWidget()
-        self.navigation.setFixedWidth(210)
-        self.navigation.addItems(PAGE_NAMES)
+        self.navigation.setIconSize(QSize(20, 20))
+        for name, icon_file in zip(PAGE_NAMES, PAGE_ICONS):
+            item = QListWidgetItem(QIcon(str(ASSETS / icon_file)), name)
+            item.setToolTip(name)
+            self.navigation.addItem(item)
         self.navigation.currentRowChanged.connect(self.pages.setCurrentIndex)
         self.pages.currentChanged.connect(self.page_shown)
         self.navigation.setCurrentRow(0)
@@ -94,7 +102,7 @@ class SalesReporterWindow(QMainWindow):
         self.tray = self.create_tray() if tray_available else None
         self.email_settings_page.settings_saved.connect(self.update_schedule_status)
         self.licence_page.licence_changed.connect(self.update_licence_label)
-        self.update_licence_label()
+        self.set_sidebar_collapsed(bool(load_config().get("sidebar_collapsed", False)))
 
         self.scheduler = ReportScheduler(self)
         self.scheduler.sending.connect(self.scheduled_report_sending)
@@ -112,7 +120,7 @@ class SalesReporterWindow(QMainWindow):
         except Exception:
             text = ""
         self.licence_label.setText(text)
-        self.licence_label.setVisible(bool(text))
+        self.licence_label.setVisible(bool(text) and not getattr(self, "sidebar_collapsed", False))
 
     def create_tray(self):
         tray = TrayIcon(self)
@@ -172,9 +180,27 @@ class SalesReporterWindow(QMainWindow):
         sidebar = QWidget()
         sidebar.setObjectName("sidebar")
         sidebar.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
-        sidebar.setFixedWidth(210)
+        sidebar.setFixedWidth(SIDEBAR_WIDTH)
+        self.sidebar = sidebar
         sidebar_layout = QVBoxLayout(sidebar)
-        sidebar_layout.setContentsMargins(0, 0, 0, 12)
+        sidebar_layout.setContentsMargins(0, 12, 0, 12)
+
+        header = QHBoxLayout()
+        header.setContentsMargins(14, 0, 12, 0)
+        header.setSpacing(8)
+        self.sidebar_toggle = QPushButton()
+        self.sidebar_toggle.setObjectName("sidebarToggle")
+        self.sidebar_toggle.setIcon(QIcon(str(ASSETS / "nav-menu.svg")))
+        self.sidebar_toggle.setIconSize(QSize(22, 22))
+        self.sidebar_toggle.setFixedSize(36, 36)
+        self.sidebar_toggle.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.sidebar_toggle.clicked.connect(self.toggle_sidebar)
+        header.addWidget(self.sidebar_toggle)
+        self.sidebar_title = QLabel("Sales Reporter")
+        self.sidebar_title.setObjectName("sidebarTitle")
+        header.addWidget(self.sidebar_title, 1)
+        sidebar_layout.addLayout(header)
+
         sidebar_layout.addWidget(self.navigation, 1)
         self.licence_label = QPushButton()
         self.licence_label.setObjectName("sidebarLicence")
@@ -183,12 +209,36 @@ class SalesReporterWindow(QMainWindow):
         sidebar_layout.addWidget(self.licence_label)
         appearance_label = QLabel("Appearance")
         appearance_label.setObjectName("sidebarLabel")
+        self.appearance_label = appearance_label
         sidebar_layout.addWidget(appearance_label)
         theme_row = QHBoxLayout()
         theme_row.setContentsMargins(12, 0, 12, 0)
         theme_row.addWidget(self.theme_selector)
         sidebar_layout.addLayout(theme_row)
         return sidebar
+
+    def toggle_sidebar(self):
+        self.set_sidebar_collapsed(not self.sidebar_collapsed)
+        try:
+            config = load_config()
+            config["sidebar_collapsed"] = self.sidebar_collapsed
+            save_config(config)
+        except Exception:
+            pass  # only a preference: never block the click on a settings problem
+
+    def set_sidebar_collapsed(self, collapsed):
+        """Collapsed: a narrow strip of page icons, with the names as tooltips."""
+        self.sidebar_collapsed = collapsed
+        self.sidebar.setFixedWidth(SIDEBAR_COLLAPSED_WIDTH if collapsed else SIDEBAR_WIDTH)
+        self.navigation.setProperty("collapsed", collapsed)
+        self.navigation.style().unpolish(self.navigation)
+        self.navigation.style().polish(self.navigation)
+        for row, name in enumerate(PAGE_NAMES):
+            self.navigation.item(row).setText("" if collapsed else name)
+        for widget in (self.sidebar_title, self.appearance_label, self.theme_selector):
+            widget.setVisible(not collapsed)
+        self.sidebar_toggle.setToolTip("Show page names" if collapsed else "Hide page names")
+        self.update_licence_label()
 
     def run_setup_wizard(self):
         wizard = SetupWizard(self)

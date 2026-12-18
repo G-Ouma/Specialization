@@ -52,6 +52,7 @@ DEFAULT_CONFIG = {
     "smtp_username": "",
     "smtp_security": "STARTTLS",
     "theme": "Light",
+    "sidebar_collapsed": False,
     "date_column": "",
     "report_period": "All data",
     "schedule_enabled": False,
