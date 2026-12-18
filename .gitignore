@@ -47,3 +47,6 @@ AI API Assistant/1 - Matatu Assistant/test_gemini.py
 
 # Jobs Monitor scraper output
 Automation and Productivity/Web Scraping/Jobs Monitor/scraped_quotes.csv
+
+# Sales Reporter licence signing key (must never be committed)
+*licence_private_key*.pem

@@ -51,6 +51,16 @@ QLabel#sidebarLabel {
     font-size: 12px;
 }
 
+QPushButton#sidebarLicence {
+    background: @sidebar_control;
+    color: white;
+    border: 1px solid @sidebar_border;
+    margin: 0 12px 8px;
+    padding: 8px;
+    font-size: 12px;
+}
+QPushButton#sidebarLicence:hover { background: @accent; }
+
 /* ---------- Cards ---------- */
 
 QFrame#metricCard { background: @surface; border-radius: 8px; }
@@ -74,7 +84,7 @@ QPushButton#linkButton:hover { background: transparent; color: @accent_hover; te
 
 /* ---------- Inputs ---------- */
 
-QLineEdit, QComboBox, QSpinBox, QDateEdit {
+QLineEdit, QPlainTextEdit, QComboBox, QSpinBox, QDateEdit {
     background: @surface;
     color: @text;
     border: 1px solid @border;
@@ -82,7 +92,7 @@ QLineEdit, QComboBox, QSpinBox, QDateEdit {
     padding: 10px;
     font-size: 14px;
 }
-QLineEdit:focus, QComboBox:focus, QSpinBox:focus, QDateEdit:focus { border: 1px solid @accent; }
+QLineEdit:focus, QPlainTextEdit:focus, QComboBox:focus, QSpinBox:focus, QDateEdit:focus { border: 1px solid @accent; }
 QComboBox:disabled, QDateEdit:disabled, QSpinBox:disabled { color: @muted; background: @background; }
 
 QComboBox, QDateEdit { padding-right: 32px; }

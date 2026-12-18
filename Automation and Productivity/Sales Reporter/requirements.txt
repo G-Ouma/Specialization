@@ -4,3 +4,4 @@ keyring
 openpyxl
 platformdirs
 PySide6
+cryptography

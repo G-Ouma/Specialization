@@ -227,6 +227,32 @@ On the Email Settings page, tick **Send the report automatically every day**, pi
 - If a send fails (for example no internet), the app tries again every 30 minutes, three tries a day at most, and shows a tray notification each time. Every try appears in Report History and the log file.
 - Start the app with `python -m app.gui --background` to go straight to the tray, for example from a Windows sign-in shortcut. The installer will set this up.
 
+## Free trial and licence keys
+
+Every new install gets a **14-day free trial**. After it ends, the Dashboard still works but reports can't be sent (from the app, the schedule or `python main.py`) until a licence key is entered on the **Licence** page. The sidebar shows the days left during the trial.
+
+A key is a signed note saying who it's for and its last day, such as `SR1-eyJj...`. The app checks the signature offline with `app/licence_public_key.pem`, so keys can't be forged and no internet is needed. If that file is missing (a developer copy), licensing is switched off.
+
+**Setting up licensing (once, on your own PC):**
+
+```powershell
+pip install -r requirements.txt
+python tools/licence_admin.py init
+```
+
+This creates your private signing key in `%USERPROFILE%\SalesReporterLicensing\licence_private_key.pem` and writes `app/licence_public_key.pem`. Commit the public key. **Never share or commit the private key, and back it up**: without it you can't make keys that existing customers' apps accept. The `.gitignore` blocks it as a safety net.
+
+**When a customer pays:**
+
+```powershell
+python tools/licence_admin.py make --customer "Oludhe Retail" --months 1
+python tools/licence_admin.py make --customer "Oludhe Retail" --until 2027-12-31
+```
+
+Send them the printed key. Each key is also logged in `keys_issued.csv` next to the private key. To change the "how to buy" wording on the Licence page, edit `HOW_TO_BUY` in `app/pages/licence_page.py`.
+
+Limits worth knowing: a key isn't tied to one PC, and a determined user could reset the trial by clearing both `config.json` and the saved credential. That's a fair trade for no server and no internet requirement.
+
 ## Running the tests
 
 Install the development requirements and run pytest from the `Sales Reporter` folder:
