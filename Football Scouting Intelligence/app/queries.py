@@ -1,6 +1,7 @@
 from sqlalchemy import func
 from app.database import SessionLocal
 from app.models import Player, PlayerStatistics, Team, Competition, Season
+from app.text import search_key
 
 
 # Per-90 and percentage figures are unreliable over small samples, so rankings
@@ -21,7 +22,7 @@ def player_rows(session):
 
 def apply_player_filters(query, name=None, position=None, minimum_goals=None, minimum_assists=None, competition=None, season=None):
     if name:
-        query = query.filter(Player.name.ilike(f"%{name}%"))
+        query = query.filter(Player.search_name.contains(search_key(name), autoescape=True))
 
     if position:
         # The position played that season, not the player's main position
@@ -121,7 +122,7 @@ def get_dashboard_stats(session_factory=SessionLocal):
 
 
 def find_player(session, player_name):
-    matches = session.query(Player).filter(Player.name.ilike(f"%{player_name}%")).all()
+    matches = session.query(Player).filter(Player.search_name.contains(search_key(player_name), autoescape=True)).all()
 
     if not matches:
         raise ValueError(f"No player found matching '{player_name}'")
