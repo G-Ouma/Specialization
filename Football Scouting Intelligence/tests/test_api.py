@@ -153,3 +153,16 @@ def test_leaderboard_rejects_zero_limit():
     response = client.get("/players/leaderboard", params={"limit": 0})
 
     assert response.status_code == 422
+
+def test_frontend_files_ask_browsers_to_check_for_updates():
+    # After a deploy the browser must not mix an old script with the new page
+    for path in ["/", "/shortlist.js", "/coach.js", "/style.css"]:
+        response = client.get(path)
+        assert response.status_code == 200
+        assert response.headers["cache-control"] == "no-cache"
+
+
+def test_unchanged_frontend_file_is_a_cheap_304():
+    first = client.get("/coach.js")
+    again = client.get("/coach.js", headers={"If-None-Match": first.headers["etag"]})
+    assert again.status_code == 304

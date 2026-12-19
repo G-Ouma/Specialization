@@ -356,8 +356,6 @@ a.primary-button:hover { background: var(--accent-hover); }
 .shortlist-name { font-weight: 700; color: var(--text); }
 .shortlist-name:hover { color: var(--accent); }
 .shortlist-club { font-size: 13px; color: var(--muted-2); }
-.shortlist-note-label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600; color: var(--muted-2); }
-.shortlist-note { min-height: 40px; padding: 0 10px; border: 1px solid var(--border-input); border-radius: 8px; font-size: 14px; }
 .link-button { align-self: flex-start; min-height: 32px; padding: 4px 0; background: none; color: #b91c1c; font-size: 13px; font-weight: 600; text-decoration: underline; }
 .link-button:hover { background: none; color: #7f1d1d; }
 :root[data-theme="dark"] .link-button { color: #fca5a5; }
@@ -542,9 +540,24 @@ a.primary-button:hover { background: var(--accent-hover); }
 .home-more[hidden] { display: none; }
 
 /* ---------- Shortlist: what we're looking for and top skills ---------- */
-.shortlist-need { font-size: 13px; color: var(--accent); font-weight: 600; }
-.brief-label { font-size: 14px; font-weight: 700; color: var(--muted-2); }
-.brief-input { width: 100%; padding: 10px 12px; border: 1px solid var(--border-input); border-radius: 10px; font: inherit; font-size: 15px; resize: vertical; background: var(--surface); color: var(--text); }
+.brief-box { display: flex; flex-direction: column; gap: 10px; padding: 18px 22px; background: var(--surface); border-radius: 16px; box-shadow: var(--shadow); }
+.brief-label { font-size: 13px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--accent); }
+.brief-input { margin: 0; width: 100%; min-height: 42px; padding: 0 12px; border: 1px solid var(--border-input); border-radius: 10px; font: inherit; font-size: 15px; font-weight: 400; background: var(--surface); color: var(--text); }
+.shortlist-field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 700; color: var(--muted-2); }
+.shortlist-select { margin: 0; width: 100%; min-height: 40px; padding: 0 8px; border: 1px solid var(--border-input); border-radius: 8px; font-size: 14px; background: var(--surface); color: var(--text); }
+.shortlist-note { width: 100%; padding: 8px 10px; border: 1px solid var(--border-input); border-radius: 8px; font: inherit; font-size: 14px; font-weight: 400; resize: vertical; background: var(--surface); color: var(--text); }
+.shortlist-loading { font-weight: 400; font-size: 13px; }
+
+/* Dropdown with tick boxes: needs in the brief, watch-outs per player */
+.check-dropdown { position: relative; }
+.check-dropdown summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 40px; padding: 8px 12px; border: 1px solid var(--border-input); border-radius: 8px; background: var(--surface); color: var(--text); font-size: 14px; font-weight: 400; line-height: 1.35; }
+.check-dropdown summary::-webkit-details-marker { display: none; }
+.check-dropdown summary::after { content: "▾"; color: var(--muted-2); flex-shrink: 0; }
+.check-dropdown[open] summary { border-color: var(--accent); }
+.check-dropdown-panel { position: absolute; z-index: 10; top: calc(100% + 4px); left: 0; right: 0; min-width: 240px; max-height: 320px; overflow-y: auto; display: grid; gap: 4px; padding: 10px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15); }
+.check-dropdown-option { display: flex; align-items: flex-start; gap: 8px; padding: 6px; border-radius: 6px; font-size: 14px; font-weight: 400; color: var(--text); cursor: pointer; }
+.check-dropdown-option:hover { background: var(--bg-soft); }
+.check-dropdown-option input { margin: 3px 0 0; width: auto; flex-shrink: 0; }
 .top-skills { padding: 18px 22px; background: var(--surface); border-radius: 16px; box-shadow: var(--shadow); }
 .top-skills .eyebrow { margin-bottom: 8px; color: var(--accent); }
 .top-skill-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
@@ -590,6 +603,10 @@ a.primary-button:hover { background: var(--accent-hover); }
     .cr-pick p { margin: 1pt 0; }
     .cr-sub { color: #555; font-size: 9.5pt; margin: 0 0 4pt; }
     .cr-top-skill { font-weight: 600; color: #0f5c3f; }
+    .cr-need { margin-left: 8pt; padding: 1pt 6pt; border-radius: 8pt; background: #e3f3eb; color: #0f5c3f; font-size: 9pt; font-weight: 600; vertical-align: middle; }
+    .cr-need-line { margin: 0 0 4pt; font-weight: 600; color: #0f5c3f; }
+    .cr-watch { color: #8a4600; }
+    .cr-brief-needs { margin: 2pt 0; padding-left: 16pt; }
     .cr-fact { color: #333; }
     .cr-note { margin-top: 4pt; font-style: italic; }
     .cr-verdict { margin-top: 8pt; padding: 8pt 12pt; border: 1pt solid #9fd1bb; border-radius: 6pt; background: #f3faf6; break-inside: avoid; }

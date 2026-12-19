@@ -13,25 +13,16 @@ const RESULT_TITLES = {
     ball_keeper: "midfielders who keep the ball",
 };
 
-// What a pitch position is searched for, in words for the coach report: "Full-back who delivers crosses"
-const PITCH_NEEDS = {
-    goalscorer: "who scores goals",
-    creator: "who creates chances",
-    ball_winner: "who wins the ball back",
-    crosser: "who delivers crosses",
-    centre_back: "who stops goals",
-};
-
 const HOME_PAGE_SIZE = 9;
-const homeState = {role: "goalscorer", position: null, label: null, need: "", limit: HOME_PAGE_SIZE};
+// No need is picked until the scout taps a card. `role` is also the need saved with each shortlisted player.
+const homeState = {role: null, position: null, label: null, limit: HOME_PAGE_SIZE};
 
-// The kind of player the scout is looking for, kept with each player they shortlist
-function needFromCard(card) {
-    const name = card.querySelector(".need-name").textContent.trim();
-    const hint = card.querySelector(".need-hint")?.textContent.trim();
-    return hint ? `${name} (${hint.charAt(0).toLowerCase()}${hint.slice(1)})` : name;
+function showHomePrompt() {
+    document.getElementById("home-results-title").textContent = "Pick what your team needs";
+    document.getElementById("home-results-note").textContent = "Tap a card above, or a position on the pitch, and we'll list the players who fit.";
+    document.getElementById("home-more").hidden = true;
+    showHomeMessage("No card picked yet.");
 }
-homeState.need = needFromCard(document.querySelector('.need-card[aria-pressed="true"]') || document.querySelector(".need-card"));
 
 // ---------- Views: the manager home and the advanced tools ----------
 const ADVANCED_ANCHORS = ["advanced", "dashboard", "discovery", "find-player", "leaderboard", "scout-table"];
@@ -80,7 +71,7 @@ document.querySelectorAll(".mode-button").forEach(button => {
 document.querySelectorAll(".need-card").forEach(card => {
     card.addEventListener("click", () => {
         setPressed(".need-card", card);
-        Object.assign(homeState, {role: card.dataset.role, position: null, label: null, need: needFromCard(card)});
+        Object.assign(homeState, {role: card.dataset.role, position: null, label: null});
         newHomeSearch();
     });
 });
@@ -93,8 +84,7 @@ document.querySelectorAll(".pitch-spot").forEach(spot => {
             document.getElementById("home-results-title").textContent = `${spot.dataset.label}s`;
             return;
         }
-        Object.assign(homeState, {role: spot.dataset.role, position: spot.dataset.position, label: spot.dataset.label,
-            need: `${spot.dataset.label} ${PITCH_NEEDS[spot.dataset.role] || ""}`.trim()});
+        Object.assign(homeState, {role: spot.dataset.role, position: spot.dataset.position, label: spot.dataset.label});
         newHomeSearch();
         document.getElementById("home-results-title").scrollIntoView({behavior: "smooth", block: "start"});
     });
@@ -119,6 +109,8 @@ function newHomeSearch() {
 }
 
 async function searchHome() {
+    if (!homeState.role) return showHomePrompt();
+    document.getElementById("home-results-note").textContent = "Ranked against players in the same position in their own league.";
     const params = new URLSearchParams({role: homeState.role, limit: String(homeState.limit), minimum_minutes: document.getElementById("home-minutes").value});
     const {competition, season} = leagueFilter(document.getElementById("home-league").value);
     if (competition) params.set("competition", competition);
@@ -190,7 +182,7 @@ function playerCard(player) {
     const actions = el("div", "player-card-actions");
     const profile = el("a", "primary-button", "Read scout report");
     profile.href = `#report/${encodeURIComponent(player.name)}`;
-    actions.append(profile, shortlistButton({...player, need: homeState.need}));
+    actions.append(profile, shortlistButton({...player, need: homeState.role}));
 
     card.append(top, el("p", "player-card-headline", player.headline), facts, ratings, actions);
     return card;
@@ -298,4 +290,4 @@ function renderReport(data) {
     content.replaceChildren(...parts);
 }
 
-document.addEventListener("DOMContentLoaded", () => {showView(); newHomeSearch();});
+document.addEventListener("DOMContentLoaded", () => {showView(); showHomePrompt();});
