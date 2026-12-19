@@ -13,8 +13,25 @@ const RESULT_TITLES = {
     ball_keeper: "midfielders who keep the ball",
 };
 
+// What a pitch position is searched for, in words for the coach report: "Full-back who delivers crosses"
+const PITCH_NEEDS = {
+    goalscorer: "who scores goals",
+    creator: "who creates chances",
+    ball_winner: "who wins the ball back",
+    crosser: "who delivers crosses",
+    centre_back: "who stops goals",
+};
+
 const HOME_PAGE_SIZE = 9;
-const homeState = {role: "goalscorer", position: null, label: null, limit: HOME_PAGE_SIZE};
+const homeState = {role: "goalscorer", position: null, label: null, need: "", limit: HOME_PAGE_SIZE};
+
+// The kind of player the scout is looking for, kept with each player they shortlist
+function needFromCard(card) {
+    const name = card.querySelector(".need-name").textContent.trim();
+    const hint = card.querySelector(".need-hint")?.textContent.trim();
+    return hint ? `${name} (${hint.charAt(0).toLowerCase()}${hint.slice(1)})` : name;
+}
+homeState.need = needFromCard(document.querySelector('.need-card[aria-pressed="true"]') || document.querySelector(".need-card"));
 
 // ---------- Views: the manager home and the advanced tools ----------
 const ADVANCED_ANCHORS = ["advanced", "dashboard", "discovery", "find-player", "leaderboard", "scout-table"];
@@ -63,7 +80,7 @@ document.querySelectorAll(".mode-button").forEach(button => {
 document.querySelectorAll(".need-card").forEach(card => {
     card.addEventListener("click", () => {
         setPressed(".need-card", card);
-        Object.assign(homeState, {role: card.dataset.role, position: null, label: null});
+        Object.assign(homeState, {role: card.dataset.role, position: null, label: null, need: needFromCard(card)});
         newHomeSearch();
     });
 });
@@ -76,7 +93,8 @@ document.querySelectorAll(".pitch-spot").forEach(spot => {
             document.getElementById("home-results-title").textContent = `${spot.dataset.label}s`;
             return;
         }
-        Object.assign(homeState, {role: spot.dataset.role, position: spot.dataset.position, label: spot.dataset.label});
+        Object.assign(homeState, {role: spot.dataset.role, position: spot.dataset.position, label: spot.dataset.label,
+            need: `${spot.dataset.label} ${PITCH_NEEDS[spot.dataset.role] || ""}`.trim()});
         newHomeSearch();
         document.getElementById("home-results-title").scrollIntoView({behavior: "smooth", block: "start"});
     });
@@ -172,7 +190,7 @@ function playerCard(player) {
     const actions = el("div", "player-card-actions");
     const profile = el("a", "primary-button", "Read scout report");
     profile.href = `#report/${encodeURIComponent(player.name)}`;
-    actions.append(profile, shortlistButton(player));
+    actions.append(profile, shortlistButton({...player, need: homeState.need}));
 
     card.append(top, el("p", "player-card-headline", player.headline), facts, ratings, actions);
     return card;

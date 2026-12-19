@@ -26,7 +26,7 @@ function toggleShortlist(player) {
     const list = getShortlist();
     const next = isShortlisted(player.name)
         ? list.filter(item => item.name !== player.name)
-        : [...list, {name: player.name, team: player.team, competition: player.competition, note: ""}];
+        : [...list, {name: player.name, team: player.team, competition: player.competition, need: player.need || "", note: ""}];
     saveShortlist(next);
     return isShortlisted(player.name);
 }
@@ -91,9 +91,74 @@ function renderShortlistItems(list) {
             renderShortlist();
         });
 
-        box.append(link, el("p", "shortlist-club", [item.team, item.competition].filter(Boolean).join(" · ")), label, remove);
+        box.append(link, el("p", "shortlist-club", [item.team, item.competition].filter(Boolean).join(" · ")));
+        if (item.need) box.append(el("p", "shortlist-need", `Found for: ${item.need}`));
+        box.append(label, remove);
         return box;
     }));
+}
+
+// Reports are fetched once per player and shared with the coach report
+const shortlistReports = new Map();
+function fetchShortlistReport(name) {
+    if (!shortlistReports.has(name)) {
+        shortlistReports.set(name, (async () => {
+            const response = await fetch(`${API_URL}/players/${encodeURIComponent(name)}/report`);
+            const data = await response.json();
+            if (!response.ok) throw new Error(`${name}: ${data.detail || "could not load"}`);
+            return data;
+        })().catch(error => {
+            shortlistReports.delete(name);
+            throw error;
+        }));
+    }
+    return shortlistReports.get(name);
+}
+
+// ---------- What we're looking for ----------
+const BRIEF_KEY = "scouting-brief";
+
+// The needs the scout searched for, in the order players were added
+function shortlistNeeds(list = getShortlist()) {
+    return [...new Set(list.map(item => item.need).filter(Boolean))];
+}
+
+// What the scout typed, or the needs they searched for until they type something
+function getBrief() {
+    const saved = localStorage.getItem(BRIEF_KEY);
+    return saved !== null ? saved : shortlistNeeds().join(". ");
+}
+
+const briefInput = document.getElementById("shortlist-brief");
+briefInput.addEventListener("input", () => localStorage.setItem(BRIEF_KEY, briefInput.value));
+
+// ---------- Each player's top skill ----------
+function topPercent(percentile) {
+    return Math.max(1, Math.round(100 - percentile));
+}
+
+// "Best at getting into the box: top 4% of strikers in Premier League. Also strong at setting up goals."
+function topSkillLine(report) {
+    const rated = [...report.ratings].filter(rating => rating.percentile !== null && rating.percentile !== undefined)
+        .sort((a, b) => b.percentile - a.percentile);
+    if (!rated.length) return "Not rated yet: too few minutes to compare.";
+    const [best, next] = rated;
+    if (best.percentile < 50) return `No standout skill yet. Closest is ${best.label.toLowerCase()} (${best.band.toLowerCase()}).`;
+    let line = `Best at ${best.label.toLowerCase()}: top ${topPercent(best.percentile)}% of ${report.peers} in ${report.competition}.`;
+    if (next && next.percentile >= 75) line += ` Also strong at ${next.label.toLowerCase()}.`;
+    return line;
+}
+
+function renderTopSkills(reports) {
+    const box = document.getElementById("shortlist-top-skills");
+    const list = el("ul", "top-skill-list");
+    reports.forEach(report => {
+        const item = el("li", "top-skill");
+        item.append(el("strong", null, report.name), el("span", "top-skill-club", ` · ${report.team}`), el("p", null, topSkillLine(report)));
+        list.append(item);
+    });
+    box.replaceChildren(el("p", "eyebrow", "Each player's top skill"), list);
+    box.hidden = false;
 }
 
 function dotsCell(rating) {
@@ -144,7 +209,12 @@ async function renderShortlist() {
 
     const table = document.getElementById("compare-table");
     const verdictBox = document.getElementById("compare-verdict");
+    const topSkills = document.getElementById("shortlist-top-skills");
     verdictBox.hidden = true;
+    topSkills.hidden = true;
+
+    if (document.activeElement !== briefInput) briefInput.value = getBrief();
+    briefInput.placeholder = "e.g. A striker who finishes chances, under 28";
 
     if (list.length < 2) {
         table.replaceChildren(el("p", "home-message", "Add at least two players to compare them side by side."));
@@ -155,12 +225,9 @@ async function renderShortlist() {
     const chosen = list.slice(0, MAX_COMPARE);
 
     try {
-        const reports = await Promise.all(chosen.map(async item => {
-            const response = await fetch(`${API_URL}/players/${encodeURIComponent(item.name)}/report`);
-            const data = await response.json();
-            if (!response.ok) throw new Error(`${item.name}: ${data.detail || "could not load"}`);
-            return data;
-        }));
+        const allReports = await Promise.all(list.map(item => fetchShortlistReport(item.name)));
+        renderTopSkills(allReports);
+        const reports = allReports.slice(0, chosen.length);
         const rows = skillRows(reports);
 
         const grid = el("table", "compare-table");
@@ -202,5 +269,4 @@ async function renderShortlist() {
     }
 }
 
-document.getElementById("shortlist-print").addEventListener("click", () => window.print());
 updateShortlistCount();

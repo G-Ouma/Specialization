@@ -181,6 +181,9 @@
                         <h2 id="compare-title">Who should we sign?</h2>
                         <button type="button" id="shortlist-print" class="ghost-button">Print for the coach</button>
                     </div>
+                    <label class="brief-label" for="shortlist-brief">What we're looking for</label>
+                    <textarea id="shortlist-brief" class="brief-input" rows="2"></textarea>
+                    <div id="shortlist-top-skills" class="top-skills" hidden></div>
                     <p class="shortlist-help">Each dot means beating 1 in 10 players in the same position in their own league. 10 dots is the best.</p>
                     <div id="compare-table" class="compare-table-wrap"></div>
                     <div id="compare-verdict" class="compare-verdict" hidden></div>
@@ -269,8 +272,56 @@
 
     </main>
 
+    <dialog id="coach-dialog" class="coach-dialog" aria-labelledby="coach-dialog-title">
+        <form id="coach-form" method="dialog">
+            <h2 id="coach-dialog-title">Print for the coach</h2>
+            <p class="shortlist-help">Choose what goes on paper. You can also save it as a PDF from the print window.</p>
+
+            <label class="coach-field">Report title
+                <input type="text" id="coach-title" maxlength="80">
+            </label>
+            <label class="coach-field">What we're looking for
+                <textarea id="coach-brief" rows="3" maxlength="400"></textarea>
+            </label>
+
+            <fieldset class="coach-group">
+                <legend>Players <span id="coach-player-limit" class="coach-limit"></span></legend>
+                <div id="coach-players" class="coach-options"></div>
+            </fieldset>
+
+            <fieldset class="coach-group">
+                <legend>What to include</legend>
+                <div class="coach-options">
+                    <label><input type="checkbox" name="coach-section" value="summary" checked> Who should we sign? (top skill of each player)</label>
+                    <label><input type="checkbox" name="coach-section" value="compare" checked> Side-by-side comparison</label>
+                    <label><input type="checkbox" name="coach-section" value="players"> A full page for each player</label>
+                    <label><input type="checkbox" name="coach-section" value="notes" checked> Your notes</label>
+                </div>
+            </fieldset>
+
+            <fieldset class="coach-group">
+                <legend>Paper</legend>
+                <div class="coach-options coach-inline">
+                    <label><input type="radio" name="coach-paper" value="auto" checked> Best fit</label>
+                    <label><input type="radio" name="coach-paper" value="portrait"> Upright</label>
+                    <label><input type="radio" name="coach-paper" value="landscape"> Sideways</label>
+                </div>
+            </fieldset>
+
+            <p id="coach-error" class="coach-error" role="alert" hidden></p>
+            <div class="coach-buttons">
+                <button type="button" id="coach-cancel" class="ghost-button">Cancel</button>
+                <button type="submit" id="coach-go" class="primary-button">Print</button>
+            </div>
+        </form>
+    </dialog>
+
+    <article id="coach-report" class="coach-report" aria-hidden="true"></article>
+    <style id="coach-page-style"></style>
+
     <script src="script.js"></script>
     <script src="shortlist.js"></script>
+    <script src="coach.js"></script>
     <script src="compare.js"></script>
     <script src="similar.js"></script>
     <script src="table.js"></script>

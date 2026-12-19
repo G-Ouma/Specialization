@@ -540,3 +540,83 @@ a.primary-button:hover { background: var(--accent-hover); }
 
 .home-more { display: block; margin: 18px auto 0; min-width: 200px; padding: 0 20px; border-radius: 10px; }
 .home-more[hidden] { display: none; }
+
+/* ---------- Shortlist: what we're looking for and top skills ---------- */
+.shortlist-need { font-size: 13px; color: var(--accent); font-weight: 600; }
+.brief-label { font-size: 14px; font-weight: 700; color: var(--muted-2); }
+.brief-input { width: 100%; padding: 10px 12px; border: 1px solid var(--border-input); border-radius: 10px; font: inherit; font-size: 15px; resize: vertical; background: var(--surface); color: var(--text); }
+.top-skills { padding: 18px 22px; background: var(--surface); border-radius: 16px; box-shadow: var(--shadow); }
+.top-skills .eyebrow { margin-bottom: 8px; color: var(--accent); }
+.top-skill-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.top-skill p { margin-top: 2px; font-size: 15px; line-height: 1.45; }
+.top-skill-club { font-size: 13px; color: var(--muted-2); }
+
+/* ---------- Print for the coach: options dialog ---------- */
+.coach-dialog { margin: auto; width: min(560px, 94vw); max-height: 92vh; padding: 0; border: 0; border-radius: 16px; background: var(--surface); color: var(--text); box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3); }
+.coach-dialog::backdrop { background: rgba(10, 20, 30, 0.5); }
+.coach-dialog form { display: flex; flex-direction: column; gap: 14px; padding: 24px; }
+.coach-dialog h2 { font-size: 22px; }
+.coach-field { display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 700; color: var(--muted-2); }
+.coach-field input, .coach-field textarea { margin: 0; width: 100%; padding: 10px 12px; border: 1px solid var(--border-input); border-radius: 10px; font: inherit; font-size: 15px; font-weight: 400; color: var(--text); background: var(--surface); }
+.coach-group { margin: 0; padding: 12px 14px; border: 1px solid var(--border); border-radius: 12px; }
+.coach-group legend { padding: 0 6px; font-size: 14px; font-weight: 700; color: var(--muted-2); }
+.coach-limit { font-weight: 400; }
+.coach-options { display: grid; gap: 8px; }
+.coach-options label { display: flex; align-items: center; gap: 8px; font-size: 15px; }
+.coach-options input { margin: 0; width: auto; }
+.coach-inline { display: flex; flex-wrap: wrap; gap: 18px; }
+.coach-option-sub { color: var(--muted-2); font-size: 13px; }
+.coach-error { color: #b3261e; font-weight: 600; }
+.coach-buttons { display: flex; justify-content: flex-end; gap: 10px; }
+.coach-buttons button { min-width: 110px; min-height: 44px; padding: 0 18px; border-radius: 10px; }
+
+/* ---------- Print for the coach: the printed report ---------- */
+.coach-report { display: none; }
+@media print {
+    body.coach-printing > :not(#coach-report) { display: none !important; }
+    body.coach-printing { background: #fff; }
+    body.coach-printing .coach-report { display: block; color: #111; font-size: 11pt; line-height: 1.4; }
+    .coach-report, .coach-report * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .cr-header { padding-bottom: 8pt; margin-bottom: 12pt; border-bottom: 2pt solid #167d56; }
+    .cr-header h1 { margin: 0; font-size: 22pt; color: #111; }
+    .cr-meta { margin: 2pt 0 0; color: #555; font-size: 10pt; }
+    .cr-brief { margin-bottom: 14pt; padding: 8pt 12pt; border-left: 4pt solid #167d56; background: #eef7f2; }
+    .cr-brief p { margin: 0; }
+    .cr-label { font-size: 9pt; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: #167d56; }
+    .cr-section { margin-bottom: 16pt; }
+    .cr-section h2, .cr-player h2 { margin: 0 0 6pt; font-size: 15pt; color: #111; }
+    .cr-pick { padding: 6pt 0; border-bottom: 1pt solid #ddd; break-inside: avoid; }
+    .cr-pick h3 { margin: 0; font-size: 12.5pt; }
+    .cr-pick p { margin: 1pt 0; }
+    .cr-sub { color: #555; font-size: 9.5pt; margin: 0 0 4pt; }
+    .cr-top-skill { font-weight: 600; color: #0f5c3f; }
+    .cr-fact { color: #333; }
+    .cr-note { margin-top: 4pt; font-style: italic; }
+    .cr-verdict { margin-top: 8pt; padding: 8pt 12pt; border: 1pt solid #9fd1bb; border-radius: 6pt; background: #f3faf6; break-inside: avoid; }
+    .cr-help { margin: 0 0 6pt; font-size: 9pt; color: #555; }
+    .cr-table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 10pt; }
+    .cr-table th, .cr-table td { padding: 4pt 6pt; border-bottom: 1pt solid #ddd; text-align: left; vertical-align: middle; overflow-wrap: anywhere; }
+    .cr-table thead th { vertical-align: bottom; border-bottom: 1.5pt solid #999; }
+    .cr-table tbody th { font-weight: 600; width: 28%; }
+    .cr-table tr { break-inside: avoid; }
+    .cr-th-name { display: block; font-weight: 700; }
+    .cr-th-sub { display: block; font-weight: 400; font-size: 8.5pt; color: #555; }
+    .cr-dots { white-space: nowrap; letter-spacing: -0.5pt; font-size: 10pt; }
+    .cr-on { color: #167d56; }
+    .cr-off { color: #a8a8a8; }
+    .cr-best { background: #e3f3eb; }
+    .cr-star { color: #167d56; font-weight: 700; }
+    .cr-missing { color: #888; font-size: 9pt; }
+    .cr-player { break-before: page; }
+    .cr-summary { font-size: 12pt; margin: 4pt 0 8pt; }
+    .cr-facts { margin: 0 0 10pt; padding-left: 16pt; }
+    .cr-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 12pt; margin-bottom: 10pt; }
+    .cr-list h3 { margin: 0 0 4pt; font-size: 11pt; }
+    .cr-list ul { margin: 0; padding-left: 14pt; }
+    .cr-good h3 { color: #167d56; }
+    .cr-warn h3 { color: #b35c00; }
+    .cr-player > h3 { margin: 8pt 0 4pt; font-size: 11pt; }
+    .cr-skills tbody th { width: 40%; }
+    .cr-band { color: #555; }
+    .cr-footer { margin-top: 14pt; font-size: 8.5pt; color: #777; }
+}
