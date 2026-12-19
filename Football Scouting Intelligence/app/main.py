@@ -280,4 +280,17 @@ def scouting_search(
         raise HTTPException(status_code=400, detail=str(error))
 
 
-app.mount("/", StaticFiles(directory="frontend", html=True), name="frontend")
+class FrontendFiles(StaticFiles):
+    """Serve the web page, asking browsers to check for a new version each time.
+
+    Without this, a browser can keep yesterday's script after a deploy and mix it with today's page.
+    The check is cheap: an unchanged file comes back as a short 304 Not Modified.
+    """
+
+    async def get_response(self, path, scope):
+        response = await super().get_response(path, scope)
+        response.headers["Cache-Control"] = "no-cache"
+        return response
+
+
+app.mount("/", FrontendFiles(directory="frontend", html=True), name="frontend")

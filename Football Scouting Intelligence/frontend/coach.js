@@ -1,6 +1,6 @@
 // Coach report: the scout picks what to print, and the page prints a clean report instead of the screen.
 // Relies on el() from script.js and the shortlist helpers in shortlist.js
-// (getShortlist, getBrief, fetchShortlistReport, topSkillLine, skillRows, verdict).
+// (getShortlist, getBrief, needName, needSentence, chosenWatchOuts, fetchShortlistReport, topSkillLine, skillRows, verdict).
 
 const COACH_MAX_PLAYERS = 6;
 const COACH_TITLE_KEY = "scouting-coach-title";
@@ -36,7 +36,8 @@ function openCoachDialog() {
     coachShowError("");
 
     document.getElementById("coach-title").value = localStorage.getItem(COACH_TITLE_KEY) || "Signing report";
-    document.getElementById("coach-brief").value = getBrief();
+    // Notes are an optional extra: ticked only when the scout has written some
+    document.getElementById("coach-notes").checked = list.some(item => (item.note || "").trim());
     document.getElementById("coach-player-limit").textContent = list.length > COACH_MAX_PLAYERS ? `(up to ${COACH_MAX_PLAYERS})` : "";
 
     const players = document.getElementById("coach-players");
@@ -65,7 +66,7 @@ function coachChoices() {
     const paper = coachForm.querySelector("input[name=coach-paper]:checked")?.value || "auto";
     return {
         title: document.getElementById("coach-title").value.trim() || "Signing report",
-        brief: document.getElementById("coach-brief").value.trim(),
+        brief: getBrief(),
         names: coachPlayerBoxes().filter(box => box.checked).map(box => box.value),
         sections,
         paper,
@@ -87,17 +88,25 @@ function coachSection(title) {
     return section;
 }
 
-function coachSummary(reports, notes, withNotes) {
+function coachSummary(reports, saved, choices) {
     const section = coachSection("Who should we sign?");
     reports.forEach(report => {
+        const item = saved[report.name];
         const block = el("div", "cr-pick");
+        const title = el("h3", null, report.name);
+        const need = needName(item?.need);
+        if (need) title.append(el("span", "cr-need", `Found for: ${need}`));
         block.append(
-            el("h3", null, report.name),
+            title,
             el("p", "cr-sub", [report.position, report.team, report.competition, report.season].filter(Boolean).join(" · ")),
             el("p", "cr-top-skill", topSkillLine(report)),
         );
         if (report.facts.length) block.append(el("p", "cr-fact", report.facts.slice(0, 2).join(". ") + "."));
-        if (withNotes && notes[report.name]) block.append(el("p", "cr-note", `Scout's note: ${notes[report.name]}`));
+        if (choices.sections.has("watch")) {
+            const watch = chosenWatchOuts(item, report);
+            if (watch.length) block.append(el("p", "cr-watch", `Watch out: ${watch.map(line => line.replace(/\.$/, "")).join("; ")}.`));
+        }
+        if (choices.sections.has("notes") && item?.note) block.append(el("p", "cr-note", `Scout's note: ${item.note}`));
         section.append(block);
     });
     if (reports.length > 1) {
@@ -149,13 +158,15 @@ function coachList(title, items, className) {
     return box;
 }
 
-function coachPlayerPage(report, note, withNotes) {
+function coachPlayerPage(report, item, choices) {
     const page = el("section", "cr-player");
     page.append(
         el("h2", null, report.name),
         el("p", "cr-sub", [report.position, report.team, report.competition, report.season, report.nationality].filter(Boolean).join(" · ")),
-        el("p", "cr-summary", report.summary),
     );
+    const need = needName(item?.need);
+    if (need) page.append(el("p", "cr-need-line", `Found for: ${needSentence(item.need)}`));
+    page.append(el("p", "cr-summary", report.summary));
     if (report.facts.length) {
         const facts = el("ul", "cr-facts");
         report.facts.forEach(fact => facts.append(el("li", null, fact)));
@@ -163,7 +174,8 @@ function coachPlayerPage(report, note, withNotes) {
     }
 
     const columns = el("div", "cr-columns");
-    columns.append(coachList("Strengths", report.strengths, "cr-good"), coachList("Watch-outs", report.watch_outs, "cr-warn"));
+    columns.append(coachList("Strengths", report.strengths, "cr-good"));
+    if (choices.sections.has("watch")) columns.append(coachList("Watch-outs", chosenWatchOuts(item, report), "cr-warn"));
     page.append(columns);
 
     const skills = el("table", "cr-table cr-skills");
@@ -178,12 +190,13 @@ function coachPlayerPage(report, note, withNotes) {
     skills.append(body);
     page.append(el("h3", null, `Skills against ${report.peer_count ?? ""} ${report.peers} in ${report.competition}`.replace("  ", " ")), skills);
 
-    if (withNotes && note) page.append(el("p", "cr-note", `Scout's note: ${note}`));
+    if (choices.sections.has("notes") && item?.note) page.append(el("p", "cr-note", `Scout's note: ${item.note}`));
     return page;
 }
 
 function buildCoachReport(choices, reports) {
-    const notes = Object.fromEntries(getShortlist().map(item => [item.name, item.note || ""]));
+    const saved = Object.fromEntries(getShortlist().map(item => [item.name, item]));
+    const notes = Object.fromEntries(Object.values(saved).map(item => [item.name, (item.note || "").trim()]));
     const withNotes = choices.sections.has("notes");
     const report = document.getElementById("coach-report");
 
@@ -194,14 +207,21 @@ function buildCoachReport(choices, reports) {
     );
     const parts = [header];
 
-    if (choices.brief) {
+    const {needs, extra} = choices.brief;
+    if (choices.sections.has("brief") && (needs.length || extra.trim())) {
         const brief = el("div", "cr-brief");
-        brief.append(el("p", "cr-label", "What we're looking for"), el("p", null, choices.brief));
+        brief.append(el("p", "cr-label", "What we're looking for"));
+        if (needs.length) {
+            const list = el("ul", "cr-brief-needs");
+            needs.forEach(key => list.append(el("li", null, needSentence(key))));
+            brief.append(list);
+        }
+        if (extra.trim()) brief.append(el("p", null, extra.trim()));
         parts.push(brief);
     }
-    if (choices.sections.has("summary")) parts.push(coachSummary(reports, notes, withNotes));
+    if (choices.sections.has("summary")) parts.push(coachSummary(reports, saved, choices));
     if (choices.sections.has("compare") && reports.length > 1) parts.push(coachComparison(reports));
-    if (choices.sections.has("players")) reports.forEach(item => parts.push(coachPlayerPage(item, notes[item.name], withNotes)));
+    if (choices.sections.has("players")) reports.forEach(report => parts.push(coachPlayerPage(report, saved[report.name], choices)));
 
     // Notes on their own when there is no other place for them
     if (withNotes && !choices.sections.has("summary") && !choices.sections.has("players")) {
@@ -232,7 +252,7 @@ coachForm.addEventListener("submit", async event => {
     event.preventDefault();
     const choices = coachChoices();
     if (!choices.names.length) return coachShowError("Tick at least one player.");
-    if (!choices.sections.size || (choices.sections.size === 1 && choices.sections.has("notes"))) {
+    if (!["summary", "compare", "players"].some(part => choices.sections.has(part))) {
         return coachShowError("Tick at least one part of the report to print.");
     }
     coachShowError("");
@@ -243,8 +263,6 @@ coachForm.addEventListener("submit", async event => {
     try {
         const reports = await Promise.all(choices.names.map(name => fetchShortlistReport(name)));
         localStorage.setItem(COACH_TITLE_KEY, choices.title);
-        localStorage.setItem(BRIEF_KEY, choices.brief);
-        briefInput.value = choices.brief;
 
         buildCoachReport(choices, reports);
         document.getElementById("coach-page-style").textContent =

@@ -4,13 +4,36 @@
 const SHORTLIST_KEY = "scouting-shortlist";
 const MAX_COMPARE = 4;
 
+// The need cards on the Find a player page, by key: {goalscorer: {name: "More goals", hint: "A finisher..."}}
+const NEEDS = Object.fromEntries([...document.querySelectorAll(".need-card")].map(card => [card.dataset.role, {
+    name: card.querySelector(".need-name").textContent.trim(),
+    hint: card.querySelector(".need-hint")?.textContent.trim() || "",
+}]));
+
+// A saved need is a card key. Older saves kept the card's words, so match those back to the card.
+function needKey(value) {
+    if (!value) return "";
+    if (NEEDS[value]) return value;
+    return Object.keys(NEEDS).find(key => String(value).startsWith(NEEDS[key].name)) || "";
+}
+
+function needName(key) {
+    return NEEDS[key]?.name || "";
+}
+
 function getShortlist() {
     try {
         const saved = JSON.parse(localStorage.getItem(SHORTLIST_KEY) || "[]");
-        return Array.isArray(saved) ? saved.filter(item => item && typeof item.name === "string") : [];
+        return Array.isArray(saved)
+            ? saved.filter(item => item && typeof item.name === "string").map(item => ({...item, need: needKey(item.need)}))
+            : [];
     } catch (error) {
         return [];
     }
+}
+
+function updateShortlistItem(name, changes) {
+    saveShortlist(getShortlist().map(saved => saved.name === name ? {...saved, ...changes} : saved));
 }
 
 function saveShortlist(list) {
@@ -26,7 +49,7 @@ function toggleShortlist(player) {
     const list = getShortlist();
     const next = isShortlisted(player.name)
         ? list.filter(item => item.name !== player.name)
-        : [...list, {name: player.name, team: player.team, competition: player.competition, need: player.need || "", note: ""}];
+        : [...list, {name: player.name, team: player.team, competition: player.competition, need: needKey(player.need), note: ""}];
     saveShortlist(next);
     return isShortlisted(player.name);
 }
@@ -73,15 +96,32 @@ function renderShortlistItems(list) {
         const link = el("a", "shortlist-name", item.name);
         link.href = `#report/${encodeURIComponent(item.name)}`;
 
-        const label = el("label", "shortlist-note-label", "Note");
-        const note = el("input", "shortlist-note");
-        note.type = "text";
-        note.value = item.note || "";
-        note.placeholder = "e.g. check fitness";
-        note.addEventListener("change", () => {
-            saveShortlist(getShortlist().map(saved => saved.name === item.name ? {...saved, note: note.value} : saved));
+        // Found for: the card the player was found with, which the coach report shows
+        const needLabel = el("label", "shortlist-field", "Found for");
+        const need = el("select", "shortlist-select");
+        need.append(new Option("Not set", ""));
+        Object.entries(NEEDS).forEach(([key, info]) => need.append(new Option(info.name, key)));
+        need.value = item.need;
+        need.addEventListener("change", () => {
+            updateShortlistItem(item.name, {need: need.value});
+            refreshBrief();
         });
-        label.append(note);
+        needLabel.append(need);
+
+        // Watch out for: picked from the player's orange ratings once the report loads
+        const watch = el("div", "shortlist-field shortlist-watch");
+        watch.append(el("span", null, "Watch out for"), el("span", "shortlist-loading", "Loading..."));
+        fetchShortlistReport(item.name)
+            .then(report => watch.replaceChildren(el("span", null, "Watch out for"), watchDropdown(item, report)))
+            .catch(() => watch.replaceChildren(el("span", null, "Watch out for"), el("span", "shortlist-loading", "Could not load ratings")));
+
+        const noteLabel = el("label", "shortlist-field", "Extra notes (optional)");
+        const note = el("textarea", "shortlist-note");
+        note.rows = 2;
+        note.value = item.note || "";
+        note.placeholder = "e.g. check fitness, ask about wages";
+        note.addEventListener("change", () => updateShortlistItem(item.name, {note: note.value}));
+        noteLabel.append(note);
 
         const remove = el("button", "link-button", "Remove");
         remove.type = "button";
@@ -91,11 +131,77 @@ function renderShortlistItems(list) {
             renderShortlist();
         });
 
-        box.append(link, el("p", "shortlist-club", [item.team, item.competition].filter(Boolean).join(" · ")));
-        if (item.need) box.append(el("p", "shortlist-need", `Found for: ${item.need}`));
-        box.append(label, remove);
+        box.append(link, el("p", "shortlist-club", [item.team, item.competition].filter(Boolean).join(" · ")), needLabel, watch, noteLabel, remove);
         return box;
     }));
+}
+
+// ---------- Dropdowns with tick boxes ----------
+// options: [{value, label}]; onChange gets the ticked values in option order
+function checkDropdown(options, selected, emptyText, onChange) {
+    const details = el("details", "check-dropdown");
+    const summary = el("summary");
+    const panel = el("div", "check-dropdown-panel");
+    const paint = () => {
+        const chosen = options.filter(option => selected.has(option.value)).map(option => option.short || option.label);
+        summary.textContent = chosen.length ? chosen.join(", ") : emptyText;
+    };
+    options.forEach(option => {
+        const label = el("label", "check-dropdown-option");
+        const box = el("input");
+        box.type = "checkbox";
+        box.checked = selected.has(option.value);
+        box.addEventListener("change", () => {
+            if (box.checked) selected.add(option.value); else selected.delete(option.value);
+            paint();
+            onChange(options.filter(item => selected.has(item.value)).map(item => item.value));
+        });
+        label.append(box, el("span", null, option.label));
+        panel.append(label);
+    });
+    if (!options.length) panel.append(el("p", "shortlist-help", emptyText));
+    paint();
+    details.append(summary, panel);
+    return details;
+}
+
+// Close an open dropdown when the scout clicks somewhere else
+document.addEventListener("click", event => {
+    document.querySelectorAll("details.check-dropdown[open]").forEach(details => {
+        if (!details.contains(event.target)) details.open = false;
+    });
+});
+
+// ---------- Watch-outs: the orange ratings ----------
+const WATCH_CEILING = 45;  // below this a bar is orange (WEAKNESS_CEILING in app/report.py)
+const WATCH_WEAK_SPOT = 25;
+
+function orangeRatings(report) {
+    return report.ratings
+        .filter(rating => rating.percentile !== null && rating.percentile !== undefined && rating.percentile < WATCH_CEILING)
+        .sort((a, b) => a.percentile - b.percentile);
+}
+
+// "Beating players: bottom 15% of strikers." Same words as the scout report.
+function watchLine(rating, peers) {
+    return rating.percentile < WATCH_WEAK_SPOT
+        ? `${rating.label}: bottom ${Math.max(1, Math.round(rating.percentile))}% of ${peers}.`
+        : `${rating.label}: below average for ${peers}.`;
+}
+
+// Every orange rating until the scout unticks some
+function chosenWatchOuts(item, report) {
+    const orange = orangeRatings(report);
+    const picked = Array.isArray(item?.watch) ? orange.filter(rating => item.watch.includes(rating.label)) : orange;
+    return picked.map(rating => watchLine(rating, report.peers));
+}
+
+function watchDropdown(item, report) {
+    const orange = orangeRatings(report);
+    const saved = getShortlist().find(entry => entry.name === item.name);
+    const selected = new Set(Array.isArray(saved?.watch) ? saved.watch : orange.map(rating => rating.label));
+    const options = orange.map(rating => ({value: rating.label, label: watchLine(rating, report.peers), short: rating.label}));
+    return checkDropdown(options, selected, orange.length ? "Nothing picked" : "No orange ratings", values => updateShortlistItem(item.name, {watch: values}));
 }
 
 // Reports are fetched once per player and shared with the coach report
@@ -116,21 +222,46 @@ function fetchShortlistReport(name) {
 }
 
 // ---------- What we're looking for ----------
-const BRIEF_KEY = "scouting-brief";
+const BRIEF_KEY = "scouting-brief-v2";
 
-// The needs the scout searched for, in the order players were added
+// The needs the shortlisted players were found for, in the order they were added
 function shortlistNeeds(list = getShortlist()) {
     return [...new Set(list.map(item => item.need).filter(Boolean))];
 }
 
-// What the scout typed, or the needs they searched for until they type something
+// {needs: [card keys], extra: "words"}. Until the scout changes it, the needs follow the shortlist.
 function getBrief() {
-    const saved = localStorage.getItem(BRIEF_KEY);
-    return saved !== null ? saved : shortlistNeeds().join(". ");
+    let saved = null;
+    try { saved = JSON.parse(localStorage.getItem(BRIEF_KEY) || "null"); } catch (error) { saved = null; }
+    const extra = typeof saved?.extra === "string" ? saved.extra : "";
+    const needs = Array.isArray(saved?.needs) ? saved.needs.filter(key => NEEDS[key]) : shortlistNeeds();
+    return {needs, extra, chosen: Array.isArray(saved?.needs)};
 }
 
-const briefInput = document.getElementById("shortlist-brief");
-briefInput.addEventListener("input", () => localStorage.setItem(BRIEF_KEY, briefInput.value));
+function saveBrief(changes) {
+    const current = getBrief();
+    const next = {needs: current.chosen ? current.needs : null, extra: current.extra, ...changes};
+    localStorage.setItem(BRIEF_KEY, JSON.stringify(next));
+}
+
+// "More goals: a finisher who turns chances into goals"
+function needSentence(key) {
+    const info = NEEDS[key];
+    if (!info) return "";
+    return info.hint ? `${info.name}: ${info.hint.charAt(0).toLowerCase()}${info.hint.slice(1)}` : info.name;
+}
+
+function refreshBrief() {
+    const brief = getBrief();
+    const options = Object.entries(NEEDS).map(([key, info]) => ({value: key, label: `${info.name} (${info.hint.toLowerCase()})`, short: info.name}));
+    const dropdown = checkDropdown(options, new Set(brief.needs), "Pick the type of player", values => saveBrief({needs: values}));
+    dropdown.id = "shortlist-brief-needs";
+    document.getElementById("shortlist-brief-needs").replaceWith(dropdown);
+    if (document.activeElement !== briefExtra) briefExtra.value = brief.extra;
+}
+
+const briefExtra = document.getElementById("shortlist-brief-extra");
+briefExtra.addEventListener("input", () => saveBrief({extra: briefExtra.value}));
 
 // ---------- Each player's top skill ----------
 function topPercent(percentile) {
@@ -152,9 +283,11 @@ function topSkillLine(report) {
 function renderTopSkills(reports) {
     const box = document.getElementById("shortlist-top-skills");
     const list = el("ul", "top-skill-list");
+    const saved = getShortlist();
     reports.forEach(report => {
         const item = el("li", "top-skill");
-        item.append(el("strong", null, report.name), el("span", "top-skill-club", ` · ${report.team}`), el("p", null, topSkillLine(report)));
+        const need = needName(saved.find(entry => entry.name === report.name)?.need);
+        item.append(el("strong", null, report.name), el("span", "top-skill-club", ` · ${report.team}${need ? ` · found for ${need.toLowerCase()}` : ""}`), el("p", null, topSkillLine(report)));
         list.append(item);
     });
     box.replaceChildren(el("p", "eyebrow", "Each player's top skill"), list);
@@ -213,8 +346,7 @@ async function renderShortlist() {
     verdictBox.hidden = true;
     topSkills.hidden = true;
 
-    if (document.activeElement !== briefInput) briefInput.value = getBrief();
-    briefInput.placeholder = "e.g. A striker who finishes chances, under 28";
+    refreshBrief();
 
     if (list.length < 2) {
         table.replaceChildren(el("p", "home-message", "Add at least two players to compare them side by side."));

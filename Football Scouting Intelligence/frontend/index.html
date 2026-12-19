@@ -39,7 +39,7 @@
                 </div>
 
                 <div id="need-panel" class="need-grid">
-                    <button type="button" class="need-card" data-role="goalscorer" aria-pressed="true">
+                    <button type="button" class="need-card" data-role="goalscorer" aria-pressed="false">
                         <span class="need-name">More goals</span>
                         <span class="need-hint">A finisher who turns chances into goals</span>
                     </button>
@@ -123,7 +123,7 @@
 
             <section class="home-step" aria-live="polite">
                 <div class="results-heading">
-                    <h3 id="home-results-title">Players who could fix your scoring</h3>
+                    <h3 id="home-results-title">Pick what your team needs</h3>
                     <p id="home-results-note">Ranked against players in the same position in their own league.</p>
                 </div>
                 <div id="home-results" class="result-grid"></div>
@@ -172,7 +172,7 @@
             <div class="shortlist-layout">
                 <aside class="shortlist-side" aria-labelledby="shortlist-title">
                     <h2 id="shortlist-title">My shortlist</h2>
-                    <p class="shortlist-help">Saved on this device. Add notes for your coach.</p>
+                    <p class="shortlist-help">Saved on this device. Pick what each player was found for and what to watch out for.</p>
                     <div id="shortlist-items"></div>
                     <a href="#home" class="ghost-button shortlist-add">+ Find more players</a>
                 </aside>
@@ -181,8 +181,13 @@
                         <h2 id="compare-title">Who should we sign?</h2>
                         <button type="button" id="shortlist-print" class="ghost-button">Print for the coach</button>
                     </div>
-                    <label class="brief-label" for="shortlist-brief">What we're looking for</label>
-                    <textarea id="shortlist-brief" class="brief-input" rows="2"></textarea>
+                    <div class="brief-box">
+                        <p class="brief-label">What we're looking for</p>
+                        <details id="shortlist-brief-needs" class="check-dropdown"></details>
+                        <label class="shortlist-field">Anything else (optional)
+                            <input type="text" id="shortlist-brief-extra" class="brief-input" maxlength="200" placeholder="e.g. under 28, can play on the left">
+                        </label>
+                    </div>
                     <div id="shortlist-top-skills" class="top-skills" hidden></div>
                     <p class="shortlist-help">Each dot means beating 1 in 10 players in the same position in their own league. 10 dots is the best.</p>
                     <div id="compare-table" class="compare-table-wrap"></div>
@@ -280,9 +285,6 @@
             <label class="coach-field">Report title
                 <input type="text" id="coach-title" maxlength="80">
             </label>
-            <label class="coach-field">What we're looking for
-                <textarea id="coach-brief" rows="3" maxlength="400"></textarea>
-            </label>
 
             <fieldset class="coach-group">
                 <legend>Players <span id="coach-player-limit" class="coach-limit"></span></legend>
@@ -292,10 +294,12 @@
             <fieldset class="coach-group">
                 <legend>What to include</legend>
                 <div class="coach-options">
+                    <label><input type="checkbox" name="coach-section" value="brief" checked> What we're looking for</label>
                     <label><input type="checkbox" name="coach-section" value="summary" checked> Who should we sign? (top skill of each player)</label>
                     <label><input type="checkbox" name="coach-section" value="compare" checked> Side-by-side comparison</label>
                     <label><input type="checkbox" name="coach-section" value="players"> A full page for each player</label>
-                    <label><input type="checkbox" name="coach-section" value="notes" checked> Your notes</label>
+                    <label><input type="checkbox" name="coach-section" value="watch" checked> Watch-outs you picked</label>
+                    <label><input type="checkbox" name="coach-section" value="notes" id="coach-notes"> Your extra notes</label>
                 </div>
             </fieldset>
 
