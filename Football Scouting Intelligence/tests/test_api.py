@@ -166,3 +166,12 @@ def test_unchanged_frontend_file_is_a_cheap_304():
     first = client.get("/coach.js")
     again = client.get("/coach.js", headers={"If-None-Match": first.headers["etag"]})
     assert again.status_code == 304
+
+
+def test_page_links_its_files_with_a_version():
+    # Browsers that cached files before the no-cache header still fetch the new ones
+    import re
+    page = client.get("/").text
+    links = re.findall(r'(?:src|href)="([^"#:]+\.(?:js|css)[^"]*)"', page)
+    assert links
+    assert all("?v=" in link for link in links), links
