@@ -21,7 +21,7 @@ from fastapi.staticfiles import StaticFiles
 app = FastAPI(
     title="Football Scouting Intelligence API",
     description="API for searching, comparing and analysing football players.",
-    version="1.0.0"
+    version="2.0.0"
 )
 
 
