@@ -50,3 +50,16 @@ themeToggle.addEventListener("click", () => {
 });
 
 syncThemeButton();
+
+// ---------- Floating header and back to top ----------
+const toTop = document.getElementById("to-top");
+function onPageScroll() {
+    const y = window.scrollY;
+    // Two thresholds so the header doesn't flicker when it shrinks near the top
+    if (y > 80) document.body.classList.add("scrolled");
+    else if (y < 20) document.body.classList.remove("scrolled");
+    toTop.classList.toggle("is-visible", y > 600);
+}
+window.addEventListener("scroll", onPageScroll, {passive: true});
+toTop.addEventListener("click", () => window.scrollTo({top: 0, behavior: "smooth"}));
+onPageScroll();
