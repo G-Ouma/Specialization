@@ -32,7 +32,10 @@ REPORT_METRICS = {
         "aerial_duels_success_rate", "interceptions_per_90", "clearances_per_90", "blocks_per_90",
         "tackle_success_rate", "tackles_won_per_90", "pass_accuracy", "progressive_passes_complete_per_90",
     ],
-    "Goalkeeper": ["pass_accuracy", "passes_complete_per_90"],
+    "Goalkeeper": [
+        "goals_prevented_per_90", "save_percentage", "high_balls_per_90", "sweeper_actions_per_90",
+        "pass_accuracy", "passes_complete_per_90",
+    ],
 }
 
 DEFAULT_METRICS = ATTACKING

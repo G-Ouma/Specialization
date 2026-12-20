@@ -8,6 +8,8 @@ It is safe to run on every start:
 - a database from version 1.0.0 (tables but no migration history) is marked as the 0001 baseline once
 - the migrations bring the schema up to date
 - if no StatsBomb players are loaded yet, the StatsBomb data replaces whatever is there
+- if the players were loaded before goalkeeper statistics existed, the data is imported again
+  (an update in place: player ids stay the same)
 """
 from alembic import command
 from sqlalchemy import create_engine, inspect
@@ -15,7 +17,7 @@ from sqlalchemy.orm import sessionmaker
 
 from app.database import DATABASE_URL, alembic_config
 from app.import_data import DATA_FILE, import_player_statistics
-from app.models import Player
+from app.models import Player, PlayerStatistics
 
 BASELINE_REVISION = "0001"
 
@@ -39,8 +41,14 @@ def prepare_database(url=None, data_file=DATA_FILE):
             has_statsbomb_players = session.query(Player).filter(Player.external_id.isnot(None)).first() is not None
 
         if has_statsbomb_players:
-            print("Player data already loaded.")
-            return False
+            with session_factory() as session:
+                has_keeper_stats = session.query(PlayerStatistics).filter(PlayerStatistics.saves.isnot(None)).first() is not None
+            if has_keeper_stats:
+                print("Player data already loaded.")
+                return False
+            print("Goalkeeper statistics missing: updating the StatsBomb data in place.")
+            import_player_statistics(data_file, replace=False, session_factory=session_factory)
+            return True
 
         print("No StatsBomb players found: importing the StatsBomb data.")
         import_player_statistics(data_file, replace=True, session_factory=session_factory)

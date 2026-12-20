@@ -23,6 +23,10 @@ METRIC_LABELS = {
     "cross_accuracy": "Crossing accurately",
     "blocks_per_90": "Blocking shots",
     "passes_complete_per_90": "Getting on the ball",
+    "goals_prevented_per_90": "Keeping goals out",
+    "save_percentage": "Stopping shots",
+    "high_balls_per_90": "Dealing with crosses",
+    "sweeper_actions_per_90": "Sweeping behind the defence",
 }
 
 POSITION_PLURALS = {
@@ -111,8 +115,34 @@ def count(number, word):
     return f"{number} {word}" if number == 1 else f"{number} {word}s"
 
 
+def keeper_facts(statistics):
+    """Saves, goals let in and goals kept out, for a goalkeeper."""
+    items = []
+    games = statistics.matches
+    saves = statistics.saves or 0
+    conceded = statistics.goals_conceded or 0
+
+    if games:
+        items.append(f"{count(saves, 'save')} and {count(conceded, 'goal')} let in over {count(games, 'game')}")
+    if statistics.save_percentage is not None:
+        items.append(f"Stops {round(statistics.save_percentage)}% of the shots on target faced")
+    prevented = statistics.goals_prevented
+    if prevented is not None:
+        amount = abs(round(prevented))
+        if amount == 0:
+            items.append("Lets in about as many goals as an average keeper would")
+        elif prevented > 0:
+            items.append(f"Kept out about {count(amount, 'goal')} more than an average keeper would")
+        else:
+            items.append(f"Let in about {count(amount, 'goal')} more than an average keeper would")
+    return items
+
+
 def facts(statistics):
     """Concrete, countable facts from the season, in plain words."""
+    if getattr(statistics, "position", None) == "Goalkeeper":
+        return keeper_facts(statistics)
+
     items = []
     games = statistics.matches
     goals = statistics.goals or 0

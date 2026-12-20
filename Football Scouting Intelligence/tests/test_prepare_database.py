@@ -46,7 +46,7 @@ def test_prepares_a_version_1_database_and_loads_statsbomb_data(tmp_path):
     write_sample_csv(data_file)
 
     assert prepare_database(TEST_DATABASE_URL, data_file) is True
-    assert stamp_and_versions() == "0003"
+    assert stamp_and_versions() == "0004"
 
     with TestSessionLocal() as session:
         names = [player.name for player in session.query(Player)]
@@ -65,4 +65,26 @@ def test_builds_an_empty_database_from_the_migrations(tmp_path):
     write_sample_csv(data_file)
 
     assert prepare_database(TEST_DATABASE_URL, data_file) is True
-    assert stamp_and_versions() == "0003"
+    assert stamp_and_versions() == "0004"
+
+
+def test_adds_goalkeeper_statistics_to_data_loaded_before_they_existed(tmp_path):
+    reset_test_database()
+    data_file = tmp_path / "players.csv"
+    write_sample_csv(data_file)
+    prepare_database(TEST_DATABASE_URL, data_file)
+
+    # As loaded before goalkeeper statistics: the columns are empty
+    with test_engine.begin() as connection:
+        connection.execute(text("UPDATE player_statistics SET saves = NULL, save_percentage = NULL"))
+        player_id = connection.execute(text("SELECT id FROM players")).scalar()
+
+    assert prepare_database(TEST_DATABASE_URL, data_file) is True
+
+    with TestSessionLocal() as session:
+        statistics = session.query(PlayerStatistics).one()
+        assert statistics.saves == 0
+        # Updated in place, so shortlists and links that use the player keep working
+        assert session.query(Player).one().id == player_id
+
+    assert prepare_database(TEST_DATABASE_URL, data_file) is False

@@ -11,6 +11,7 @@ const RESULT_TITLES = {
     tackler: "players who win their tackles",
     target_man: "strikers who win headers up front",
     ball_keeper: "midfielders who keep the ball",
+    goalkeeper: "goalkeepers who keep goals out",
 };
 
 const HOME_PAGE_SIZE = 9;

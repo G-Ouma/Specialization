@@ -122,3 +122,17 @@ class PlayerStatistics(Base):
     aerial_duels_won: Mapped[int | None] = mapped_column(Integer)
     aerial_duels_total: Mapped[int | None] = mapped_column(Integer)
     aerial_duels_success_rate: Mapped[float | None] = mapped_column(Float)
+
+    # Goalkeeping
+    saves: Mapped[int | None] = mapped_column(Integer)
+    goals_conceded: Mapped[int | None] = mapped_column(Integer)
+    shots_on_target_faced: Mapped[int | None] = mapped_column(Integer)
+    save_percentage: Mapped[float | None] = mapped_column(Float)
+    xg_on_target_faced: Mapped[float | None] = mapped_column(Float)
+    goals_prevented: Mapped[float | None] = mapped_column(Float)
+    goals_prevented_per_90: Mapped[float | None] = mapped_column(Float)
+    claims: Mapped[int | None] = mapped_column(Integer)
+    punches: Mapped[int | None] = mapped_column(Integer)
+    high_balls_per_90: Mapped[float | None] = mapped_column(Float)
+    sweeper_actions: Mapped[int | None] = mapped_column(Integer)
+    sweeper_actions_per_90: Mapped[float | None] = mapped_column(Float)

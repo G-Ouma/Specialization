@@ -22,6 +22,7 @@ INTEGER_FIELDS = {
     "matches", "estimated_starts", "estimated_sub_apps",
     "chances_created", "key_passes",
     "aerial_duels_won", "aerial_duels_total",
+    "saves", "goals_conceded", "shots_on_target_faced", "claims", "punches", "sweeper_actions",
 }
 
 PERCENTAGE_FIELDS = {
@@ -29,6 +30,7 @@ PERCENTAGE_FIELDS = {
     "tackle_success_rate",
     "cross_accuracy",
     "aerial_duels_success_rate",
+    "save_percentage",
 }
 
 NON_NEGATIVE_FIELDS = INTEGER_FIELDS | {
@@ -45,6 +47,7 @@ NON_NEGATIVE_FIELDS = INTEGER_FIELDS | {
     "progressive_passes_complete_per_90",
     "progressive_passes_incomplete_per_90",
     "estimated_minutes", "estimated_90s",
+    "save_percentage", "xg_on_target_faced", "high_balls_per_90", "sweeper_actions_per_90",
 }
 
 

@@ -5,7 +5,8 @@ from app.database import TestSessionLocal
 from app.import_data import import_player_statistics
 from app.models import Player, PlayerStatistics, Competition
 from app.statsbomb import (
-    CSV_FIELDS, add_match, build_rows, count_event, minutes_in_position, period_ends, season_label, write_csv
+    CSV_FIELDS, add_match, build_rows, count_event, count_keeper_event, keeper_fields, minutes_in_position,
+    on_target_scale, period_ends, season_label, write_csv
 )
 
 
@@ -202,3 +203,58 @@ def test_write_csv_round_trip(tmp_path):
 
     with open(output, encoding="utf-8") as handle:
         assert next(csv.DictReader(handle))["player"] == "Sam Striker"
+
+
+def keeper_event(kind, outcome=None, related=()):
+    details = {"type": {"name": kind}}
+    if outcome:
+        details["outcome"] = {"name": outcome}
+    return event("Goal Keeper", goalkeeper=details, related_events=list(related))
+
+
+def test_keeper_saves_goals_catches_punches_and_sweeping_are_counted():
+    record = {"counts": Counter()}
+    shot_xg = {"shot-1": 0.3, "shot-2": 0.5}
+
+    count_keeper_event(record, keeper_event("Shot Saved", "Success", ["shot-1"]), shot_xg)
+    count_keeper_event(record, keeper_event("Goal Conceded", related=["shot-2"]), shot_xg)
+    count_keeper_event(record, keeper_event("Collected", "Success"), shot_xg)
+    count_keeper_event(record, keeper_event("Collected", "Fail"), shot_xg)
+    count_keeper_event(record, keeper_event("Punch"), shot_xg)
+    count_keeper_event(record, keeper_event("Keeper Sweeper", "Clear"), shot_xg)
+    count_keeper_event(record, keeper_event("Shot Faced"), shot_xg)
+
+    counts = record["counts"]
+    assert (counts["saves"], counts["goals_conceded"], counts["claims"], counts["punches"], counts["sweeper_actions"]) == (1, 1, 1, 1, 1)
+    assert record["xg_faced"] == 0.8
+
+
+def test_goals_prevented_compares_with_an_average_keeper():
+    counts = Counter(saves=8, goals_conceded=2, claims=3, punches=1)
+
+    fields = keeper_fields(counts, xg_faced=2.0, minutes=900, scale=1.5)
+
+    assert fields["shots_on_target_faced"] == 10
+    assert fields["save_percentage"] == 80.0
+    # An average keeper lets in 2.0 x 1.5 = 3 goals from these shots; this one let in 2
+    assert fields["goals_prevented"] == 1.0
+    assert fields["goals_prevented_per_90"] == 0.1
+    assert fields["high_balls_per_90"] == 0.4
+
+
+def test_outfield_players_have_no_goalkeeping_rates():
+    fields = keeper_fields(Counter(), xg_faced=0.0, minutes=900)
+
+    assert fields["save_percentage"] is None
+    assert fields["goals_prevented"] is None
+
+
+def test_league_scale_makes_the_average_keeper_prevent_nothing():
+    records = {
+        1: {"counts": Counter(goals_conceded=30), "xg_faced": 20.0},
+        2: {"counts": Counter(goals_conceded=15), "xg_faced": 10.0},
+        3: {"counts": Counter()},
+    }
+
+    assert on_target_scale(records) == 1.5
+    assert on_target_scale({}) == 1.0

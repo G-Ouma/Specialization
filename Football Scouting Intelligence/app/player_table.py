@@ -39,12 +39,18 @@ COLUMNS = {
     "ball_won_opponent_per_90": (METRIC_LABELS["ball_won_opponent_per_90"], "defending"),
     "clearances_per_90": (METRIC_LABELS["clearances_per_90"], "defending"),
     "blocks_per_90": (METRIC_LABELS["blocks_per_90"], "defending"),
+    "goals_prevented_per_90": (METRIC_LABELS["goals_prevented_per_90"], "goalkeeping"),
+    "save_percentage": (METRIC_LABELS["save_percentage"], "goalkeeping"),
+    "high_balls_per_90": (METRIC_LABELS["high_balls_per_90"], "goalkeeping"),
+    "sweeper_actions_per_90": (METRIC_LABELS["sweeper_actions_per_90"], "goalkeeping"),
+    "saves": ("Saves", "goalkeeping"),
+    "goals_conceded": ("Goals let in", "goalkeeping"),
     "yellow_cards": ("Yellow cards", "discipline"),
     "red_cards": ("Red cards", "discipline"),
 }
 
 # Plain counts: no percentile, since more minutes means more of them
-COUNT_COLUMNS = {"matches", "minutes", "goals", "assists", "yellow_cards", "red_cards"}
+COUNT_COLUMNS = {"matches", "minutes", "goals", "assists", "saves", "goals_conceded", "yellow_cards", "red_cards"}
 
 # Stats held only as season totals
 TOTALS_FOR_PER_90 = {
@@ -70,12 +76,17 @@ def column_unit(key):
     """What the number means, e.g. 'goals per 90' or '% won'."""
     if key == "ball_won_opponent_per_90":
         return "balls won in their half per 90"
+    if key == "goals_prevented_per_90":
+        return "goals kept out per 90, vs an average keeper"
+    if key == "high_balls_per_90":
+        return "catches and punches per 90"
     if key.endswith("_per_90"):
         return key[:-len("_per_90")].replace("_complete", "").replace("_", " ") + " per 90"
     return {
         "pass_accuracy": "% of passes",
         "aerial_duels_success_rate": "% of headers won",
         "tackle_success_rate": "% of tackles won",
+        "save_percentage": "% of shots on target saved",
     }.get(key, "")
 
 
