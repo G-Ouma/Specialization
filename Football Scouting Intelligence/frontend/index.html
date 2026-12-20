@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Football Scouting Intelligence</title>
     <script>try{var t=localStorage.getItem("theme")||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");document.documentElement.dataset.theme=t}catch(e){}</script>
-    <link rel="stylesheet" href="style.css?v=20261220b">
+    <link rel="stylesheet" href="style.css?v=20261220c">
 </head>
 <body>
 
@@ -78,24 +78,16 @@
                 </div>
 
                 <div id="pitch-panel" class="pitch-panel" hidden>
-                    <div class="pitch" aria-label="Tap the position you want to strengthen">
+                    <label class="pitch-formation-label">Your formation
+                        <select id="pitch-formation" class="pitch-formation"></select>
+                    </label>
+                    <div id="pitch-field" class="pitch" aria-label="Tap the position you want to strengthen">
                         <span class="pitch-line pitch-halfway" aria-hidden="true"></span>
                         <span class="pitch-line pitch-circle" aria-hidden="true"></span>
                         <span class="pitch-line pitch-box pitch-box-top" aria-hidden="true"></span>
                         <span class="pitch-line pitch-box pitch-box-bottom" aria-hidden="true"></span>
-                        <button type="button" class="pitch-spot" style="left: 50%; top: 14%" data-role="goalscorer" data-position="Striker" data-label="Striker">ST</button>
-                        <button type="button" class="pitch-spot" style="left: 18%; top: 24%" data-role="creator" data-position="Winger" data-label="Winger">LW</button>
-                        <button type="button" class="pitch-spot" style="left: 82%; top: 24%" data-role="creator" data-position="Winger" data-label="Winger">RW</button>
-                        <button type="button" class="pitch-spot" style="left: 30%; top: 46%" data-role="creator" data-position="Midfielder" data-label="Central midfielder">CM</button>
-                        <button type="button" class="pitch-spot" style="left: 70%; top: 46%" data-role="creator" data-position="Midfielder" data-label="Central midfielder">CM</button>
-                        <button type="button" class="pitch-spot" style="left: 50%; top: 58%" data-role="ball_winner" data-position="Midfielder" data-label="Defensive midfielder">DM</button>
-                        <button type="button" class="pitch-spot" style="left: 15%; top: 70%" data-role="crosser" data-position="Fullback" data-label="Full-back">LB</button>
-                        <button type="button" class="pitch-spot" style="left: 37%; top: 76%" data-role="centre_back" data-position="Centre Back" data-label="Centre-back">CB</button>
-                        <button type="button" class="pitch-spot" style="left: 63%; top: 76%" data-role="centre_back" data-position="Centre Back" data-label="Centre-back">CB</button>
-                        <button type="button" class="pitch-spot" style="left: 85%; top: 70%" data-role="crosser" data-position="Fullback" data-label="Full-back">RB</button>
-                        <button type="button" class="pitch-spot" style="left: 50%; top: 90%" data-label="Goalkeeper">GK</button>
                     </div>
-                    <p class="pitch-help">Tap a shirt to search for that position.</p>
+                    <p class="pitch-help">Tap a shirt to search for that position, then pick what you need from it. Wing-backs are ranked with full-backs for now.</p>
                 </div>
             </section>
 
@@ -126,6 +118,7 @@
                     <h3 id="home-results-title">Pick what your team needs</h3>
                     <p id="home-results-note">Ranked against players in the same position in their own league.</p>
                 </div>
+                <div id="home-role-chips" class="role-chips" hidden></div>
                 <div id="home-results" class="result-grid"></div>
                 <button type="button" id="home-more" class="ghost-button home-more" hidden>Show more</button>
             </section>
@@ -326,12 +319,13 @@
     <article id="coach-report" class="coach-report" aria-hidden="true"></article>
     <style id="coach-page-style"></style>
 
-    <script src="script.js?v=20261220b"></script>
-    <script src="shortlist.js?v=20261220b"></script>
-    <script src="coach.js?v=20261220b"></script>
-    <script src="compare.js?v=20261220b"></script>
-    <script src="similar.js?v=20261220b"></script>
-    <script src="table.js?v=20261220b"></script>
-    <script src="home.js?v=20261220b"></script>
+    <script src="script.js?v=20261220c"></script>
+    <script src="shortlist.js?v=20261220c"></script>
+    <script src="coach.js?v=20261220c"></script>
+    <script src="compare.js?v=20261220c"></script>
+    <script src="similar.js?v=20261220c"></script>
+    <script src="table.js?v=20261220c"></script>
+    <script src="home.js?v=20261220c"></script>
+    <script src="pitch.js?v=20261220c"></script>
 </body>
 </html>
