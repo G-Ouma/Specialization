@@ -1,4 +1,5 @@
 from fastapi import FastAPI, HTTPException, Depends, Query
+from pydantic import BaseModel
 
 from app.database import SessionLocal
 
@@ -12,6 +13,7 @@ from app.report import get_scout_report
 from app.similarity import find_similar_players, SIMILAR_MINIMUM_MINUTES
 from app.scouting import find_candidates, list_roles, SCOUTING_MINIMUM_MINUTES
 from app.player_table import search_table, table_csv
+from app.assistant import AssistantError, assistant_enabled, chat, make_client
 from fastapi.responses import Response
 from fastapi.staticfiles import StaticFiles
 
@@ -278,6 +280,44 @@ def scouting_search(
         )
     except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error))
+
+
+def get_ai_client():
+    return make_client()
+
+
+class ChatMessage(BaseModel):
+    role: str
+    content: str
+
+
+class ShortlistEntry(BaseModel):
+    name: str
+    need: str | None = None
+
+
+class ChatRequest(BaseModel):
+    messages: list[ChatMessage]
+    page: str | None = None
+    shortlist: list[ShortlistEntry] = []
+
+
+@app.get("/ai/status")
+def ai_status():
+    """Whether the scout assistant is switched on, so the page knows to show its button."""
+    return {"enabled": assistant_enabled()}
+
+
+@app.post("/ai/chat")
+def ai_chat(request: ChatRequest, client=Depends(get_ai_client), session_factory=Depends(get_session_factory)):
+    """One turn of the scout assistant: the conversation so far in, a reply and page actions out."""
+    try:
+        return chat(
+            [message.model_dump() for message in request.messages], client, page=request.page,
+            shortlist=[entry.model_dump() for entry in request.shortlist], session_factory=session_factory,
+        )
+    except AssistantError as error:
+        raise HTTPException(status_code=error.status_code, detail=str(error))
 
 
 class FrontendFiles(StaticFiles):
