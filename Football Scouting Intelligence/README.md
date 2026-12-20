@@ -168,6 +168,16 @@ Each role in `app/scouting.py` lists the positions it draws from and the per-90 
 
 A candidate's score (0 to 100) is the weighted average of their percentiles on those stats, ranked against everyone else who fits the role in the same league and season, with at least 900 minutes by default. Scoring within each league means the best scorer in a smaller league scores as high as the best scorer in a bigger one. That makes it a tool for finding standout players anywhere, not a measure of who is better across leagues.
 
+## Scout assistant (AI)
+
+A floating "Ask the assistant" button opens a chat. Until a scout opens it, the app works exactly as before. In the chat, the scout asks in plain words ("a striker who wins headers, not from the Premier League", "compare the top two", "add him to my shortlist") and the assistant does it.
+
+- **How it works:** `POST /ai/chat` runs a tool-calling loop with Claude (`claude-haiku-5-5` by default, the cheapest model, at low effort; set `AI_MODEL=claude-opus-5-5` for harder questions). The tools call the app's own functions: `find_players` (the Find a player search), `scout_report`, `similar_players`, `open_page` and `add_to_shortlist`. Every number in a reply comes from our data. Tools that change the page return "actions", which `frontend/assistant.js` carries out: showing results, opening a report or comparison, adding to the shortlist.
+- **Switch it on:** set `ANTHROPIC_API_KEY` (Render: Environment). Without it the button is hidden. `AI_ASSISTANT=off` turns it off again.
+- **Cost control:** every call to the AI service is logged in `ai_usage` with its tokens. `AI_DAILY_LIMIT` (default 300 calls) caps a day's use; `AI_MODEL` changes the model. One scout message is usually 2 calls (search, then answer).
+- **Checking the prompt:** `python -m app.assistant_eval` sends the requests in `evals/assistant_questions.json` to the live model (about 22 paid turns) and reports which searches came out wrong. The unit tests use a scripted fake and cost nothing.
+- **Data:** the conversation, the league list and the tool results go to the AI service. Company data should not go to an outside AI service without approval.
+
 ## Testing
 
 Tests run against `TEST_DATABASE_URL`, which is cleared and reseeded with sample data before each test. Never point it at the production database.

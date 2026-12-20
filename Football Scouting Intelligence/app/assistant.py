@@ -1,0 +1,411 @@
+"""The scout assistant: a conversation that searches, reads reports and drives the page.
+
+The scout opens the floating assistant and talks in plain words. Claude answers using
+tools that call the app's own functions (find_candidates, get_scout_report,
+find_similar_players), so every number it mentions comes from our data. Some tools
+also ask the page to do something (show search results, open a report, add a player to
+the shortlist); those come back to the browser as "actions".
+
+Turned on by setting ANTHROPIC_API_KEY. AI_ASSISTANT=off turns it off again. Each call
+to the AI service is logged in ai_usage with its tokens, and AI_DAILY_LIMIT caps the
+calls per day.
+"""
+
+import json
+import os
+from datetime import datetime, timezone
+
+from sqlalchemy import func
+
+from app.database import SessionLocal
+from app.models import AIUsage, Competition, PlayerStatistics
+from app.plain_language import METRIC_LABELS
+from app.report import get_scout_report
+from app.scouting import ROLES, SCOUTING_MINIMUM_MINUTES, find_candidates
+from app.similarity import find_similar_players
+from app.text import search_key
+
+# Haiku is the cheapest model and handles the app's short scouting questions.
+# Set AI_MODEL=claude-opus-5-5 for harder questions.
+AI_MODEL = os.getenv("AI_MODEL", "claude-haiku-5-5")
+# Models that accept the server-side refusal fallback (Haiku does not).
+FALLBACK_MODELS = {"claude-opus-5-5", "claude-opus-5", "claude-sonnet-5-5", "claude-fable-5-2", "claude-fable-5-1"}
+AI_DAILY_LIMIT = int(os.getenv("AI_DAILY_LIMIT", "300"))
+MAX_MODEL_CALLS = 6        # per scout message: enough for search, report and an answer
+MAX_TURNS = 30             # messages kept from the conversation
+MAX_MESSAGE_LENGTH = 2000
+MINUTE_CHOICES = [450, 900, 1350, 1800]  # the game counts the Find a player page offers
+POSITIONS = sorted({position for _, positions, _ in ROLES.values() for position in positions})
+PAGES = ["find", "report", "compare", "shortlist"]
+
+
+class AssistantError(Exception):
+    """Something to tell the scout in plain words, with the HTTP status to send."""
+
+    def __init__(self, message, status_code=400):
+        super().__init__(message)
+        self.status_code = status_code
+
+
+def assistant_enabled():
+    return bool(os.getenv("ANTHROPIC_API_KEY")) and os.getenv("AI_ASSISTANT", "on").lower() != "off"
+
+
+def make_client():
+    """The Anthropic client, or None when the assistant is off."""
+    if not assistant_enabled():
+        return None
+    import anthropic
+
+    return anthropic.Anthropic()
+
+
+# ---------- Tools ----------
+
+def nullable(schema):
+    return {"anyOf": [schema, {"type": "null"}]}
+
+
+def tool(name, description, properties):
+    return {
+        "name": name,
+        "description": description,
+        "strict": True,
+        "input_schema": {
+            "type": "object",
+            "properties": properties,
+            "required": list(properties),
+            "additionalProperties": False,
+        },
+    }
+
+
+ROLE_FIELD = {"type": "string", "enum": list(ROLES)}
+
+TOOLS = [
+    tool(
+        "find_players",
+        "Rank players for one need, the same search as the Find a player page. The results are also shown on the "
+        "scout's page. Use null for any filter the scout did not ask for.",
+        {
+            "role": ROLE_FIELD,
+            "position": nullable({"type": "string", "enum": POSITIONS}),
+            "competition": nullable({"type": "string"}),
+            "exclude_competition": nullable({"type": "string"}),
+            "nationality": nullable({"type": "string"}),
+            "minimum_games": nullable({"type": "integer"}),
+        },
+    ),
+    tool(
+        "scout_report",
+        "A player's scout report: ratings against players in the same position, league and season, season facts, "
+        "strengths and things to watch out for.",
+        {"player": {"type": "string"}},
+    ),
+    tool(
+        "similar_players",
+        "Players whose style is closest to a player, from every league or one league.",
+        {"player": {"type": "string"}, "competition": nullable({"type": "string"})},
+    ),
+    tool(
+        "open_page",
+        "Show a page to the scout: find (search results), report (one player), compare (two players side by side) "
+        "or shortlist.",
+        {
+            "page": {"type": "string", "enum": PAGES},
+            "player": nullable({"type": "string"}),
+            "other_player": nullable({"type": "string"}),
+        },
+    ),
+    tool(
+        "add_to_shortlist",
+        "Add a player to the scout's shortlist, with the need they were found for. Only when the scout asks.",
+        {"player": {"type": "string"}, "need": nullable(ROLE_FIELD)},
+    ),
+]
+
+
+def describe_roles():
+    lines = []
+    for key, (label, positions, weights) in ROLES.items():
+        skills = ", ".join(METRIC_LABELS.get(metric, metric).lower() for metric in weights)
+        lines.append(f"- {key}: {label} ({', '.join(positions)}), ranked on {skills}")
+    return "\n".join(lines)
+
+
+def system_prompt(competitions):
+    return f"""You are the scout assistant inside a football scouting tool. You help a club's scouts and team managers find and judge players. Many of them don't read statistics, so speak like an experienced scout: plain words, short answers.
+
+What the tool holds: StatsBomb open data for these competitions: {", ".join(competitions)}. One season each. There is no age, height, preferred foot, price, wage, contract or injury data; say so when asked, and work with what there is.
+
+Ratings are percentiles against players in the same position, league and season: 90 means better than 9 in 10 of them, 50 is average. Describe them in words ("one of the best", "above average", "a weak point") rather than quoting percentiles, unless the scout asks for the number.
+
+The needs the tool can rank players for:
+{describe_roles()}
+
+How to work:
+- Use the tools for every fact about a player. Never make up a player, a number or a judgement the data doesn't support.
+- find_players shows its results on the scout's page, so don't list more than the top three or four in your answer; point to the page for the rest.
+- Use league names exactly as listed above. "Games" are full games of 90 minutes; a "regular starter" has about 20.
+- Open a page when it helps the scout see what you are talking about, or when they ask.
+- Add players to the shortlist only when the scout asks.
+- Keep answers under 120 words unless the scout asks for more. No markdown headings; short paragraphs or a short list are fine.
+- Write player names in full, exactly as the tools give them, so the page can link them to their reports.
+- End with one to three next steps the scout might want, each on its own line starting with ">> ", written as the scout would say it, e.g. ">> Open Andy Carroll's report" or ">> Compare the top two". Don't also ask about them in the text above.
+- If a request is not about scouting players, say briefly what you can help with."""
+
+
+def competition_names(session):
+    rows = session.query(Competition.name).join(PlayerStatistics, PlayerStatistics.competition_id == Competition.id).distinct().all()
+    return sorted(name for (name,) in rows)
+
+
+def match_competition(value, names):
+    if not value:
+        return None
+    wanted = search_key(value)
+    match = next((name for name in names if search_key(name) == wanted), None)
+    if match is None:
+        raise ValueError(f"No league called {value!r}. Leagues we hold: {', '.join(names)}.")
+    return match
+
+
+def nearest_minutes(games):
+    if not games:
+        return SCOUTING_MINIMUM_MINUTES
+    return min(MINUTE_CHOICES, key=lambda minutes: abs(minutes - games * 90))
+
+
+def compact_ratings(ratings):
+    return [{"skill": item["label"], "band": item["band"], "percentile": item["percentile"]} for item in ratings]
+
+
+class ToolRunner:
+    """Runs the model's tool calls against our data and collects what the page should do."""
+
+    def __init__(self, session_factory, competitions):
+        self.session_factory = session_factory
+        self.competitions = competitions
+        self.actions = []
+        self.players = set()  # every player the tools returned, so the page can link their names
+
+    def run(self, name, arguments):
+        handler = getattr(self, f"tool_{name}", None)
+        if handler is None:
+            raise ValueError(f"Unknown tool {name}.")
+        return handler(**arguments)
+
+    def report(self, player):
+        report = get_scout_report(player, session_factory=self.session_factory)
+        if report is None:
+            raise ValueError(f"No player called {player!r}. Check the spelling, or search first.")
+        self.players.add(report["name"])
+        return report
+
+    def tool_find_players(self, role, position, competition, exclude_competition, nationality, minimum_games):
+        filters = {
+            "role": role,
+            "position": position if position in ROLES[role][1] else None,
+            "competition": match_competition(competition, self.competitions),
+            "exclude_competition": match_competition(exclude_competition, self.competitions),
+            "nationality": (nationality or "").strip() or None,
+            "minimum_minutes": nearest_minutes(minimum_games),
+        }
+        result = find_candidates(
+            role, competition=filters["competition"], exclude_competition=filters["exclude_competition"],
+            nationality=filters["nationality"], position=filters["position"],
+            minimum_minutes=filters["minimum_minutes"], limit=8, session_factory=self.session_factory,
+        )
+        self.actions.append({"type": "show_search", **filters})
+        self.players.update(item["name"] for item in result["candidates"])
+        return {
+            "need": result["label"],
+            "total_found": result["total"],
+            "top": [
+                {
+                    "name": item["name"], "position": item["position"], "team": item["team"],
+                    "league": item["competition"], "season": item["season"], "games": item["matches"],
+                    "fit_out_of_100": item["score"], "headline": item["headline"], "facts": item["facts"],
+                }
+                for item in result["candidates"]
+            ],
+        }
+
+    def tool_scout_report(self, player):
+        report = self.report(player)
+        return {
+            "name": report["name"], "position": report["position"], "team": report["team"],
+            "league": report["competition"], "season": report["season"], "nationality": report["nationality"],
+            "games": report["games"], "starts": report["starts"],
+            "ranked_against": f"{report['peer_count']} {report['peers']}",
+            "enough_minutes": report["qualified"], "facts": report["facts"],
+            "strengths": report["strengths"], "watch_outs": report["watch_outs"],
+            "ratings": compact_ratings(report["ratings"]),
+        }
+
+    def tool_similar_players(self, player, competition):
+        result = find_similar_players(
+            player, limit=6, competition=match_competition(competition, self.competitions),
+            session_factory=self.session_factory,
+        )
+        if result is None:
+            raise ValueError(f"No player called {player!r}.")
+        self.players.add(result["player"]["name"])
+        self.players.update(item["name"] for item in result["matches"])
+        return {
+            "player": result["player"]["name"],
+            "compared_on": result["compared_on"],
+            "matches": [
+                {"name": item["name"], "team": item["team"], "league": item["competition"],
+                 "similarity_percent": item["similarity"], "why": item["reason"]}
+                for item in result["matches"]
+            ],
+        }
+
+    def tool_open_page(self, page, player, other_player):
+        if page in ("report", "compare"):
+            if not player:
+                raise ValueError(f"Say which player to open on the {page} page.")
+            player = self.report(player)["name"]
+        if page == "compare":
+            if not other_player:
+                raise ValueError("Say which second player to compare with.")
+            other_player = self.report(other_player)["name"]
+        self.actions.append({"type": "open_page", "page": page, "player": player, "other_player": other_player})
+        return "Shown to the scout."
+
+    def tool_add_to_shortlist(self, player, need):
+        report = self.report(player)
+        self.actions.append({
+            "type": "add_to_shortlist", "name": report["name"], "team": report["team"],
+            "competition": report["competition"], "need": need,
+        })
+        return f"Added {report['name']} to the shortlist."
+
+
+# ---------- The conversation ----------
+
+MAX_SUGGESTIONS = 3
+
+
+def split_suggestions(text):
+    """The reply without its ">> " lines, and those lines as follow-up suggestions."""
+    lines, suggestions = [], []
+    for line in text.splitlines():
+        stripped = line.strip()
+        if stripped.startswith(">>"):
+            suggestion = stripped.lstrip(">").strip().strip("*").strip()
+            if suggestion and len(suggestions) < MAX_SUGGESTIONS:
+                suggestions.append(suggestion[:120])
+        else:
+            lines.append(line)
+    return "\n".join(lines).strip(), suggestions
+
+
+def answer(text, runner):
+    reply, suggestions = split_suggestions(text)
+    return {
+        "reply": reply or "Done.",
+        "suggestions": suggestions,
+        "players": sorted(runner.players),
+        "actions": runner.actions,
+    }
+
+
+def calls_today(session):
+    start_of_day = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
+    return session.query(func.count(AIUsage.id)).filter(AIUsage.created_at >= start_of_day).scalar()
+
+
+def record_usage(session_factory, response):
+    usage = getattr(response, "usage", None)
+    with session_factory() as session:
+        session.add(AIUsage(
+            kind="assistant", model=AI_MODEL,
+            input_tokens=getattr(usage, "input_tokens", 0) or 0,
+            output_tokens=getattr(usage, "output_tokens", 0) or 0,
+        ))
+        session.commit()
+
+
+def clean_history(messages):
+    """The conversation as the browser sent it: alternating plain-text turns, ending with the scout's."""
+    if not messages:
+        raise AssistantError("Say what you're looking for.")
+    history = []
+    for message in messages[-MAX_TURNS:]:
+        role, content = message.get("role"), " ".join(str(message.get("content") or "").split())
+        if role not in ("user", "assistant") or not content:
+            continue
+        if len(content) > MAX_MESSAGE_LENGTH:
+            raise AssistantError(f"Please keep messages under {MAX_MESSAGE_LENGTH} characters.")
+        if history and history[-1]["role"] == role:
+            history[-1]["content"] += "\n\n" + content
+        else:
+            history.append({"role": role, "content": content})
+    while history and history[0]["role"] != "user":
+        history.pop(0)
+    if not history or history[-1]["role"] != "user":
+        raise AssistantError("Say what you're looking for.")
+    return history
+
+
+def page_note(page, shortlist):
+    names = ", ".join(item.get("name", "") for item in (shortlist or [])[:20] if item.get("name")) or "empty"
+    return f"\n\n(For context, not from the scout: they are on the {page or 'find'} page. Their shortlist: {names}.)"
+
+
+def request_options(system, history):
+    options = {
+        "model": AI_MODEL,
+        "max_tokens": 4000,
+        "output_config": {"effort": "low"},
+        "system": system,
+        "tools": TOOLS,
+        "messages": history,
+    }
+    if AI_MODEL in FALLBACK_MODELS:
+        options["betas"] = ["server-side-fallback-2026-07-01"]
+        options["fallbacks"] = "default"
+    return options
+
+
+def chat(messages, client, page=None, shortlist=None, session_factory=SessionLocal):
+    """One scout message in, the assistant's reply and the page actions out."""
+    if client is None:
+        raise AssistantError("The assistant is switched off.", 503)
+
+    history = clean_history(messages)
+    history[-1] = {"role": "user", "content": history[-1]["content"] + page_note(page, shortlist)}
+
+    with session_factory() as session:
+        if calls_today(session) >= AI_DAILY_LIMIT:
+            raise AssistantError("The assistant has reached today's limit. The rest of the app still works; try again tomorrow.", 429)
+        competitions = competition_names(session)
+
+    runner = ToolRunner(session_factory, competitions)
+    system = system_prompt(competitions)
+
+    for _ in range(MAX_MODEL_CALLS):
+        response = client.beta.messages.create(**request_options(system, history))
+        record_usage(session_factory, response)
+
+        if response.stop_reason == "refusal":
+            return answer("Sorry, I can't help with that. Ask me about finding or judging players.", runner)
+
+        # The whole reply goes back on the next call, thinking included, as the API expects
+        history.append({"role": "assistant", "content": response.content})
+        tool_calls = [block for block in response.content if block.type == "tool_use"]
+        if response.stop_reason != "tool_use" or not tool_calls:
+            return answer("\n\n".join(block.text.strip() for block in response.content if block.type == "text" and block.text.strip()), runner)
+
+        results = []
+        for call in tool_calls:
+            try:
+                output = runner.run(call.name, dict(call.input))
+                results.append({"type": "tool_result", "tool_use_id": call.id, "content": json.dumps(output, ensure_ascii=False, default=str)})
+            except ValueError as error:
+                results.append({"type": "tool_result", "tool_use_id": call.id, "content": str(error), "is_error": True})
+        history.append({"role": "user", "content": results})
+
+    return answer("That took more steps than I can do at once. Could you ask in a simpler way?", runner)
