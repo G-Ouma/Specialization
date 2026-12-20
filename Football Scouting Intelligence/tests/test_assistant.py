@@ -230,3 +230,100 @@ def test_haiku_is_the_default_and_skips_the_fallback(monkeypatch):
     monkeypatch.setattr(assistant, "AI_MODEL", "claude-opus-5-5")
     options = assistant.request_options("system", [])
     assert options["fallbacks"] == "default"
+
+
+# ---------- Gemini ----------
+
+from google.genai import types  # noqa: E402
+
+
+def gemini_reply(*parts, blocked=False):
+    candidates = [] if blocked else [types.Candidate(content=types.Content(role="model", parts=list(parts)))]
+    return types.GenerateContentResponse(
+        candidates=candidates,
+        usage_metadata=types.GenerateContentResponseUsageMetadata(prompt_token_count=100, candidates_token_count=20),
+    )
+
+
+def gemini_call(name, **arguments):
+    return types.Part(function_call=types.FunctionCall(id="g-1", name=name, args=arguments))
+
+
+class ScriptedGemini:
+    """Plays back Gemini's turns in order and keeps every request it was sent."""
+
+    def __init__(self, *turns):
+        self.turns = list(turns)
+        self.requests = []
+        self.models = SimpleNamespace(generate_content=self.generate_content)
+
+    def generate_content(self, model, contents, config):
+        self.requests.append({"model": model, "contents": list(contents), "config": config})
+        return self.turns.pop(0)
+
+
+@pytest.fixture
+def gemini_env(monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+    monkeypatch.setenv("GEMINI_MODEL", "gemini-test")
+
+
+def test_gemini_runs_the_same_tools_and_actions(gemini_env):
+    client = ScriptedGemini(
+        gemini_reply(gemini_call("find_players", role="goalscorer", exclude_competition="test league")),
+        gemini_reply(types.Part.from_text(text="Chat Finisher is the pick.\n>> Open Chat Finisher's report")),
+    )
+
+    result = chat([{"role": "user", "content": "a striker who scores, not from the Test League"}], client, session_factory=TestSessionLocal)
+
+    assert result["reply"] == "Chat Finisher is the pick."
+    assert result["suggestions"] == ["Open Chat Finisher's report"]
+    assert result["actions"][0]["type"] == "show_search"
+    assert result["actions"][0]["exclude_competition"] == "Test League"
+    assert "Chat Finisher" in result["players"]
+
+    second = client.requests[1]
+    assert second["model"] == "gemini-test"
+    answer_part = second["contents"][-1].parts[0].function_response
+    assert answer_part.name == "find_players" and answer_part.id == "g-1"
+    assert "Chat Finisher" in json.dumps(answer_part.response)
+    with TestSessionLocal() as session:
+        assert session.query(AIUsage).filter_by(model="gemini-test").count() == 2
+
+
+def test_gemini_mistakes_go_back_as_errors_and_blocks_end_politely(gemini_env):
+    client = ScriptedGemini(
+        gemini_reply(gemini_call("scout_report", player="Nobody At All")),
+        gemini_reply(types.Part.from_text(text="I couldn't find that player.")),
+    )
+    result = chat([{"role": "user", "content": "report on Nobody At All"}], client, session_factory=TestSessionLocal)
+    assert result["reply"] == "I couldn't find that player."
+    assert "error" in client.requests[1]["contents"][-1].parts[0].function_response.response
+
+    blocked = chat([{"role": "user", "content": "hi"}], ScriptedGemini(gemini_reply(blocked=True)), session_factory=TestSessionLocal)
+    assert blocked["reply"].startswith("Sorry")
+
+
+def test_gemini_tool_schemas_make_null_filters_optional():
+    find_schema = next(tool["input_schema"] for tool in TOOLS if tool["name"] == "find_players")
+    parameters = assistant.gemini_parameters(find_schema)
+    assert parameters["required"] == ["role"]
+    assert parameters["properties"]["position"]["type"] == "string"
+    assert "anyOf" not in json.dumps(parameters)
+    assert assistant.tool_arguments("similar_players", {"player": "X"}) == {"player": "X", "competition": None}
+
+
+def test_gemini_is_chosen_when_its_key_and_model_are_set(monkeypatch):
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("GEMINI_MODEL", raising=False)
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.delenv("AI_ASSISTANT", raising=False)
+    assert assistant.ai_provider() is None
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "a")
+    assert assistant.ai_provider() == "claude"
+    monkeypatch.setenv("GEMINI_API_KEY", "g")
+    assert assistant.ai_provider() == "claude"  # no model named yet
+    monkeypatch.setenv("GEMINI_MODEL", "gemini-test")
+    assert assistant.ai_provider() == "gemini"
+    monkeypatch.setenv("AI_ASSISTANT", "off")
+    assert assistant.ai_provider() is None
