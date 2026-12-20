@@ -80,20 +80,6 @@ document.querySelectorAll(".need-card").forEach(card => {
     });
 });
 
-document.querySelectorAll(".pitch-spot").forEach(spot => {
-    spot.addEventListener("click", () => {
-        setPressed(".pitch-spot", spot);
-        if (!spot.dataset.role) {
-            showHomeMessage(`We don't rank ${spot.dataset.label.toLowerCase()}s yet. Try another position.`);
-            document.getElementById("home-results-title").textContent = `${spot.dataset.label}s`;
-            return;
-        }
-        Object.assign(homeState, {role: spot.dataset.role, position: spot.dataset.position, label: spot.dataset.label});
-        newHomeSearch();
-        document.getElementById("home-results-title").scrollIntoView({behavior: "smooth", block: "start"});
-    });
-});
-
 document.getElementById("home-search").addEventListener("click", newHomeSearch);
 document.getElementById("home-more").addEventListener("click", () => {
     homeState.limit += HOME_PAGE_SIZE;
