@@ -236,6 +236,7 @@ async function sendChat(text) {
     chatBusy = true;
     chatSend.disabled = true;
     chatInput.value = "";
+    growChatInput();
 
     const history = [...chatHistory(), {role: "user", content: message}];
     saveChatHistory(history);
@@ -296,6 +297,12 @@ chatForm.addEventListener("submit", event => {
     event.preventDefault();
     sendChat(chatInput.value);
 });
+// The box starts one line tall and grows with the text, up to about four lines
+function growChatInput() {
+    chatInput.style.height = "auto";
+    chatInput.style.height = Math.min(chatInput.scrollHeight, 120) + "px";
+}
+chatInput.addEventListener("input", growChatInput);
 chatInput.addEventListener("keydown", event => {
     if (event.key === "Enter" && !event.shiftKey) {
         event.preventDefault();
