@@ -80,8 +80,8 @@ You can change the morning email later on the **Email Settings** page: tick **Se
 - **System tray**: with the daily report on, closing the window keeps the app running in the tray. Click the icon to open it, or right-click it for **Send Report Now** and **Quit**. Opening the app again from the Start menu brings up the running copy, so reports are never sent twice.
 - **To-do List**: add tasks, tick them off as you go, and **Clear Completed** when you like. Open tasks go out with the morning email if you chose To-do list or Both. **Email To-do List Now** sends them straight away. If the list is empty, no to-do email is sent.
 - **Report History**: every report, newest first. Filter by Sent or Failed, hover over a failure to see why, and double-click to see the email as it was sent.
-- **Licence**: shows the trial days left. To buy, pay and you'll receive a key (starting `SR1-`). Paste it here and click **Activate**.
-- **Help**: the app's version and licence, how to get support, a quick-start list, and buttons that open the log and data folders.
+- **Licence**: shows the trial days left. To buy, call or WhatsApp +254 111 577 163 or email geraldeouma@gmail.com, pay, and you'll receive a key (starting `SR1-`). Paste it here and click **Activate**.
+- **Help**: the app's version and licence, how to get support (phone or WhatsApp +254 111 577 163, or geraldeouma@gmail.com), a quick-start list, and buttons that open the log and data folders.
 
 What the emailed report looks like:
 
@@ -175,7 +175,7 @@ Set `SALES_REPORTER_DATA_DIR` to keep settings and history in another folder, fo
 |---|---|
 | `app/gui.py` | Main window, sidebar, tray and start-up (`run_app`) |
 | `app/pages/` | One file per page: dashboard, business, sales data, email settings, report history, to-do list, licence, help |
-| `app/support.py` | Your support phone, email and website, shown on the Help and Licence pages. Fill these in before selling. |
+| `app/support.py` | The support phone, email and website shown on the Help and Licence pages |
 | `app/reporting.py` | Reads the sales file and calculates the figures and low-stock list |
 | `app/report_job.py` | Builds and sends the report (used by the app, the scheduler and `main.py`) |
 | `app/scheduler.py`, `app/daily_job.py`, `app/tray.py` | The daily schedule, what the morning email holds, and the tray icon |
@@ -222,7 +222,7 @@ Release checklist:
 
 ### Landing page
 
-`landing/index.html` is the product's web page. The **Sales Reporter landing page** workflow publishes it to GitHub Pages whenever it changes on `main`, at [https://g-ouma.github.io/Specialization/](https://g-ouma.github.io/Specialization/). One-time setup: in the repository's **Settings > Pages**, set **Source** to **GitHub Actions**. Fill in `SITE.phone` and `SITE.email` near the bottom of the file before you start selling.
+`landing/index.html` is the product's web page. The **Sales Reporter landing page** workflow publishes it to GitHub Pages whenever it changes on `main`, at [https://g-ouma.github.io/Specialization/](https://g-ouma.github.io/Specialization/). One-time setup: in the repository's **Settings > Pages**, set **Source** to **GitHub Actions**. The support phone and email are in `SITE` near the bottom of the file.
 
 ### Licence keys (seller)
 
