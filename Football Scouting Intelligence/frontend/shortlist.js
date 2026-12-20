@@ -343,6 +343,7 @@ async function renderShortlist() {
     const table = document.getElementById("compare-table");
     const verdictBox = document.getElementById("compare-verdict");
     const topSkills = document.getElementById("shortlist-top-skills");
+    document.getElementById("compare-swipe")?.remove();
     verdictBox.hidden = true;
     topSkills.hidden = true;
 
@@ -390,6 +391,7 @@ async function renderShortlist() {
         });
         grid.append(thead, body);
         table.replaceChildren(grid);
+        if (reports.length > 1) table.before(Object.assign(el("p", "swipe-hint", "Swipe the table sideways to see every player."), {id: "compare-swipe"}));
 
         if (list.length > MAX_COMPARE) table.append(el("p", "shortlist-help", `Showing the first ${MAX_COMPARE} players on your shortlist.`));
 
