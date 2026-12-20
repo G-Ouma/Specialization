@@ -146,6 +146,9 @@ Your sales data never leaves your computer except in the report emails you send.
 - WhatsApp or SMS delivery, and M-Pesa payment for licences.
 - Several branches or sales files in one report.
 - Direct import from popular point-of-sale systems.
+- A code-signed installer, so Windows stops warning on install, and an in-app update check.
+- Licence keys tied to one computer.
+- One-click backup and restore of settings, history and the to-do list.
 
 ---
 

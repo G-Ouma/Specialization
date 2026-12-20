@@ -1,176 +1,55 @@
-# PDF Question & Answer Assistant
+# PDF Q&A
 
-A Python-based PDF question-answering application powered by Google's Gemini API. It extracts text from PDF documents, identifies relevant passages using semantic search, and generates answers grounded in the document with PDF page references.
+**Ask questions about a PDF and get answers that point to the page.**
 
-## Features
+Finding one answer in a long report or textbook means a lot of scrolling. This command-line app reads a PDF, finds the passages most related to your question with Gemini embeddings, and has Gemini answer from those passages only, with page references so you can check. If the PDF doesn't cover the question, it says so instead of guessing.
 
-- **PDF text extraction:** Extracts text page by page using PyMuPDF.
-- **Text chunking:** Splits extracted text into manageable chunks while preserving sentence context and page numbers.
-- **Semantic search:** Uses Gemini embeddings and cosine similarity to retrieve the five most relevant passages.
-- **AI-powered answers:** Uses Gemini to generate clear answers based only on retrieved PDF content.
-- **Page references:** Includes PDF page references to help users locate supporting information.
-- **Persistent embedding cache:** Saves document embeddings locally to avoid regenerating them unnecessarily.
-- **Cache validation:** Checks saved embeddings and handles invalid or corrupted cache files.
-- **Incremental processing:** Saves embedding progress after successful batches and can resume interrupted processing.
-- **Quota handling:** Retries Gemini embedding requests when API rate limits are encountered.
-- **Interactive interface:** Allows users to enter another PDF after an invalid document and exit when finished.
+![PDF Q&A session with page references](screenshots/pdf-qa-session.png)
 
-## Technologies
+*Questioning a brief made by the [Research Brief Generator](../Research%20Brief%20Generator/README.md).*
 
-- Python
-- Google Gemini API (`google-genai`)
-- PyMuPDF
-- NumPy
-- Scikit-learn
-- python-dotenv
+## How it works
 
-## Project Structure
+1. **Extract** (`pdf_processor.py`): PyMuPDF reads the text page by page.
+2. **Chunk**: the text is split into overlapping chunks of about 1,000 characters on sentence boundaries, each tagged with its page number.
+3. **Embed and retrieve** (`retriever.py`): each chunk gets a Gemini embedding (`gemini-embedding-001`). A question is embedded the same way, and the five closest chunks by cosine similarity are picked.
+4. **Answer** (`qa_engine.py`): Gemini answers using only those five chunks and cites their pages.
 
-```text
-PDF Q&A/
-│
-├── main.py
-├── pdf_processor.py
-├── retriever.py
-├── qa_engine.py
-├── requirements.txt
-├── README.md
-│
-└── cache/
-    ├── *.npz
-    └── *.partial.npz
+## The part I'm proudest of: the cache
+
+Embedding a long PDF takes many API calls, and free-tier limits interrupt it. So:
+
+- Embeddings are saved in `cache/`, keyed by a SHA-256 hash of the PDF's content plus the model, chunk size, overlap and version. A changed PDF or setting gets a fresh cache; an unchanged one loads instantly.
+- Progress is saved after each batch, so an interrupted run resumes where it stopped.
+- Rate-limit errors are retried with a wait, and a corrupt cache file is detected and rebuilt.
+
+## Run it
+
+From this folder, with the shared environment active (see the [main README](../../README.md)):
+
+```powershell
+pip install -r requirements.txt
+python main.py
 ```
 
-### File descriptions
+Enter the full path to a PDF, then ask questions. Type `exit` to stop. A file that isn't a readable PDF asks for another path rather than crashing.
 
-| File | Responsibility |
-|---|---|
-| `main.py` | Application entry point, PDF selection and interactive Q&A loop |
-| `pdf_processor.py` | PDF text extraction and sentence-aware chunking |
-| `retriever.py` | Embedding generation, semantic retrieval, caching and quota retries |
-| `qa_engine.py` | Gemini answer generation using retrieved PDF passages |
-| `requirements.txt` | Project dependencies |
-| `cache/` | Locally stored document embeddings and temporary checkpoints |
-
-## Configuration
-
-The application uses the shared `.env` file located at the root of the Specialization repository.
-
-Add the following configuration:
+It needs these in the root `.env`:
 
 ```env
 GEMINI_API_KEY=your_gemini_api_key
 GEMINI_MODEL=gemini-3.5-flash-lite
 ```
 
-The API key is loaded from the root `.env` file and should never be committed to GitHub.
+## Limits today
 
-The answer-generation model is configurable through `GEMINI_MODEL`.
+- Scanned PDFs with no text layer can't be read (no OCR).
+- One PDF per session, and each question is answered on its own, without memory of earlier ones.
+- Needs the internet and is subject to Gemini's quotas.
 
-The embedding model is currently configured separately in `retriever.py` as `gemini-embedding-001`.
+## Improvements I'd make next
 
-## Installation
-
-This project is designed to use the shared virtual environment in the Specialization repository.
-
-From the PDF Q&A project directory, activate the existing environment if it is not already active:
-
-```powershell
-..\..\venv\Scripts\Activate.ps1
-```
-
-Install the project dependencies:
-
-```powershell
-pip install -r requirements.txt
-```
-
-Ensure the root `.env` file contains the required Gemini configuration.
-
-## Running the Application
-
-From the PDF Q&A project directory, run:
-
-```powershell
-python main.py
-```
-
-Enter the full path to a PDF document when prompted.
-
-The application will:
-
-1. Validate the selected PDF.
-2. Extract readable text.
-3. Divide the text into chunks.
-4. Check whether document embeddings are already cached.
-5. Reuse cached embeddings or generate new ones.
-6. Display a document-loading summary.
-7. Start the interactive question-and-answer session.
-
-If an invalid PDF is selected, the application asks for another file instead of terminating.
-
-Type `exit` to leave the application.
-
-## Example Questions
-
-After loading a PDF, users can ask questions such as:
-
-- What are the main ideas discussed in this document?
-- What does the author say about discipline?
-- Which principles does the author recommend?
-- Summarise the key points from a particular section.
-
-Answers are grounded in retrieved PDF passages. If the available passages do not contain sufficient information, the assistant is instructed to say so rather than invent an answer.
-
-## Sample Output
-
-A session with the PDF produced by the [Research Brief Generator](../Research%20Brief%20Generator/README.md). Long folder paths are shortened in the screenshots.
-
-**Loading the document and asking a question**
-
-![PDF Q&A session with page references](screenshots/pdf-qa-session.png)
-
-**A follow-up question**
-
-![PDF Q&A second question](screenshots/pdf-qa-second-question.png)
-
-## Embedding Cache
-
-Document embeddings are stored in the local `cache/` directory.
-
-The cache key is generated using a SHA-256 hash of metadata that includes:
-
-- PDF content hash
-- Embedding model
-- Chunk size
-- Chunk overlap
-- Chunking version
-- Cache version
-- Embedding task type
-
-This allows different PDFs and different processing configurations to maintain separate caches.
-
-Completed embeddings are reused on subsequent runs. During initial processing, successful batches are saved as checkpoints so interrupted embedding generation can resume.
-
-The cache is local and should not be committed to GitHub.
-
-## Limitations
-
-- The application currently extracts text rather than performing OCR on scanned image-only PDFs.
-- Answers depend on the quality of PDF text extraction and retrieved passages.
-- Gemini API availability, quotas and usage limits apply.
-- Internet connectivity is required for Gemini API operations.
-
-## Future Improvements
-
-Possible extensions include:
-
-- OCR support for scanned PDFs.
-- Support for multiple documents in one session.
-- Improved retrieval and reranking.
-- Conversation history and follow-up questions.
-- A graphical web interface.
-
-## Author
-
-Developed as part of the Python and AI Specialization learning projects.
+- Add pytest tests for chunking, cache keys and resume, with a fake embedding client.
+- Remember the conversation so follow-ups like "tell me more about that" work.
+- Search across several PDFs at once and say which file each answer came from.
+- OCR for scanned PDFs, and a simple web page for uploading a file.

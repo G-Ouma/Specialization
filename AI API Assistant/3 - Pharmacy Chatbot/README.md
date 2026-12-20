@@ -1,72 +1,31 @@
 # Pharmacy Chatbot
 
-## Overview
+**Answers routine customer questions for a pharmacy, and knows when to say "please ask the pharmacist".**
 
-A Python command-line prototype that uses Google's Gemini API to answer common customer enquiries using pharmacy information supplied in a system instruction. The example is configured for Kisumu Pharmacy in Kisumu, Kenya.
+A command-line chatbot for a sample pharmacy in Kisumu. Customers ask about opening hours, services and how prescriptions and repeat prescriptions work. The interesting part is the guardrails: in a health setting, what the assistant refuses to do matters as much as what it answers.
 
-This is an information assistant, not a pharmacy management system, pharmacist, or source of medical advice.
+## What it shows
 
-## Features
+- A multi-turn Gemini chat session, so follow-up questions keep their context
+- Guardrails in the system prompt: no diagnosis or treatment advice, no made-up stock or prices, no promised wait times, and uncertain medical questions go to staff
+- Friendly messages when the service is down or a usage limit is hit
 
-- Answers questions about configured operating hours and services.
-- Explains general prescription and repeat-prescription processes.
-- Maintains conversation context during the active chat session.
-- Does not claim access to live medicine inventory or an official price list.
-- Provides user-facing messages for service errors and usage limits.
+## Run it
 
-## Configured information
-
-The system instruction includes operating hours, a list of services, general prescription-processing guidance, and repeat-prescription information. Straightforward prescription processing is described as typically taking 15–30 minutes, but the assistant is instructed not to guarantee a completion time.
-
-The assistant must refer uncertain medication or medical questions to pharmacy staff. It must not invent medicine stock, prices, or service charges.
-
-**Verify all pharmacy details before any real-world use.** The application does not connect to inventory, pricing, patient, or prescription systems.
-
-## Conversation context
-
-The application creates a Gemini chat session at startup and sends each user message through that session. Earlier messages can therefore inform follow-up answers while the program is running. The application does not persist chat history after it closes.
-
-## Technology and files
-
-- Python
-- Google Gemini API through the Google Gen AI SDK
-- `python-dotenv`
-
-```text
-3 - Pharmacy Chatbot/
-├── main.py
-└── README.md
-```
-
-The project uses the shared virtual environment, root `requirements.txt`, and root `.env`.
-
-## Setup
-
-Follow the shared environment instructions in the [main repository README](../../../README.md). Add the following to the repository-root `.env`:
-
-```env
-GEMINI_API_KEY=your_gemini_api_key
-GEMINI_MODEL=gemini-3.5-flash-lite
-```
-
-The model variable is optional; the script uses `gemini-3.5-flash-lite` when it is not set.
-
-## Run
-
-From this project folder, with the shared environment activated:
+With the shared environment active (see the [main README](../../README.md)) and `GEMINI_API_KEY` in the root `.env` (`GEMINI_MODEL` is optional; it defaults to `gemini-3.5-flash-lite`):
 
 ```powershell
-python main.py
+python main.py   # type exit to stop
 ```
 
-Ask about services, opening hours, prescriptions, or other configured information. Enter `exit` to close the session.
+## Limits today
 
-## Limitations and safety
+- The pharmacy's hours and services are sample details written into the prompt. Check them before any real use.
+- It can't see stock, prices or patient records, and the chat is forgotten when the program closes.
+- Error details print to the terminal, which is fine for debugging but not for customers.
 
-- The pharmacy details are prompt-defined sample information and must be verified.
-- The assistant cannot confirm medicine availability or prices.
-- It does not diagnose conditions, recommend treatment, or replace pharmacist judgement.
-- Conversation context lasts only for the active session.
-- Technical exception details are printed to the terminal for debugging.
+## Improvements I'd make next
 
-A production implementation would need verified configuration, privacy and logging controls, approved integrations, testing, and a clear staff handoff process.
+- Load the pharmacy's details from a config file so another pharmacy can use it without editing code.
+- Add a set of tricky questions (dosage, "can I take X with Y") and check every answer refers to the pharmacist.
+- Log errors to a file instead of the screen, and add a "talk to staff" handoff.

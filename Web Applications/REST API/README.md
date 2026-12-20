@@ -1,81 +1,44 @@
-# Poultry Egg Production Tracker — REST API
+# Poultry Egg Production API
 
-## Overview
+**Record each shed's daily egg count and see the totals.**
 
-A Flask application for recording and viewing daily egg-production counts across poultry sheds. It provides a browser interface and a JSON API.
+A Flask app for a poultry farm: a form to log eggs collected per shed per day, a table of all records with a running total, and a JSON API behind it.
 
-The current implementation stores records in a Python list in memory. Records are lost when the server restarts.
+## What it shows
 
-## Features
+- A REST API with `POST` and `GET` on one resource
+- Validation with clear errors: every field required, dates as `YYYY-MM-DD`, counts as whole numbers of zero or more. Good requests return 201, bad ones 400.
+- A front end that loads the records from the API and refreshes after each new entry
 
-- Submit a production record containing shed, date, and egg count.
-- Validate required fields, date format, and non-negative integer counts.
-- Retrieve all records in date and shed order.
-- Calculate a running egg total and overall summary.
-- Display records and totals in the browser interface.
+## Run it
 
-## Technology and structure
-
-- Python and Flask
-- HTML, CSS, and browser JavaScript
-- JSON over HTTP
-
-```text
-REST API/
-├── main.py
-├── requirements.txt
-└── templates/
-    └── index.html
-```
-
-## Setup and run
-
-From this project folder, install the dependencies:
+From this folder, with the shared environment active (see the [main README](../../README.md)):
 
 ```powershell
 python -m pip install -r requirements.txt
 python main.py
 ```
 
-Open the local address printed by Flask, normally `http://127.0.0.1:5000`.
+Open http://127.0.0.1:5000.
 
-## API endpoints
+## API
 
-### Add a production record
-
-`POST /api/eggs`
-
-Send JSON with all three fields:
+`POST /api/eggs` adds a record:
 
 ```json
-{
-  "shed": "Shed A",
-  "date": "2026-11-20",
-  "count": 250
-}
+{ "shed": "Shed A", "date": "2026-11-20", "count": 250 }
 ```
 
-The date must use `YYYY-MM-DD` format. The count must be a non-negative integer. A successful request returns HTTP 201 and the saved record. Missing or invalid data returns HTTP 400 with an error message.
+`GET /api/eggs` returns `records` (sorted by date and shed, each with a running total), `total_records` and `total_eggs`.
 
-### Retrieve production records
+## Limits today
 
-`GET /api/eggs`
+- Records live in memory and are lost when the server restarts.
+- The running total covers all sheds together, not each shed.
+- No editing, deleting or sign-in.
 
-Returns a JSON response containing:
+## Improvements I'd make next
 
-- `records` — records sorted by date and shed, each with a running total.
-- `total_records` — number of records stored.
-- `total_eggs` — sum of all recorded egg counts.
-
-## Browser interface
-
-The home page provides a form to submit a shed, production date, and egg count. It fetches the current records from `GET /api/eggs`, displays the totals, and refreshes the table after a successful submission.
-
-## Limitations and next steps
-
-- Records are held in memory and disappear on restart.
-- There is no database, authentication, or user-role management.
-- The running total is calculated across the sorted record list, not separately per shed.
-- There are no update or delete endpoints.
-
-Possible next steps include persistent database storage, per-shed summaries, filtering by date range, authentication, and automated API tests.
+- Save records in SQLite with SQLAlchemy, and add edit and delete endpoints.
+- Show totals per shed and per week, with a simple chart of lay rate over time.
+- Add pytest tests with Flask's test client for each validation rule.

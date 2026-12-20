@@ -1,43 +1,28 @@
 # API Basics
 
-## Purpose
-
-This exercise introduces HTTP requests and JSON response handling using the REST Countries API. It includes a direct country lookup and a second script that reads an API credential from the shared environment.
+My first API calls: looking up Kenya in the REST Countries API and printing its name, capital, population and currency.
 
 ## Files
 
-- `day1_api.py` — requests information for Kenya and prints the common name, capital, population, and currency.
-- `test.py` — requests country information using the alpha-2 code `KE`, reads `REST_COUNTRIES_API_KEY` from the root `.env`, and prints the response.
+- `day1_api.py` looks up Kenya and prints the main facts.
+- `test.py` looks up the country code `KE` using `REST_COUNTRIES_API_KEY` from the root `.env`, and prints the full response.
 
-## Requirements and setup
+## Run it
 
-Use the shared Python environment described in the [repository README](../../README.md). Install the root `requirements.txt` and create a root `.env` file.
-
-For `test.py`, configure:
-
-```env
-REST_COUNTRIES_API_KEY=your_rest_countries_api_key
-```
-
-The first script currently contains a demonstration authorization value in its source. It is not a place to insert a real private credential.
-
-## Run
-
-From this project folder, with the shared environment activated:
+With the shared environment active (see the [main README](../../README.md)):
 
 ```powershell
 python day1_api.py
 python test.py
 ```
 
-## Concepts practised
+`day1_api.py` has a demo authorisation value written in. It isn't a real secret, and real keys belong in `.env`.
 
-- Making GET requests with `requests`
-- Supplying authorization headers
-- Checking HTTP response status
-- Parsing JSON and navigating nested fields
-- Reading credentials from environment variables
+## What I practised
 
-## Notes
+GET requests with `requests`, authorisation headers, checking the status code, and reading nested JSON fields.
 
-These are introductory exercises, not a production API client. The scripts print API responses and do not yet include a reusable client layer or automated test suite. Keep private credentials out of source code.
+## Improvements I'd make next
+
+- Accept any country name or code as an argument.
+- Move the demo value into `.env` like `test.py` does, and wrap the lookup in a function the later exercises can reuse.

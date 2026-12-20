@@ -1,142 +1,93 @@
 # AI Proposal Assistant
 
-**Version:** 1.0.0  
-**Status:** Initial proposal-generation release
+**Paste a client's brief, get a short, priced freelance proposal.**
 
-## Overview
+Writing proposals is slow, and pricing them by gut feel is risky. This app reads a project brief, works out what the client actually needs, and drafts a proposal of under 200 words. Gemini handles the reading and the writing. The price and delivery time are calculated in Python from my own rates, so the model never makes up a number.
 
-AI Proposal Assistant is a local web application that analyses a client's project brief and generates a concise freelance proposal. Gemini handles brief analysis and proposal wording. Python calculates commercial figures using a configurable pricing profile so the model does not invent prices or delivery durations.
+## How it works
 
-## Implemented features
+1. **Analyse the brief.** Gemini returns structured JSON: requirements, deliverables, deadlines, unclear points, risks and an effort estimate in days.
+2. **Price it in code.** `pricing.py` turns the estimate into a price and a delivery time using `backend/pricing_profile.json`: KES 3,000 a day, a KES 7,500 minimum, a 1.5× delivery buffer and 50% upfront.
+3. **Write the proposal.** Gemini writes six short sections (opening, understanding, approach, deliverables, price and timeline, next step) using the calculated figures. If it runs over 200 words, it gets one retry to shorten it.
 
-### Client brief analysis
+If the brief is too vague to estimate, the proposal asks to scope it first instead of quoting a firm price.
 
-The backend analyses the submitted brief and returns structured information, including requirements, deliverables, requested deadlines, unclear points, risks, and an effort estimate.
+## What it shows
 
-### Proposal generation
+- A two-step LLM pipeline with structured output between the steps
+- Keeping commercial figures deterministic and testable, separate from AI-written text
+- A FastAPI backend with Pydantic validation and clear error codes (400 for bad input, 502 when Gemini fails)
+- 25 automated tests that replace Gemini with a fake client, so they run offline and in CI on every pull request
 
-The application generates a proposal with six sections:
+## Run it
 
-1. **Opening** — addresses the client's problem.
-2. **Understanding** — summarizes the requirements.
-3. **Approach** — explains how the work will be done.
-4. **Deliverables** — lists expected outputs.
-5. **Price and timeline** — uses calculated commercial terms when the scope can be estimated reliably.
-6. **Call to action** — proposes a clear next step.
-
-The proposal-generation prompt sets a maximum length of 200 words. The generator checks the result and retries once if it exceeds that limit.
-
-### Deterministic pricing
-
-Pricing is calculated in Python using `backend/pricing_profile.json`. The current profile is:
-
-- Currency: KES
-- Daily rate: 3,000
-- Minimum project fee: 7,500
-- Working hours per day: 8
-- Payment terms: 50% upfront, 50% on completion
-- Delivery buffer multiplier: 1.5
-
-The price is based on estimated working days and the minimum fee. Proposed delivery days are calculated using the buffer multiplier. If the effort estimate requires further scoping, the generator is instructed not to invent a firm price or delivery timeline.
-
-## Technology
-
-**Backend:** Python, FastAPI, Pydantic, Google Gemini API  
-**Frontend:** HTML, CSS, JavaScript  
-**Configuration:** JSON pricing profile and `python-dotenv`
-
-## Project structure
-
-```text
-AI Proposal Assistant/
-├── backend/
-│   ├── main.py
-│   ├── brief_analyzer.py
-│   ├── proposal_generator.py
-│   ├── proposal_reviewer.py
-│   ├── prompts.py
-│   ├── pricing.py
-│   ├── pricing_profile.json
-│   └── test_*.py
-└── frontend/
-    ├── index.html
-    ├── script.js
-    └── style.css
-```
-
-## Setup
-
-The application uses the shared virtual environment at the repository root. Follow the [main repository setup](../../../README.md), activate `venv`, and install the root dependencies.
-
-Add the following to the root `.env` file:
+From the repository root in PowerShell, with the shared environment set up (see the [main README](../../README.md)) and this in the root `.env`:
 
 ```env
 GEMINI_API_KEY=your_gemini_api_key
 GEMINI_MODEL=gemini-3.5-flash-lite
 ```
 
-Both variables are required by the brief analysis and proposal generation modules.
-
-Review `backend/pricing_profile.json` and adjust the values to your own pricing arrangement before generating proposals.
-
-## Run locally
-
-Open two PowerShell terminals from the repository root.
-
-**Terminal 1 — backend**
+**Terminal 1, the API:**
 
 ```powershell
-.envScriptsActivate.ps1
+.\venv\Scripts\Activate.ps1
 cd "AI API Assistant\AI Proposal Assistant"
 uvicorn backend.main:app --reload
 ```
 
-The API runs at `http://127.0.0.1:8000`. Interactive API documentation is available at `http://127.0.0.1:8000/docs`.
-
-**Terminal 2 — frontend**
+**Terminal 2, the page:**
 
 ```powershell
 cd "AI API Assistant\AI Proposal Assistant\frontend"
 python -m http.server 5500
 ```
 
-Open `http://localhost:5500` in a browser. The backend currently permits the frontend origin `http://localhost:5500`.
+Open http://localhost:5500. The API docs are at http://127.0.0.1:8000/docs.
+
+Change `backend/pricing_profile.json` to your own rates before using it for real.
 
 ## API
 
 | Method | Path | Purpose |
 |---|---|---|
-| GET | `/` | Health/message response confirming the API is running |
-| POST | `/process` | Accepts `mode` and `text`; currently supports `mode: "generate"` |
-
-Example request body:
-
-```json
-{
-  "mode": "generate",
-  "text": "Client project brief goes here"
-}
-```
-
-The generate response contains the structured brief analysis and generated proposal. Empty text and unsupported modes return a client error; generation failures are reported as a gateway error.
-
-## Current limitations
-
-- Proposal generation is implemented; proposal review is not implemented in the backend. The review control in the current interface should not be considered a working feature.
-- Effort estimates depend on Gemini's interpretation of the brief.
-- Delivery estimates use a fixed buffer multiplier and do not account for a real work calendar or availability.
-- The API is configured for local development and the frontend origin is hard-coded.
-- Pricing is based on one default profile; user accounts and per-client profiles are not implemented.
+| GET | `/` | Health check |
+| POST | `/process` | `{"mode": "generate", "text": "<the brief>"}` returns the analysis and the proposal |
 
 ## Tests
 
-The backend folder contains scripts for brief analysis, pricing, pricing integration, and proposal generation. Run the relevant test scripts from the project directory with the shared environment active. Tests that call Gemini require valid API credentials and may make live API requests.
+```powershell
+pip install pytest httpx
+pytest
+```
 
-## Version 1.0.0
+The suite covers the pricing maths, parsing Gemini's JSON (including bad or empty replies), the word-limit retry, the no-price-when-unscoped rule and every API status code. The `backend/test_*.py` files are separate manual checks that call the real Gemini API.
 
-- Added client brief analysis.
-- Added effort estimation.
-- Added configurable Python pricing calculations.
-- Added delivery-buffer calculations.
-- Added structured proposal generation.
-- Added a browser-based frontend.
+## Project layout
+
+```text
+AI Proposal Assistant/
+├── backend/
+│   ├── main.py                # FastAPI app and the /process endpoint
+│   ├── brief_analyzer.py      # Step 1: brief -> structured analysis
+│   ├── pricing.py             # Step 2: effort -> price and delivery days
+│   ├── pricing_profile.json   # Rates, minimum fee, buffer, payment terms
+│   ├── proposal_generator.py  # Step 3: analysis + pricing -> proposal
+│   └── prompts.py
+├── frontend/                  # index.html, script.js, style.css
+└── tests/                     # Offline pytest suite
+```
+
+## Limits today
+
+- The **Review** button on the page is a placeholder: reviewing an existing proposal isn't built yet.
+- The effort estimate is Gemini's judgement of the brief, so it's a starting point to check, not a quote.
+- Delivery time uses a fixed buffer and doesn't know about my calendar.
+- One pricing profile, and the allowed front-end address is fixed to `localhost:5500`.
+
+## Improvements I'd make next
+
+- Build the review mode: paste a draft proposal and get suggestions against the brief.
+- Let the user adjust the effort estimate before pricing, and show how the price was worked out.
+- Save proposals to SQLite so past briefs, quotes and outcomes can be compared.
+- Serve the page from FastAPI and deploy it, so it runs from one link like the scouting tool.

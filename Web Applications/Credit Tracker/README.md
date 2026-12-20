@@ -1,66 +1,31 @@
 # Credit Tracker
 
-## Overview
+**Look up how much a customer owes a hardware shop.**
 
-A small Flask application that looks up customer credit balances for a demonstration hardware business. The browser sends a customer-name search to a backend endpoint, which searches a hard-coded Python dictionary and returns a matching balance.
+Many Kenyan shops sell on credit and track it in a notebook. This small Flask app is a first step towards replacing that: type a customer's name and get their balance in KES. The data is a sample list in the code.
 
-## Features
+## What it shows
 
-- Simple customer-name search interface.
-- Case-insensitive matching against the sample customer list.
-- Returns a balance in Kenyan shillings when exactly one customer matches.
-- Reports when a customer is not found.
-- Returns an ambiguity error when multiple customers match the search.
+- A Flask JSON endpoint and a browser page that calls it
+- Case-insensitive search with sensible answers for every outcome: one match returns the balance, none returns 404, several return 409 so the user can be more specific, and an empty search returns 400
 
-## Technology and files
+## Run it
 
-- Python
-- Flask
-- HTML, CSS, and browser JavaScript
-
-```text
-Credit Tracker/
-├── app.py
-└── templates/
-    └── index.html
-```
-
-## Setup and run
-
-Install Flask in the shared repository environment if it is not already available:
+From this folder, with the shared environment active (see the [main README](../../README.md)):
 
 ```powershell
 python -m pip install flask
-```
-
-From this project folder, run:
-
-```powershell
 python app.py
 ```
 
-Open the local address printed by Flask, normally `http://127.0.0.1:5000`.
+Open http://127.0.0.1:5000, or call the API directly: `/api/balance?customer=john`.
 
-## API endpoint
+## Limits today
 
-| Method | Path | Query parameter | Purpose |
-|---|---|---|---|
-| GET | `/api/balance` | `customer` | Search the sample customer list |
+The customers and balances are hard-coded, can't be changed from the page, and there's no sign-in. It isn't for real customer data.
 
-Example:
+## Improvements I'd make next
 
-```text
-/api/balance?customer=john
-```
-
-A unique match returns the customer name, balance, and currency. An empty query returns HTTP 400, multiple matches return HTTP 409, and no match returns HTTP 404.
-
-## Important limitations
-
-- Customer names and balances are hard-coded sample data.
-- Data is not stored in a database and cannot be updated through the interface.
-- There is no authentication or authorization.
-- Searching by a partial name can return multiple matches.
-- The app is not suitable for real customer financial information.
-
-A production version would require a secure database, authenticated access, audit logging, input and access controls, and appropriate privacy safeguards.
+- Store customers and transactions in SQLite, with pages to record a sale on credit and a payment.
+- Show each customer's history and flag overdue balances.
+- Add sign-in for the shop owner, and send an SMS reminder to customers who owe.

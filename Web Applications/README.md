@@ -1,35 +1,28 @@
 # Web Applications
 
-This folder contains small Flask and FastAPI web application exercises. They cover browser forms, HTTP endpoints, JSON requests and responses, and connecting a user interface to Python backend logic.
+Three Flask apps, each pairing a small HTML and JavaScript front end with a JSON API.
 
-## Projects
-
-| Project | Description | Documentation |
+| Project | What it does | Notes |
 |---|---|---|
-| Complaint Assistant | Generates a professional customer complaint reply using Gemini | [Complaint Assistant](Complaint%20Assistant/README.md) |
-| Credit Tracker | Looks up demonstration customer credit balances from an in-memory Python dictionary | [Credit Tracker](Credit%20Tracker/README.md) |
-| REST API — Egg Production Tracker | Records and retrieves egg-production entries through a Flask JSON API and browser interface | [REST API](REST%20API/README.md) |
+| [Complaint Reply Assistant](Complaint%20Assistant/README.md) | Drafts a professional reply to a customer complaint with Gemini | [Deployed on Render](https://complain-reply-assistant.onrender.com/) with Gunicorn |
+| [Poultry Egg Production API](REST%20API/README.md) | Records daily egg counts per shed and shows running totals | Input validation, proper status codes |
+| [Credit Tracker](Credit%20Tracker/README.md) | Looks up a customer's credit balance for a hardware shop | Handles not-found and ambiguous searches |
 
-## Technologies
+For larger web work, see [Football Scouting Intelligence](../Football%20Scouting%20Intelligence/README.md) (FastAPI and PostgreSQL) and the [AI Proposal Assistant](../AI%20API%20Assistant/AI%20Proposal%20Assistant/README.md) (FastAPI).
 
-- Python
-- Flask
-- FastAPI in other repository projects
-- HTML, CSS, and JavaScript
-- JSON and HTTP APIs
-- Google Gemini API for the Complaint Assistant
+## Running them
 
-## Running projects
+Each README has its own steps. In short, from the project folder with the shared environment active:
 
-Each application has its own README with its dependency installation and run commands. The Complaint Assistant and REST API include project-level `requirements.txt` files. Use the shared repository environment where practical, and install the project's listed dependencies before starting its server.
+```powershell
+python -m pip install -r requirements.txt   # Complaint Assistant and REST API
+python main.py                              # or app.py for the Credit Tracker
+```
 
-## Learning objectives
+Then open `http://127.0.0.1:5000`.
 
-- Building web routes and HTTP endpoints
-- Accepting and validating user input
-- Returning JSON responses and appropriate status codes
-- Connecting browser JavaScript to backend routes
-- Handling application errors
-- Understanding the limitations of in-memory demonstration data
+## Where this could go next
 
-These applications are learning prototypes. In particular, the Credit Tracker and Egg Production Tracker store data in memory and lose it when the server process restarts. Do not use them as persistent production record systems.
+- Give the egg tracker and the credit tracker a real database (SQLite to start) so records survive a restart.
+- Add pytest tests with Flask's test client for each endpoint's success and error cases.
+- Add sign-in before any of them holds real customer or farm data.
