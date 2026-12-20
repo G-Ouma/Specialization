@@ -1,7 +1,7 @@
-"""How customers reach the seller. Fill these in before selling: the Help page and the Licence page show them."""
+"""How customers reach the seller. The Help page and the Licence page show these."""
 
-SUPPORT_PHONE = ""  # e.g. "+254 7xx xxx xxx" (calls and WhatsApp)
-SUPPORT_EMAIL = ""
+SUPPORT_PHONE = "+254 111 577 163"  # calls and WhatsApp
+SUPPORT_EMAIL = "geraldeouma@gmail.com"
 WEBSITE = "https://g-ouma.github.io/Specialization/"
 
 

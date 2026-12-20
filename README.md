@@ -88,4 +88,8 @@ Copy `.env.example` to `.env` and add the keys the project needs (each README li
 
 ## Contact
 
-Gerald Ouma · [github.com/G-Ouma](https://github.com/G-Ouma)
+Gerald Ouma
+
+- Email: [geraldeouma@gmail.com](mailto:geraldeouma@gmail.com)
+- Phone and WhatsApp: +254 111 577 163
+- GitHub: [github.com/G-Ouma](https://github.com/G-Ouma)
