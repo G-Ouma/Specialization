@@ -73,6 +73,10 @@ document.querySelectorAll(".need-card").forEach(card => {
         setPressed(".need-card", card);
         Object.assign(homeState, {role: card.dataset.role, position: null, label: null});
         newHomeSearch();
+        // On a phone the results are far below the cards, so take the scout there
+        if (matchMedia("(max-width: 700px)").matches) {
+            document.getElementById("home-results-title").scrollIntoView({behavior: "smooth", block: "start"});
+        }
     });
 });
 
