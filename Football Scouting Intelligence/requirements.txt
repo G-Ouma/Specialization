@@ -6,3 +6,4 @@ python-dotenv
 pandas
 alembic
 anthropic
+google-genai

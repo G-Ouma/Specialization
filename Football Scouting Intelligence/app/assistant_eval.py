@@ -32,7 +32,7 @@ def check(case, result):
 def main():
     client = assistant.make_client()
     if client is None:
-        raise SystemExit("Set ANTHROPIC_API_KEY first.")
+        raise SystemExit("Set GEMINI_API_KEY and GEMINI_MODEL (or ANTHROPIC_API_KEY) first.")
     cases = json.loads(QUESTIONS.read_text())
     passed = 0
     for case in cases:

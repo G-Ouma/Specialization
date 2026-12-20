@@ -1,12 +1,14 @@
 """The scout assistant: a conversation that searches, reads reports and drives the page.
 
-The scout opens the floating assistant and talks in plain words. Claude answers using
+The scout opens the floating assistant and talks in plain words. The AI answers using
 tools that call the app's own functions (find_candidates, get_scout_report,
 find_similar_players), so every number it mentions comes from our data. Some tools
 also ask the page to do something (show search results, open a report, add a player to
 the shortlist); those come back to the browser as "actions".
 
-Turned on by setting ANTHROPIC_API_KEY. AI_ASSISTANT=off turns it off again. Each call
+Turned on by setting GEMINI_API_KEY and GEMINI_MODEL (Google Gemini, which has a free
+tier), or ANTHROPIC_API_KEY (Claude). Gemini is used when both are set. AI_ASSISTANT=off
+turns it off again. Each call
 to the AI service is logged in ai_usage with its tokens, and AI_DAILY_LIMIT caps the
 calls per day.
 """
@@ -47,17 +49,33 @@ class AssistantError(Exception):
         self.status_code = status_code
 
 
+def ai_provider():
+    """Which AI service the assistant uses: "gemini", "claude", or None when it is off."""
+    if os.getenv("AI_ASSISTANT", "on").lower() == "off":
+        return None
+    if os.getenv("GEMINI_API_KEY") and os.getenv("GEMINI_MODEL"):
+        return "gemini"
+    if os.getenv("ANTHROPIC_API_KEY"):
+        return "claude"
+    return None
+
+
 def assistant_enabled():
-    return bool(os.getenv("ANTHROPIC_API_KEY")) and os.getenv("AI_ASSISTANT", "on").lower() != "off"
+    return ai_provider() is not None
 
 
 def make_client():
-    """The Anthropic client, or None when the assistant is off."""
-    if not assistant_enabled():
-        return None
-    import anthropic
+    """The Gemini or Anthropic client, or None when the assistant is off."""
+    provider = ai_provider()
+    if provider == "gemini":
+        from google import genai
 
-    return anthropic.Anthropic()
+        return genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
+    if provider == "claude":
+        import anthropic
+
+        return anthropic.Anthropic()
+    return None
 
 
 # ---------- Tools ----------
@@ -317,13 +335,13 @@ def calls_today(session):
     return session.query(func.count(AIUsage.id)).filter(AIUsage.created_at >= start_of_day).scalar()
 
 
-def record_usage(session_factory, response):
+def record_usage(session_factory, response, model=None, input_tokens=None, output_tokens=None):
     usage = getattr(response, "usage", None)
     with session_factory() as session:
         session.add(AIUsage(
-            kind="assistant", model=AI_MODEL,
-            input_tokens=getattr(usage, "input_tokens", 0) or 0,
-            output_tokens=getattr(usage, "output_tokens", 0) or 0,
+            kind="assistant", model=model or AI_MODEL,
+            input_tokens=input_tokens if input_tokens is not None else getattr(usage, "input_tokens", 0) or 0,
+            output_tokens=output_tokens if output_tokens is not None else getattr(usage, "output_tokens", 0) or 0,
         ))
         session.commit()
 
@@ -386,6 +404,9 @@ def chat(messages, client, page=None, shortlist=None, session_factory=SessionLoc
     runner = ToolRunner(session_factory, competitions)
     system = system_prompt(competitions)
 
+    if not hasattr(client, "beta"):
+        return gemini_chat(client, system, history, runner, session_factory)
+
     for _ in range(MAX_MODEL_CALLS):
         response = client.beta.messages.create(**request_options(system, history))
         record_usage(session_factory, response)
@@ -407,5 +428,88 @@ def chat(messages, client, page=None, shortlist=None, session_factory=SessionLoc
             except ValueError as error:
                 results.append({"type": "tool_result", "tool_use_id": call.id, "content": str(error), "is_error": True})
         history.append({"role": "user", "content": results})
+
+    return answer("That took more steps than I can do at once. Could you ask in a simpler way?", runner)
+
+
+# ---------- Gemini ----------
+
+def gemini_parameters(schema):
+    """A tool's JSON schema in the shape Gemini accepts: filters that may be null become optional."""
+    properties, required = {}, []
+    for name, field in schema["properties"].items():
+        if "anyOf" in field:
+            properties[name] = next(option for option in field["anyOf"] if option.get("type") != "null")
+        else:
+            properties[name] = field
+            required.append(name)
+    return {"type": "object", "properties": properties, "required": required}
+
+
+def gemini_tools():
+    from google.genai import types
+
+    return [types.Tool(function_declarations=[
+        types.FunctionDeclaration(
+            name=item["name"], description=item["description"],
+            parameters_json_schema=gemini_parameters(item["input_schema"]),
+        )
+        for item in TOOLS
+    ])]
+
+
+def tool_arguments(name, arguments):
+    """Every argument the tool takes, with None for the ones Gemini left out."""
+    properties = next(item["input_schema"]["properties"] for item in TOOLS if item["name"] == name)
+    return {key: arguments.get(key) for key in properties}
+
+
+def gemini_chat(client, system, history, runner, session_factory):
+    from google.genai import types
+
+    model = os.getenv("GEMINI_MODEL")
+    config = types.GenerateContentConfig(
+        system_instruction=system,
+        tools=gemini_tools(),
+        automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
+        max_output_tokens=4000,
+    )
+    contents = [
+        types.Content(role="model" if turn["role"] == "assistant" else "user", parts=[types.Part.from_text(text=turn["content"])])
+        for turn in history
+    ]
+
+    for _ in range(MAX_MODEL_CALLS):
+        response = client.models.generate_content(model=model, contents=contents, config=config)
+        usage = getattr(response, "usage_metadata", None)
+        record_usage(
+            session_factory, response, model=model,
+            input_tokens=getattr(usage, "prompt_token_count", 0) or 0,
+            output_tokens=(getattr(usage, "candidates_token_count", 0) or 0) + (getattr(usage, "thoughts_token_count", 0) or 0),
+        )
+
+        candidate = (response.candidates or [None])[0]
+        if candidate is None or candidate.content is None:
+            return answer("Sorry, I can't help with that. Ask me about finding or judging players.", runner)
+
+        # The model's turn goes back as it came, so Gemini keeps its thought signatures
+        contents.append(candidate.content)
+        calls = [part.function_call for part in (candidate.content.parts or []) if part.function_call]
+        if not calls:
+            text = "\n\n".join(part.text.strip() for part in (candidate.content.parts or []) if part.text and not part.thought and part.text.strip())
+            return answer(text, runner)
+
+        results = []
+        for call in calls:
+            try:
+                if not any(item["name"] == call.name for item in TOOLS):
+                    raise ValueError(f"Unknown tool {call.name}.")
+                output = {"result": runner.run(call.name, tool_arguments(call.name, dict(call.args or {})))}
+            except ValueError as error:
+                output = {"error": str(error)}
+            results.append(types.Part(function_response=types.FunctionResponse(
+                id=call.id, name=call.name, response=json.loads(json.dumps(output, ensure_ascii=False, default=str)),
+            )))
+        contents.append(types.Content(role="user", parts=results))
 
     return answer("That took more steps than I can do at once. Could you ask in a simpler way?", runner)
