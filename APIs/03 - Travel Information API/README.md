@@ -1,50 +1,34 @@
 # Travel Information API
 
-## Purpose
+Type a Kenyan city and get its weather plus facts about the country, from two APIs chained together. Each successful lookup is saved to a history file.
 
-This command-line tool combines weather and country information for a city. It uses the country code returned by OpenWeather to request additional details from the REST Countries API.
+## How it works
 
-## Features
+1. OpenWeather returns the city's temperature, conditions, humidity, wind speed and country code.
+2. That country code goes to REST Countries for the region, population and currency.
+3. The combined result, with a timestamp, is added to `travel_history.json` (git-ignored).
 
-- Prompts for a city name and requests its current weather.
-- Displays temperature, conditions, humidity, and wind speed.
-- Looks up the associated country's region, population, and currencies.
-- Saves a successful combined lookup to a local JSON history file.
-- Handles common request failures, including timeouts and unsuccessful HTTP responses.
+Timeouts, failed requests and missing fields each get a clear message.
 
-The weather lookup currently appends `,KE` to the city query, so it is configured for Kenyan locations.
+## Run it
 
-## Requirements and configuration
-
-Use the shared Python environment described in the [repository README](../../README.md). Add both keys to the root `.env` file:
+With the shared environment active (see the [main README](../../README.md)) and both keys in the root `.env`:
 
 ```env
 OPENWEATHER_API_KEY=your_openweather_api_key
 REST_COUNTRIES_API_KEY=your_rest_countries_api_key
 ```
 
-## Run
-
-From this project folder, with the shared environment activated:
-
 ```powershell
 python day3_travel_info.py
 ```
 
-Enter a city name when prompted.
+## What I practised
 
-## Search history
+Passing one API's response into another request, timeouts and error handling, timestamps, and reading and writing JSON files.
 
-Successful lookups are appended to `travel_history.json` in the current working directory. Each record includes the city, local timestamp, country code, weather values, region, population, and currency names. The generated history file is excluded from version control.
+## Limits and improvements
 
-## Concepts practised
-
-- Integrating multiple REST APIs
-- Passing data from one API response into another request
-- Handling request errors and missing response fields
-- Working with timestamps
-- Reading and writing JSON files
-
-## Limitations
-
-The country lookup depends on a successful weather response. The city query is restricted to Kenya, and the history file is a local JSON file rather than a database.
+- The search adds `,KE`, so only Kenyan cities work. Next step: let the user pick the country.
+- Store the history in SQLite and add a command to show past searches.
+- Add tests that replay saved API responses so they run without keys.

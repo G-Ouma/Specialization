@@ -1,86 +1,45 @@
 # Legal Client File Sorter
 
-## Overview
+**Sorts a messy folder of client documents into Contracts, Evidence, Filings and Correspondence, and logs every move.**
 
-A Python command-line utility that organizes files directly inside a target folder into subfolders based on their file extensions. It is demonstrated with a dummy client-document folder intended to resemble a law firm's working documents.
+Law offices collect scans, letters, contracts and photos in one downloads folder. This command-line script, using only the Python standard library, files them by type in one go. A folder of 12 dummy client documents is included to try it on.
 
-The script processes files in the target folder's top level only. It does not recursively sort files already inside subfolders.
+| Before and after | The run and its log |
+|---|---|
+| ![Client files before and after sorting](screenshots/file-sorter-before-after.png) | ![File sorter terminal output and log](screenshots/file-sorter-run.png) |
 
-## File categories
+## Where files go
 
-| Destination folder | Extensions |
+| Folder | Extensions |
 |---|---|
 | `Contracts` | `.doc`, `.docx` |
 | `Evidence` | `.jpg`, `.jpeg`, `.png` |
 | `Filings` | `.pdf` |
 | `Correspondence` | `.txt`, `.eml` |
-| `Other` | All other extensions |
+| `Other` | everything else |
 
-Extension matching is case-insensitive, so files such as `court_order.PDF` are categorized as filings.
+Matching ignores case, so `court_order.PDF` is a filing.
 
-## Features
+## What it shows
 
-- Creates category folders when needed.
-- Moves files using `shutil.move`.
-- Avoids overwriting existing files by adding suffixes such as `_1` and `_2` to duplicate destination names.
-- Appends a timestamp, original path, and destination path to `sort_log.txt`.
-- Skips the log file and does not process existing subfolder contents.
-- Reports the number of successfully moved files.
+- Safe file moves: a file never overwrites another; duplicates become `name_1`, `name_2`
+- An audit trail: every move is appended to `sort_log.txt` with a timestamp, from and to; failures go to the error output
+- Only the top level of the folder is sorted, so running it twice doesn't reshuffle files already filed
 
-## Requirements
-
-- Python 3
-- No third-party packages; the script uses the Python standard library.
-
-## Run
+## Run it
 
 From this folder:
 
 ```powershell
-python sort_files.py "C:\Path\To\TargetFolder"
-```
-
-Replace the example path with the folder you want to organize. The target folder must already exist.
-
-## Test with the sample documents
-
-The `dummy_client_documents` directory contains 12 dummy files across the five categories. Run:
-
-```powershell
 python sort_files.py ".\dummy_client_documents"
+python sort_files.py "C:\Path\To\Folder"
 ```
 
-The first run organizes the top-level sample files into category folders. Subsequent runs do not re-sort files already inside those folders.
+The script moves files rather than copying them and has no undo, so try it on a copy first.
 
-## Log
+## Improvements I'd make next
 
-The script creates or appends to:
-
-```text
-TARGET_FOLDER/
-└── sort_log.txt
-```
-
-Each successful move is recorded with a local timestamp, source path, and destination path. Failed moves are printed to standard error.
-
-## Sample output
-
-A run on a flat copy of the 12 dummy client documents. Long folder paths are shortened in the screenshots.
-
-**Before and after**
-
-![Client files before and after sorting](screenshots/file-sorter-before-after.png)
-
-**Terminal run and log**
-
-![File sorter terminal output and log](screenshots/file-sorter-run.png)
-
-## Safety notes
-
-Test on copies or dummy documents before using the script on important client records. The utility moves files rather than copying them, and it does not provide undo or transactional rollback. Keep the generated log if you need a record of the moves.
-
-## Files
-
-- `sort_files.py` — command-line sorter.
-- `dummy_client_documents/` — sample files for testing.
-- `README.md` — usage and behaviour documentation.
+- A `--dry-run` flag that prints what would move without moving anything.
+- An `--undo` command that reads `sort_log.txt` and puts files back.
+- Read the categories from a config file, and sort by client name or case number from the file name, not just the type.
+- pytest tests using a temporary folder.

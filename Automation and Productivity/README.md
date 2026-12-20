@@ -1,44 +1,25 @@
 # Automation and Productivity
 
-This area contains practical Python projects that automate repetitive work, process documents and generate useful business outputs.
+Python tools that take repetitive work off people's hands: daily sales sums, research write-ups, searching long documents and tidying folders.
 
 ## Projects
 
-| Project | Description | Documentation |
+| Project | What it does | Status |
 |---|---|---|
-| Sales Reporter | Windows app for small shops: turns an Excel or CSV sales file into a daily emailed report with low-stock alerts, a dashboard and PDF export; ships with an installer, free trial and licence keys | [Sales Reporter README](Sales%20Reporter/README.md) |
-| Research Brief Generator | Collects research sources, generates an AI-assisted analysis with Google Gemini and produces a professionally formatted PDF brief | [Research Brief Generator README](Research%20Brief%20Generator/README.md) |
-| PDF Q&A | Extracts and chunks PDF text, retrieves relevant passages using Gemini embeddings and answers questions with page references | [PDF Q&A README](PDF%20Q&A/README.md) |
-| File Automation — Legal Client File Sorter | Organizes files in a target folder into categories based on file extension and records moves in a log | [File Automation README](File%20Automation/README.md) |
-| Web Scraping — Jobs Monitor | Collects information from websites and stores captured results in CSV format | [Jobs Monitor README](Web%20Scraping/Jobs%20Monitor/README.md) |
+| [Daily Sales Reporter](Sales%20Reporter/README.md) | Windows app that emails a shop owner the day's sales and low-stock alerts every morning, from the Excel or CSV file they already keep | Finished product: installer, trial, licence keys, 300+ tests |
+| [Research Brief Generator](Research%20Brief%20Generator/README.md) | Turns a topic into a referenced PDF brief using web search and Gemini | Working CLI, tested in CI |
+| [PDF Q&A](PDF%20Q&A/README.md) | Answers questions about a PDF with page references, using Gemini embeddings | Working CLI |
+| [Legal Client File Sorter](File%20Automation/README.md) | Sorts a folder of client documents into Contracts, Evidence, Filings and Correspondence, with a log | Working script, standard library only |
+| [Web Scraping practice](Web%20Scraping/Jobs%20Monitor/README.md) | Scrapes all pages of a practice site to CSV; groundwork for a jobs monitor | Learning exercise |
 
-## Business applications
+The Research Brief Generator and PDF Q&A work well together: generate a brief, then ask questions about it.
 
-- Automating sales summaries and inventory alerts for small businesses.
-- Turning research into structured reports without manually formatting every document.
-- Finding information in long PDF documents through natural-language questions.
-- Automating repetitive file organization.
-- Collecting information from websites for further review and analysis.
+## Setup
 
-## Technologies explored
+Each project's README has its own steps. Most use the shared virtual environment at the repository root (see the [main README](../README.md)) and keys in the root `.env`. The Sales Reporter has its own `requirements.txt` and also installs as a normal Windows app.
 
-- Python and pandas
-- Google Gemini API
-- Tavily research search
-- Gmail SMTP and email.message
-- PyMuPDF and ReportLab
-- NumPy and scikit-learn
-- Web scraping and CSV processing
+## Where this could go next
 
-## Shared Python setup
-
-The projects use Python. Some projects have their own requirements.txt; follow each project README for installation, configuration and execution instructions.
-
-For the repository's shared Python environment, see the [main README](../README.md).
-
-## Before running a project
-
-- Read its project-specific README.
-- Configure required API credentials in the root .env file or project-specific configuration as documented.
-- Keep API keys, email credentials, downloaded documents, caches and generated private reports out of version control.
-- Treat AI-generated research as a draft that requires source checking and human review.
+- Give the Research Brief Generator and PDF Q&A a small shared web front end, so someone can create a brief and question it in one place.
+- Add a dry run and an undo-from-log option to the File Sorter before anyone uses it on real client files.
+- Turn the scraping practice into a real jobs monitor on a site that allows it, storing listings in SQLite to track changes over time.
