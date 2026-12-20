@@ -1,51 +1,114 @@
 # Football Scouting Intelligence
 
-A scouting analytics platform for identifying, evaluating, comparing and ranking football players from performance data. Scouts can search players, open scouting profiles, compare two players against positional peers and browse statistical leaderboards.
+**Find the player your squad is missing, in plain words.**
 
-The dataset is built from [StatsBomb Open Data](https://github.com/statsbomb/open-data): 2,791 player seasons from the 2015/16 Premier League, La Liga, Serie A and Ligue 1, plus the 2023 Africa Cup of Nations. Data provided by StatsBomb.
+**Try it live:** https://scouting-tool-13ok.onrender.com
+(free hosting: the first visit after a quiet spell can take about a minute to wake up)
 
-An earlier version used generated National Super League data as a placeholder; it has been replaced with real match data.
+A scouting tool for team managers and scouts. Tell it what your team needs, such as more goals or a better goalkeeper, and it shows the best fits from every league it covers, explains each one in plain words, and helps you build a shortlist to hand to your coach. No statistics background needed.
 
-## Features
+![Find a player results with the scout assistant open](docs/screenshots/find-a-player-assistant.png)
 
-- **Manager home:** the first screen asks "What does your team need?" (more goals, more chances, win the ball back, stop goals), or lets a manager tap a position on a pitch. Results are cards in plain words: a one-line headline, season facts ("Scores every 135 minutes") and ratings as dots out of 10. Scouts get the **Scout table**. The wording comes from `app/plain_language.py`.
-- **Scout report:** each player card opens a one-page report (`/players/{name}/report`, `app/report.py`): a one-sentence summary, season facts, strengths, things to watch out for and a bar per skill against an average player in the same position and league. It has its own link (`#report/<name>`) and prints or saves as PDF.
-- **Similar players:** the end of each scout report lists the closest styles from every league (`/players/{name}/similar`, `app/similarity.py`). Each player is profiled by their percentiles on the report's skills within their own position, league and season, so a striker in a smaller league can match one in a bigger league; each match says why ("Like Jamie Vardy, strong at scoring goals") and how they differ most.
-- **Compare:** a head-to-head of two players (`#compare/<a>/<b>`): skills won, a verdict in words and a bar per skill, with name suggestions as you type (`/players/suggest`).
-- **Shortlist:** add players from their card or report, keep a note on each, and compare up to four side by side as dots out of 10. Saved in the browser (`localStorage`) until user accounts exist.
-- **Scout table:** every player in one table (`/players/table`, `app/player_table.py`). Filter by name, position, league, nationality and minutes, add up to three skill filters ("top 25% for scoring goals"), switch column sets (attacking, creating, passing, defending, discipline) or pick columns, sort by any column and download the result as CSV (`/players/table.csv`). Cells are tinted by percentile within the player's position and league.
+## What you can do
 
-## Tech stack
+- **Start from your team's need.** The home page asks "What does your team need?" with ten choices: more goals, more chances, move the ball forward, more crosses, win headers up front, keep the ball, win the ball back, win tackles, stop goals, and a better goalkeeper.
+- **Or pick a position on the pitch.** Choose your formation (4-3-3, 4-2-3-1, 4-4-2, 3-5-2, 3-4-3, 5-3-2 or 4-3-2-1), tap a shirt, then pick what you want from that position, such as "more crosses" from a wing-back.
+- **See the best fits first.** Results show the top 9 with a fit score out of 100, a one-line headline, season facts ("Scores every 71 minutes") and ratings as dots out of 10. Show more for the rest.
+- **Read a one-page scout report.** A one-sentence summary, strengths, things to watch out for, and a bar for each skill against players in the same position and league. Print it or save it as a PDF.
+- **Find similar players in other leagues.** Every report ends with players who play a similar style elsewhere, and says why ("Like Jamie Vardy, strong at scoring goals"). This is how you find a cheaper alternative to a player you can't afford.
+- **Compare two players head to head.** Who wins more skills, a verdict in words, and a bar for each skill.
+- **Build a shortlist.** Save players with a note, link each to the need they fill, and mark what to watch. Turn it into a printable coach report with your scouting brief.
+- **Goalkeepers too.** Keepers are ranked on shot stopping, goals prevented, claiming crosses and sweeping.
+- **Ask the scout assistant.** A chat button in the corner. Ask in your own words ("a striker who wins headers, not from the Premier League", "compare the top two", "add him to my shortlist") and it searches, explains and opens the pages for you.
+- **Dig into the numbers.** The Scout table shows every player, with filters, sorting, column sets and a CSV download for analysts.
+- **Use it on your phone.** Every page works on small phones, down to an iPhone SE.
+
+| Scout report | On a phone |
+|---|---|
+| ![A scout report for a striker](docs/screenshots/scout-report.png) | ![Find a player on a phone, with role choices for a wing-back](docs/screenshots/phone-results.png) |
+
+## How players are judged
+
+Each player is compared with players in **the same position, in their own league and season**. "Top 5% for scoring goals" means better than 95% of strikers in that league. This is why the best striker in a smaller league can rank as high as the best striker in a bigger one: the tool finds standout players anywhere, rather than saying who is better across leagues.
+
+Players need at least 10 full games (900 minutes) to appear in Find a player and similar players, so a striker with two lucky goals in 40 minutes doesn't top the list. Rankings elsewhere need at least 5 full games, and players below that get a small-sample warning.
+
+## The data
+
+The tool runs on [StatsBomb Open Data](https://github.com/statsbomb/open-data): every event of every match in the 2015/16 Premier League, La Liga, Serie A and Ligue 1, plus the 2023 Africa Cup of Nations. That's 2,633 players and 2,791 player seasons. Data provided by StatsBomb.
+
+StatsBomb's open data has no ages, transfer values or contracts, so "cheaper" means a similar player from a smaller league or club. The tool is built so another data source, such as a league's own player data, can replace StatsBomb without changing the pages.
+
+## Limits today
+
+- One season per league (2015/16), plus AFCON 2023.
+- Shortlists and the scouting brief are saved in your browser, so they don't follow you to another device yet. There are no user accounts.
+- A goal counts the same in every league: there's no league-strength adjustment yet.
+- The assistant has a daily limit, and the rest of the app keeps working when it's reached.
+
+## What's next
+
+Planned work is tracked in [GitHub issues](https://github.com/G-Ouma/Specialization/issues): scout accounts so shortlists follow you, more seasons and leagues, playing-style groups, smarter similar players and "hidden gem" finding.
+
+---
+
+## For developers
+
+Everything below is about how the tool is built and run.
+
+### Tech stack
 
 | Layer | Technology |
 |---|---|
 | Backend | Python, FastAPI, Uvicorn |
-| Database | PostgreSQL, SQLAlchemy, psycopg |
-| Data processing | pandas |
+| Database | PostgreSQL (Neon in production), SQLAlchemy, psycopg, Alembic migrations |
+| Data processing | StatsBomb event data, pandas |
+| AI | Google Gemini (or Claude) through a tool-calling loop |
 | Frontend | HTML, CSS, vanilla JavaScript (served by FastAPI) |
-| Testing | pytest with a dedicated PostgreSQL test database |
-| Hosting | Render (web service and PostgreSQL) |
+| Testing | pytest with a dedicated PostgreSQL test database; GitHub Actions on every pull request |
+| Hosting | Render web service |
 
-## Project structure
+### How it fits together
+
+```
+StatsBomb events --> app/statsbomb.py --> data/processed/*.csv --> app/import_data.py --> PostgreSQL
+                                                                                       |
+browser pages (frontend/*.js) <--JSON--> FastAPI (app/main.py) <--SQLAlchemy-----------+
+                                          |-- scouting.py, report.py, similarity.py, player_table.py
+                                          +-- assistant.py <--tool calls--> Gemini or Claude
+```
+
+### Project structure
 
 ```
 Football Scouting Intelligence/
 ├── app/
-│   ├── main.py          # FastAPI app, API routes and static frontend
-│   ├── database.py      # Engine, sessions and table creation
-│   ├── queries.py       # Search, comparison, percentile and leaderboard logic
-│   ├── schemas.py       # Pydantic response models
-│   ├── statsbomb.py     # Build player season stats from StatsBomb events and lineups
-│   ├── import_data.py   # Import processed player season stats into PostgreSQL
-│   └── models/          # Player, Team, Competition, Season, PlayerStatistics
-├── data/
-│   └── processed/       # statsbomb_player_seasons.csv, ready for import
-├── frontend/            # index.html, style.css, script.js
-├── tests/               # Model, query, import and API tests
+│   ├── main.py              # FastAPI app, API routes and the static frontend
+│   ├── database.py          # Engine, sessions, Alembic config
+│   ├── prepare_database.py  # Runs on every deploy: migrations, then data import if needed
+│   ├── models/              # Player, Team, Competition, Season, PlayerStatistics, AIUsage
+│   ├── statsbomb.py         # Build player season stats from StatsBomb events and lineups
+│   ├── import_data.py       # Import the processed CSV into PostgreSQL
+│   ├── queries.py           # Search, percentiles, profiles, leaderboards, name suggestions
+│   ├── scouting.py          # Find a player: roles, weights and fit scores
+│   ├── report.py            # Scout report: summary, strengths, watch-outs
+│   ├── similarity.py        # Similar players across leagues
+│   ├── player_table.py      # Scout table rows and CSV export
+│   ├── plain_language.py    # Numbers turned into plain words
+│   ├── text.py              # Accent-free search keys
+│   ├── assistant.py         # Scout assistant tool loop, usage log and daily cap
+│   ├── assistant_eval.py    # Checks the assistant against evals/assistant_questions.json
+│   └── schemas.py           # Pydantic response models
+├── data/processed/          # statsbomb_player_seasons.csv, ready for import
+├── docs/screenshots/        # Images used in this README
+├── evals/                   # Questions for the assistant check
+├── frontend/                # index.html, style.css and one script per feature
+├── migrations/              # Alembic migrations 0001 to 0005
+├── tests/                   # Model, query, import, migration, API and assistant tests
 └── requirements.txt
 ```
 
-## Data pipeline
+### Data pipeline
 
 The processed CSV is committed, so a fresh clone can import straight away. To rebuild it from StatsBomb (about 2 minutes, downloading around 1,500 matches):
 
@@ -63,13 +126,13 @@ python -m app.statsbomb --list   # see every competition StatsBomb offers
 
 Only competitions where StatsBomb has every match are included (`DEFAULT_COMPETITIONS`). The 2015/16 Bundesliga, for example, has 34 of its 306 matches, which would skew rankings. If you publish analysis from this data, credit StatsBomb as the source.
 
-## Data model
+### Data model
 
 - **Player:** name, nationality, main position and a stable `external_id` from the data source. Names are not unique, because two players can share one.
 - **Team:** name and `external_id`. **Competition:** name and country, unique together, since Kenya and England both have a "Premier League". **Season:** name.
 - **PlayerStatistics:** one record per player, team, competition and season (enforced as unique), including the position played that season. Holds passing, attacking, defensive, crossing, possession and per-90 metrics plus estimated minutes.
 
-## Local setup
+### Local setup
 
 The project uses the shared virtual environment and `.env` file at the repository root (see the [root README](../README.md)).
 
@@ -114,9 +177,9 @@ The project uses the shared virtual environment and `.env` file at the repositor
    uvicorn app.main:app --reload
    ```
 
-   Open http://127.0.0.1:8000 for the dashboard and http://127.0.0.1:8000/docs for the interactive API docs.
+   Open http://127.0.0.1:8000 for the app and http://127.0.0.1:8000/docs for the interactive API docs.
 
-## Database migrations
+### Database migrations
 
 The schema is versioned with [Alembic](https://alembic.sqlalchemy.org/), in `migrations/`. Run these from the `Football Scouting Intelligence` folder:
 
@@ -127,14 +190,14 @@ The schema is versioned with [Alembic](https://alembic.sqlalchemy.org/), in `mig
 | Check the models and migrations agree | `alembic check` |
 | See which version a database is on | `alembic current` |
 
-A database created before migrations existed, such as the first Render database, already has the version 1.0.0 tables. Mark it as being on the baseline once, then upgrade:
+A database created before migrations existed, such as the first deployed database, already has the version 1.0.0 tables. Mark it as being on the baseline once, then upgrade:
 
 ```powershell
 alembic stamp 0001
 alembic upgrade head
 ```
 
-## API endpoints
+### API endpoints
 
 | Method | Path | Description |
 |---|---|---|
@@ -153,22 +216,24 @@ alembic upgrade head
 | GET | `/players/{player_name}/report` | Plain-language scout report |
 | GET | `/players/{player_name}/similar` | Closest styles from any league (`limit`, `competition`, `exclude_competition`, `include_same_team`, `minimum_minutes` (default 900)) |
 | GET | `/players/leaderboard` | Top players for a statistic (`statistic`, `limit`, optional `position`, `minimum_minutes`, `competition`, `season`) |
+| GET | `/ai/status` | Whether the scout assistant is switched on |
+| POST | `/ai/chat` | One turn of the scout assistant conversation (see Scout assistant below) |
 
-## Minimum minutes
+### Minimum minutes
 
 Per-90 rates and accuracy figures swing wildly over small samples, so rankings only count players with at least **450 minutes** (five full matches), set by `DEFAULT_MINIMUM_MINUTES` in `app/queries.py`:
 
-- **Leaderboards:** per-90 and accuracy boards leave out players below the threshold; totals such as goals keep everyone. Pass `minimum_minutes` to change it.
+- **Leaderboards (API):** per-90 and accuracy boards leave out players below the threshold; totals such as goals keep everyone. Pass `minimum_minutes` to change it.
 - **Percentiles and profile ranks:** a player is compared with qualified peers in the same position and in the same league and season, using per-90 values. Choosing a competition or season in a comparison compares across that selection instead. Players missing a statistic are left out of that metric rather than counted as zero.
 - **Players below the threshold** still see their bars, flagged with a small-sample warning, but get no overall rating, strengths or weaknesses.
 
-## How Find a Player scores candidates
+### How Find a Player scores candidates
 
 Each role in `app/scouting.py` lists the positions it draws from and the per-90 stats that matter, with weights. A goal-scoring forward, for example, is a striker, winger or attacking midfielder, weighted 50% on goals per 90, 25% on shots per 90 and 25% on box touches per 90.
 
 A candidate's score (0 to 100) is the weighted average of their percentiles on those stats, ranked against everyone else who fits the role in the same league and season, with at least 900 minutes by default. Scoring within each league means the best scorer in a smaller league scores as high as the best scorer in a bigger one. That makes it a tool for finding standout players anywhere, not a measure of who is better across leagues.
 
-## Scout assistant (AI)
+### Scout assistant (AI)
 
 A floating "Ask the assistant" button opens a chat. Until a scout opens it, the app works exactly as before. In the chat, the scout asks in plain words ("a striker who wins headers, not from the Premier League", "compare the top two", "add him to my shortlist") and the assistant does it.
 
@@ -178,7 +243,7 @@ A floating "Ask the assistant" button opens a chat. Until a scout opens it, the 
 - **Checking the prompt:** `python -m app.assistant_eval` sends the requests in `evals/assistant_questions.json` to the live model (about 22 turns, free within Gemini's free-tier limits) and reports which searches came out wrong. The unit tests use a scripted fake and cost nothing.
 - **Data:** the conversation, the league list and the tool results go to the AI service. Company data should not go to an outside AI service without approval.
 
-## Testing
+### Testing
 
 Tests run against `TEST_DATABASE_URL`, which is cleared and reseeded with sample data before each test. Never point it at the production database.
 
@@ -186,24 +251,21 @@ Tests run against `TEST_DATABASE_URL`, which is cleared and reseeded with sample
 python -m pytest
 ```
 
-## Deployment (Render)
+### Deployment (Render)
 
-The app is deployed as a Render web service backed by a Render PostgreSQL database. FastAPI serves both the API and the frontend, so there is a single service.
+The app is deployed as a Render web service. The database is PostgreSQL on Neon (free tier), so it doesn't expire like Render's free database. FastAPI serves both the API and the frontend, so there is a single service.
 
 - **Root directory:** `Football Scouting Intelligence`
 - **Build command:** `pip install -r requirements.txt`
 - **Start command:** `python -m app.prepare_database && uvicorn app.main:app --host 0.0.0.0 --port $PORT`
-- **Environment variable:** `DATABASE_URL` set to the Render database's connection string, with the scheme changed from `postgresql://` to `postgresql+psycopg://` (only psycopg 3 is installed)
+- **Environment variable:** `DATABASE_URL` set to the Neon database's connection string, with the scheme changed from `postgresql://` to `postgresql+psycopg://` (only psycopg 3 is installed)
 - **Health check path:** `/health`
 - **Schema changes and data:** `app/prepare_database.py` runs before the app on every start. It marks a version 1.0.0 database as the `0001` baseline once, applies any new migrations, and loads the StatsBomb data if no StatsBomb players are there yet. Render's free plan has no shell, so this replaces running `alembic` by hand.
 
-## Known limitations
+### Known technical limitations
 
-- League strength is not adjusted yet, so cross-league leaderboards treat a goal in any league as equal.
-- The minutes floor is the same for a 38-game league and a 7-game tournament; lower it on the leaderboard for tournaments.
-- No authentication yet: all data is public.
+- League strength is not adjusted, so cross-league leaderboards treat a goal in any league as equal.
+- The minutes floor is the same for a 38-game league and a 7-game tournament; pass a lower `minimum_minutes` for tournaments.
+- No authentication: all data is public.
+- `prepare_database` runs migrations at start-up, which is safe with one server; with several, run migrations as a separate release step.
 - Render's free tier sleeps when idle, so the first request after a pause can be slow.
-
-## Roadmap
-
-Planned work is tracked in [GitHub issues](https://github.com/G-Ouma/Specialization/issues), including validation of comparisons and leaderboards, a repeatable data update pipeline, more seasons and competitions, AI-assisted player similarity and reports, authentication, shortlists and PDF export.
