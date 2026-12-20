@@ -19,7 +19,8 @@ def test_migrations_build_the_current_schema():
 
     assert {"external_id", "nationality", "position"} <= player_columns
     assert "position" in statistics_columns
+    assert {"saves", "goals_conceded", "save_percentage", "goals_prevented_per_90", "high_balls_per_90", "sweeper_actions_per_90"} <= statistics_columns
     assert "country" in competition_columns
 
     with test_engine.connect() as connection:
-        assert connection.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0003"
+        assert connection.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0004"

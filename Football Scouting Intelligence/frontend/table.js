@@ -8,6 +8,7 @@ const TABLE_PRESETS = {
     creating: ["matches", "minutes", "assists", "assists_per_90", "chances_created_per_90", "dribbles_per_90", "crosses_complete_per_90"],
     passing: ["matches", "minutes", "pass_accuracy", "passes_complete_per_90", "progressive_passes_complete_per_90", "chances_created_per_90"],
     defending: ["matches", "minutes", "tackles_won_per_90", "tackle_success_rate", "interceptions_per_90", "ball_won_opponent_per_90", "clearances_per_90", "blocks_per_90", "aerial_duels_success_rate"],
+    goalkeeping: ["matches", "minutes", "saves", "goals_conceded", "goals_prevented_per_90", "save_percentage", "high_balls_per_90", "sweeper_actions_per_90"],
     discipline: ["matches", "minutes", "yellow_cards", "red_cards"],
 };
 
@@ -211,7 +212,12 @@ function setColumns(columns, preset) {
 }
 
 document.querySelectorAll(".table-presets button").forEach(button => {
-    button.addEventListener("click", () => setColumns(TABLE_PRESETS[button.dataset.preset].slice(), button.dataset.preset));
+    button.addEventListener("click", () => {
+        // Only keepers have goalkeeping numbers, so show keepers unless a position is already picked
+        const position = document.getElementById("t-position");
+        if (button.dataset.preset === "goalkeeping" && !position.value) position.value = "Goalkeeper";
+        setColumns(TABLE_PRESETS[button.dataset.preset].slice(), button.dataset.preset);
+    });
 });
 
 // ---------- Skill filters ("must be top 25% for scoring goals") ----------

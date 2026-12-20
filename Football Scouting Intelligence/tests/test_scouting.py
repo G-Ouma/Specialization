@@ -39,7 +39,7 @@ def names(result):
 def test_roles_are_listed():
     roles = {role["role"] for role in list_roles()}
 
-    assert {"goalscorer", "creator", "ball_winner", "centre_back", "progressor", "crosser", "tackler", "target_man", "ball_keeper"} <= roles
+    assert {"goalscorer", "creator", "ball_winner", "centre_back", "progressor", "crosser", "tackler", "target_man", "ball_keeper", "goalkeeper"} <= roles
     assert client.get("/scouting/roles").status_code == 200
 
 
@@ -139,3 +139,32 @@ def test_a_position_narrows_the_role_pool():
     assert names(result) == ["Wide Man", "Other Winger"]
     response = client.get("/scouting/search", params={"role": "goalscorer", "position": "Centre Back"})
     assert response.status_code == 400
+
+
+def add_keeper(name, save_percentage, goals_prevented_per_90, high_balls=1.5, sweeping=0.8):
+    add_forward(name, "Keeper League", "Kenya", 0.0, position="Goalkeeper")
+    with TestSessionLocal() as session:
+        stats = session.query(PlayerStatistics).join(Player).filter(Player.name == name).one()
+        stats.matches, stats.saves, stats.goals_conceded = 20, 60, 20
+        stats.save_percentage = save_percentage
+        stats.goals_prevented = goals_prevented_per_90 * 20
+        stats.goals_prevented_per_90 = goals_prevented_per_90
+        stats.high_balls_per_90 = high_balls
+        stats.sweeper_actions_per_90 = sweeping
+        session.commit()
+
+
+def test_goalkeepers_rank_on_shot_stopping_and_command_of_the_box():
+    add_keeper("Wall Keeper", 78.0, 0.25)
+    add_keeper("Leaky Keeper", 62.0, -0.30)
+    add_keeper("Average Keeper", 70.0, 0.0)
+
+    result = find_candidates("goalkeeper", session_factory=TestSessionLocal)
+
+    assert names(result) == ["Wall Keeper", "Average Keeper", "Leaky Keeper"]
+    best = result["candidates"][0]
+    assert best["headline"].startswith("Keeping goals out: better than")
+    assert best["headline"].endswith("goalkeepers in Keeper League.")
+    assert best["facts"][0] == "60 saves and 20 goals let in over 20 games"
+    assert "Kept out about 5 goals more than an average keeper would" in best["facts"]
+    assert names(find_candidates("goalkeeper", position="Goalkeeper", session_factory=TestSessionLocal))[0] == "Wall Keeper"

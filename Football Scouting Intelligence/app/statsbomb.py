@@ -86,6 +86,8 @@ COUNT_FIELDS = [
     "progressive_passes_complete", "progressive_passes_incomplete",
     "chances_created", "key_passes",
     "aerial_duels_won", "aerial_duels_lost",
+    # Goalkeeping
+    "saves", "goals_conceded", "claims", "punches", "sweeper_actions",
 ]
 
 PER_90_FIELDS = {
@@ -109,7 +111,13 @@ PER_90_FIELDS = {
     "box_touches_per_90": "box_touches",
     "progressive_passes_complete_per_90": "progressive_passes_complete",
     "progressive_passes_incomplete_per_90": "progressive_passes_incomplete",
+    "sweeper_actions_per_90": "sweeper_actions",
 }
+
+# Goalkeeper events (StatsBomb "Goal Keeper" type) that end a shot on target
+KEEPER_SAVES = {"Shot Saved", "Shot Saved to Post", "Penalty Saved", "Penalty Saved to Post", "Save"}
+KEEPER_GOALS = {"Goal Conceded", "Penalty Conceded"}
+CLAIM_FAILED = {"Fail"}
 
 IDENTITY_FIELDS = [
     "player_external_id", "player", "nationality",
@@ -120,6 +128,8 @@ IDENTITY_FIELDS = [
 STAT_FIELDS = [field for field in COUNT_FIELDS if field != "aerial_duels_lost"] + [
     "total_tackles", "tackle_success_rate", "pass_accuracy", "cross_accuracy",
     "aerial_duels_total", "aerial_duels_success_rate",
+    "shots_on_target_faced", "save_percentage", "xg_on_target_faced", "goals_prevented",
+    "goals_prevented_per_90", "high_balls_per_90",
     "estimated_minutes", "matches", "estimated_starts", "estimated_sub_apps", "estimated_90s",
     *PER_90_FIELDS,
 ]
@@ -220,6 +230,9 @@ def add_match(records, players, events, lineups):
                 "nationality": (entry.get("country") or {}).get("name"),
             }
 
+    # Expected goals of every shot, so a keeper's save or goal conceded can look up the shot it faced
+    shot_xg = {event.get("id"): event["shot"].get("statsbomb_xg") or 0.0 for event in events if event["type"]["name"] == "Shot"}
+
     for event in events:
         if event["period"] not in PERIOD_START or "player" not in event:
             continue
@@ -229,6 +242,27 @@ def add_match(records, players, events, lineups):
         if record is None:
             continue
         count_event(record["counts"], event)
+        if event["type"]["name"] == "Goal Keeper":
+            count_keeper_event(record, event, shot_xg)
+
+
+def count_keeper_event(record, event, shot_xg):
+    """Saves, goals conceded, the expected goals of those shots, catches, punches and sweeping."""
+    counts = record["counts"]
+    details = event.get("goalkeeper") or {}
+    kind = (details.get("type") or {}).get("name")
+    outcome = (details.get("outcome") or {}).get("name")
+
+    if kind in KEEPER_SAVES or kind in KEEPER_GOALS:
+        counts["saves" if kind in KEEPER_SAVES else "goals_conceded"] += 1
+        shot = next((shot_xg[related] for related in event.get("related_events", []) if related in shot_xg), 0.0)
+        record["xg_faced"] = record.get("xg_faced", 0.0) + shot
+    elif kind == "Collected" and outcome not in CLAIM_FAILED:
+        counts["claims"] += 1
+    elif kind == "Punch":
+        counts["punches"] += 1
+    elif kind in ("Keeper Sweeper", "Smother"):
+        counts["sweeper_actions"] += 1
 
 
 def count_event(counts, event):
@@ -327,8 +361,38 @@ def percentage(part, whole):
     return round(part / whole * 100, 2) if whole else None
 
 
+def on_target_scale(records):
+    """How many goals one unit of xG on target turned into in this league and season.
+
+    StatsBomb xG is measured before the shot, so shots that hit the target go in more often
+    than their xG says. Scaling by the league's own rate makes an average keeper prevent 0 goals.
+    """
+    xg = sum(record.get("xg_faced", 0.0) for record in records.values())
+    goals = sum(record["counts"]["goals_conceded"] for record in records.values())
+    return goals / xg if xg else 1.0
+
+
+def keeper_fields(counts, xg_faced, minutes, scale=1.0):
+    """Shot stopping and dealing with crosses.
+
+    Goals prevented = goals an average keeper would let in from the shots on target faced
+    (their xG times the league's scale) minus the goals actually let in.
+    """
+    on_target = counts["saves"] + counts["goals_conceded"]
+    prevented = round(xg_faced * scale - counts["goals_conceded"], 2) if on_target else None
+    return {
+        "shots_on_target_faced": on_target,
+        "save_percentage": percentage(counts["saves"], on_target),
+        "xg_on_target_faced": round(xg_faced * scale, 2) if on_target else None,
+        "goals_prevented": prevented,
+        "goals_prevented_per_90": round(prevented / minutes * 90, 3) if prevented is not None and minutes else None,
+        "high_balls_per_90": round((counts["claims"] + counts["punches"]) / minutes * 90, 2) if minutes else None,
+    }
+
+
 def build_rows(records, players, competition, country, season):
     rows = []
+    scale = on_target_scale(records)
 
     for (player_id, _), record in records.items():
         counts = record["counts"]
@@ -359,6 +423,7 @@ def build_rows(records, players, competition, country, season):
             "cross_accuracy": percentage(counts["crosses_complete"], counts["crosses_attempted"]),
             "aerial_duels_total": aerials,
             "aerial_duels_success_rate": percentage(counts["aerial_duels_won"], aerials),
+            **keeper_fields(counts, record.get("xg_faced", 0.0), minutes, scale),
             "estimated_minutes": minutes,
             "matches": record["matches"],
             "estimated_starts": record["starts"],

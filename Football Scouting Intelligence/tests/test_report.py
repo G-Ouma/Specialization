@@ -74,3 +74,29 @@ def test_every_orange_bar_is_a_watch_out():
 
 def test_regular_starters_get_no_fitness_warning():
     assert watch_outs([rating("goals_per_90", 50)], "strikers", Season_()) == []
+
+
+def test_goalkeeper_report_rates_goalkeeping():
+    for name, saves, prevented in [("Report Keeper", 80.0, 0.3), ("Other Keeper", 65.0, -0.2), ("Third Keeper", 70.0, 0.0)]:
+        with TestSessionLocal() as session:
+            league = session.query(Competition).filter_by(name="Test League").one()
+            season = session.query(Season).filter_by(name="2025-26").one()
+            team = Team(name=f"{name} FC")
+            player = Player(name=name, position="Goalkeeper")
+            session.add_all([team, player])
+            session.flush()
+            session.add(PlayerStatistics(
+                player_id=player.id, team_id=team.id, competition_id=league.id, season_id=season.id,
+                position="Goalkeeper", estimated_minutes=1800, matches=20, estimated_starts=20,
+                saves=60, goals_conceded=15, save_percentage=saves, goals_prevented=prevented * 20,
+                goals_prevented_per_90=prevented, high_balls_per_90=1.5, sweeper_actions_per_90=0.5,
+                pass_accuracy=60.0, passes_complete_per_90=20.0,
+            ))
+            session.commit()
+
+    report = get_scout_report("Report Keeper", session_factory=TestSessionLocal)
+
+    labels = [item["label"] for item in report["ratings"]]
+    assert labels[:4] == ["Keeping goals out", "Stopping shots", "Dealing with crosses", "Sweeping behind the defence"]
+    assert report["peers"] == "goalkeepers"
+    assert report["strengths"][0] == "Keeping goals out: top 1% of goalkeepers."

@@ -13,7 +13,7 @@ const PITCH_SPOTS = {
     // The data doesn't separate wing-backs yet, so they are ranked with full-backs
     WB: {label: "Wing-back", position: "Fullback", roles: ["crosser", "progressor", "tackler"]},
     CB: {label: "Centre-back", position: "Centre Back", roles: ["centre_back", "progressor", "tackler"]},
-    GK: {label: "Goalkeeper", position: null, roles: []},
+    GK: {label: "Goalkeeper", position: "Goalkeeper", roles: ["goalkeeper"]},
 };
 
 // Shirts per formation: [short name on the shirt, kind of spot, left %, top %]. Attack is at the top.

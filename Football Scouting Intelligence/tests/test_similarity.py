@@ -100,5 +100,11 @@ def test_similar_endpoint():
 
     assert client.get("/players/Nobody%20Here/similar").status_code == 404
 
+    # Goalkeepers are compared only with other goalkeepers
     add_player("Home Keeper", "Home League", 0.0, 0.5, position="Goalkeeper")
-    assert client.get("/players/Home%20Keeper/similar").status_code == 400
+    add_player("Away Keeper", "Home League", 0.0, 0.5, position="Goalkeeper")
+    response = client.get("/players/Home%20Keeper/similar")
+    assert response.status_code == 200
+    matches = response.json()["matches"]
+    assert {match["position"] for match in matches} <= {"Goalkeeper"}
+    assert all("let in over" in match["record"] for match in matches)

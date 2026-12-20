@@ -25,10 +25,19 @@ POSITION_GROUPS = [
     {"Midfielder"},
     {"Fullback"},
     {"Centre Back"},
+    {"Goalkeeper"},
 ]
 
 SHARED_STRENGTH = 75
 CLEAR_DIFFERENCE = 25
+
+
+def season_record(stats):
+    """One line on the season: goals and assists, or saves and goals let in for a keeper."""
+    games = count(stats.matches or 0, 'game')
+    if stats.position == "Goalkeeper":
+        return f"{count(stats.saves or 0, 'save')} and {count(stats.goals_conceded or 0, 'goal')} let in over {games}"
+    return f"{count(stats.goals or 0, 'goal')} and {count(stats.assists or 0, 'assist')} in {games}"
 
 
 def position_group(position):
@@ -179,7 +188,7 @@ def find_similar_players(
                 "matches": stats.matches,
                 "goals": stats.goals,
                 "assists": stats.assists,
-                "record": f"{count(stats.goals or 0, 'goal')} and {count(stats.assists or 0, 'assist')} in {count(stats.matches or 0, 'game')}",
+                "record": season_record(stats),
                 "similarity": score,
                 "reason": reason,
                 "difference": difference,

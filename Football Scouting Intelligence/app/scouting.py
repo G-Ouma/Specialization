@@ -61,6 +61,11 @@ ROLES = {
         ("Centre Back",),
         {"aerial_duels_success_rate": 0.3, "interceptions_per_90": 0.25, "clearances_per_90": 0.25, "tackle_success_rate": 0.2},
     ),
+    "goalkeeper": (
+        "Goalkeeper",
+        ("Goalkeeper",),
+        {"goals_prevented_per_90": 0.35, "save_percentage": 0.35, "high_balls_per_90": 0.15, "sweeper_actions_per_90": 0.15},
+    ),
 }
 
 # Metrics that the statistics table holds only as season totals
