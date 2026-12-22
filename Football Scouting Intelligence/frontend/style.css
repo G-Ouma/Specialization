@@ -267,6 +267,8 @@ nav a[aria-current="page"] { color: #86efac; border-bottom: 2px solid #86efac; }
 .home-message { padding: 20px; background: var(--surface); border-radius: 12px; color: var(--muted-2); }
 
 .result-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); gap: 16px; }
+/* Phones turned sideways: two cards side by side instead of one wide card */
+@media (orientation: landscape) and (max-height: 500px) { .result-grid, .similar-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .player-card { display: flex; flex-direction: column; gap: 14px; padding: 22px; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; box-shadow: var(--shadow); }
 .player-card-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
 .player-card-name { font-size: 20px; }
@@ -274,13 +276,15 @@ nav a[aria-current="page"] { color: #86efac; border-bottom: 2px solid #86efac; }
 .fit-badge { flex: none; padding: 6px 10px; border-radius: 999px; background: rgba(22, 125, 86, 0.14); color: var(--accent); font-size: 13px; font-weight: 700; }
 .player-card-headline { font-size: 17px; line-height: 1.45; font-weight: 600; }
 .player-card-facts { display: flex; flex-direction: column; gap: 6px; padding-left: 18px; font-size: 15px; line-height: 1.4; color: var(--muted-2); }
-.player-card-ratings { display: flex; flex-direction: column; gap: 8px; }
-.dot-row { display: grid; grid-template-columns: minmax(0, 1fr) auto 96px; align-items: center; gap: 10px; font-size: 13px; }
-.dot-label { color: var(--text); }
-.dots { display: flex; gap: 3px; }
+.player-card-ratings { display: flex; flex-direction: column; gap: 10px; }
+/* Skill name and band on one line, the dots underneath, so long names never squeeze the dots */
+.dot-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "label band" "dots dots"; align-items: baseline; column-gap: 10px; row-gap: 4px; font-size: 13px; }
+.dot-label { grid-area: label; color: var(--text); }
+.dots { grid-area: dots; display: flex; gap: 3px; }
+.dot-band { grid-area: band; }
 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--track); }
 .dot-on { background: var(--accent); }
-.dot-band { text-align: right; color: var(--muted-2); }
+.dot-band { text-align: right; color: var(--muted-2); white-space: nowrap; }
 .player-card-actions { margin-top: auto; display: flex; flex-wrap: wrap; gap: 10px; }
 .player-card-actions > * { flex: 1 1 140px; }
 .primary-button { min-height: 44px; font-weight: 700; border-radius: 10px; }
@@ -288,8 +292,6 @@ nav a[aria-current="page"] { color: #86efac; border-bottom: 2px solid #86efac; }
 @media (max-width: 600px) {
     .home-title { font-size: 26px; }
     .where-box label, .where-box select, .where-box input, #home-search { width: 100%; }
-    .dot-row { grid-template-columns: 1fr auto; }
-    .dot-band { display: none; }
 }
 
 /* ---------- Scout report ---------- */
@@ -730,6 +732,11 @@ nav a[aria-current="page"] { padding-left: 10px; padding-right: 10px; border-rad
     body.scrolled > header h1, body.scrolled #theme-toggle { display: none; }
     html { scroll-padding-top: 56px; }
     nav a[aria-current="page"] { padding-left: 0; padding-right: 0; border-radius: 0; background: none; box-shadow: inset 0 -3px 0 #86efac; }
+}
+/* Phones turned sideways have little height: once scrolled, the header keeps only the menu row there too */
+@media (orientation: landscape) and (max-height: 500px) {
+    body.scrolled > header { padding-top: 4px; padding-bottom: 4px; }
+    body.scrolled > header h1, body.scrolled #theme-toggle { display: none; }
 }
 @media print { .to-top { display: none !important; } body > header { position: static; } }
 @media (hover: none) { .hover-only { display: none; } }
