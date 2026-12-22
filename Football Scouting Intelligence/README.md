@@ -48,7 +48,7 @@ StatsBomb's open data has no ages, transfer values or contracts, so "cheaper" me
 
 ## What's next
 
-Planned work is tracked in [GitHub issues](https://github.com/G-Ouma/Specialization/issues): scout accounts so shortlists follow you, more seasons and leagues, smarter similar players and "hidden gem" finding.
+Planned work is tracked in [GitHub issues](https://github.com/G-Ouma/Specialization/issues): scout accounts so shortlists follow you, more seasons and leagues, and "hidden gem" finding.
 
 ---
 
@@ -93,6 +93,7 @@ Football Scouting Intelligence/
 │   ├── scouting.py          # Find a player: roles, weights and fit scores
 │   ├── report.py            # Scout report: summary, strengths, watch-outs
 │   ├── similarity.py        # Similar players across leagues
+│   ├── similarity_check.py  # Measures how well similar players works
 │   ├── styles.py            # Playing styles: k-means clustering on per-90 percentiles
 │   ├── player_table.py      # Scout table rows and CSV export
 │   ├── plain_language.py    # Numbers turned into plain words
@@ -216,7 +217,7 @@ alembic upgrade head
 | GET | `/styles` | Playing styles, with the positions each covers |
 | GET | `/players/suggest` | Name suggestions for a type-ahead (`q`, `limit`), accents ignored |
 | GET | `/players/{player_name}/report` | Plain-language scout report |
-| GET | `/players/{player_name}/similar` | Closest styles from any league (`limit`, `competition`, `exclude_competition`, `include_same_team`, `minimum_minutes` (default 900)) |
+| GET | `/players/{player_name}/similar` | Closest styles from any league (`limit`, `competition`, `exclude_competition`, `include_same_team`, `same_style`, `minimum_minutes` (default 900)) |
 | GET | `/players/leaderboard` | Top players for a statistic (`statistic`, `limit`, optional `position`, `minimum_minutes`, `competition`, `season`) |
 | GET | `/ai/status` | Whether the scout assistant is switched on |
 | POST | `/ai/chat` | One turn of the scout assistant conversation (see Scout assistant below) |
@@ -239,6 +240,12 @@ Per-90 rates and accuracy figures swing wildly over small samples, so rankings o
 4. Results are saved in `player_styles`, retrained by `app/prepare_database.py` when the data or model changes. Bump `MODEL_VERSION` after editing the prototypes.
 
 The names are a judgement call. There is no "correct answer" in the data to score them against, so check them by looking at who lands in each group. A player between two styles is labelled a mix.
+
+### How similar players are found
+
+`app/similarity.py` compares players on the stats that describe style for their position group, ranked within their league and season. The smaller the average gap, the higher the match. `same_style` keeps only players in the same playing style.
+
+To check it, `python -m app.similarity_check` uses players with records at two clubs or competitions. A good search should put a player's other record near the top of their own list. There are few such players (10 pairs at 900+ minutes, 68 at 450+), so treat the result as a guide.
 
 ### How Find a Player scores candidates
 

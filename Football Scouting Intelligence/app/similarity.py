@@ -1,32 +1,26 @@
 """Find players with a similar style to a given player, across every league.
 
-Each player gets a profile: their percentile on each scout-report metric,
-ranked against players in the same position, league and season (the same
-basis as the scout report). Two profiles are compared metric by metric; the
-closer the percentiles, the more similar the players. Because each player is
-ranked within their own league, a striker in a weaker league can still match
-one in a stronger league on style, which is what a recruiter looking for a
-cheaper alternative wants.
+Each player gets a profile: their percentile on the stats that describe playing
+style (app/styles.py), ranked against their position group (strikers, wingers and
+attacking midfielders together, for example) in the same league and season. Two
+profiles are compared stat by stat; the closer the percentiles, the more similar
+the players. Because each player is ranked within their own league, a striker in a
+weaker league can still match one in a stronger league on style, which is what a
+recruiter looking for a cheaper alternative wants.
+
+app/similarity_check.py measures how well this works.
 """
 
 import math
 
 from app.database import SessionLocal
-from app.models import Competition, Player, PlayerStatistics, Season, Team
+from app.models import Competition, Player, PlayerStatistics, PlayerStyle, Season, Team
 from app.plain_language import METRIC_LABELS, band, count
 from app.queries import DEFAULT_MINIMUM_MINUTES, calculate_percentile
-from app.report import DEFAULT_METRICS, REPORT_METRICS, metric_value
+from app.report import metric_value
+from app.styles import GROUPS, describe_style, group_for
 
 SIMILAR_MINIMUM_MINUTES = 900
-
-# Positions that play a similar role, so a striker can be matched with a winger
-POSITION_GROUPS = [
-    {"Striker", "Winger", "Attacking Midfielder"},
-    {"Midfielder"},
-    {"Fullback"},
-    {"Centre Back"},
-    {"Goalkeeper"},
-]
 
 SHARED_STRENGTH = 75
 CLEAR_DIFFERENCE = 25
@@ -40,20 +34,15 @@ def season_record(stats):
     return f"{count(stats.goals or 0, 'goal')} and {count(stats.assists or 0, 'assist')} in {games}"
 
 
-def position_group(position):
-    return next((group for group in POSITION_GROUPS if position in group), None)
-
-
-def metrics_for(position):
-    return REPORT_METRICS.get(position, DEFAULT_METRICS)
-
-
 def build_profiles(records, metrics):
-    """Percentiles per statistics record on the given metrics, ranked within position, league and season."""
+    """Percentiles per statistics record on the given metrics, ranked within league and season.
+
+    The records should all come from one position group.
+    """
     pools = {}
     for stats in records:
         if (stats.estimated_minutes or 0) >= DEFAULT_MINIMUM_MINUTES:
-            pools.setdefault((stats.position, stats.competition_id, stats.season_id), []).append(stats)
+            pools.setdefault((stats.competition_id, stats.season_id), []).append(stats)
 
     values = {
         key: {metric: [metric_value(stats, metric) for stats in pool] for metric in metrics}
@@ -62,7 +51,7 @@ def build_profiles(records, metrics):
 
     profiles = {}
     for stats in records:
-        pool_values = values.get((stats.position, stats.competition_id, stats.season_id))
+        pool_values = values.get((stats.competition_id, stats.season_id))
         if not pool_values:
             continue
         profiles[stats.id] = {
@@ -127,10 +116,14 @@ def find_similar_players(
     competition=None,
     exclude_competition=None,
     include_same_team=False,
+    same_style=False,
     minimum_minutes=SIMILAR_MINIMUM_MINUTES,
     session_factory=SessionLocal,
 ):
-    """Players whose style is closest to player_name. None if the player is not found."""
+    """Players whose style is closest to player_name. None if the player is not found.
+
+    same_style keeps only players the style model put in the same playing style.
+    """
     if limit < 1:
         raise ValueError("Limit must be at least 1.")
 
@@ -146,17 +139,25 @@ def find_similar_players(
 
         target_stats, target_player, target_team, target_competition, target_season = target_row
         position = target_stats.position or target_player.position
-        group = position_group(position)
+        group = GROUPS.get(group_for(position))
         if group is None:
             raise ValueError(f"Similar players are not available for {position or 'this position'} yet.")
 
-        metrics = metrics_for(position)
-        rows = player_rows(session).filter(PlayerStatistics.position.in_(group)).all()
+        metrics = group["stats"]
+        rows = player_rows(session).filter(PlayerStatistics.position.in_(group["positions"])).all()
         profiles = build_profiles([row[0] for row in rows], metrics)
 
         target_profile = profiles.get(target_stats.id)
         if target_profile is None:
             raise ValueError(f"{target_player.name} has not played enough to build a profile yet.")
+
+        styles = {
+            row.statistics_id: row
+            for row in session.query(PlayerStyle).filter(PlayerStyle.group == group_for(position))
+        }
+        target_style = styles.get(target_stats.id)
+        if same_style and target_style is None:
+            raise ValueError(f"{target_player.name} has no playing style yet.")
 
         matches = []
         for stats, player, team, competition_row, season_row in rows:
@@ -169,6 +170,9 @@ def find_similar_players(
             if competition and competition_row.name.lower() != competition.lower():
                 continue
             if exclude_competition and competition_row.name.lower() == exclude_competition.lower():
+                continue
+            style = styles.get(stats.id)
+            if same_style and (style is None or style.style != target_style.style):
                 continue
 
             profile = profiles.get(stats.id)
@@ -189,6 +193,7 @@ def find_similar_players(
                 "goals": stats.goals,
                 "assists": stats.assists,
                 "record": season_record(stats),
+                "style": describe_style(style),
                 "similarity": score,
                 "reason": reason,
                 "difference": difference,
@@ -208,6 +213,7 @@ def find_similar_players(
                 "team": target_team.name,
                 "competition": target_competition.name,
                 "season": target_season.name,
+                "style": describe_style(target_style),
             },
             "compared_on": [METRIC_LABELS.get(metric, metric) for metric in metrics],
             "minimum_minutes": minimum_minutes,

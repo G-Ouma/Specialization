@@ -1,5 +1,5 @@
 // "Players like him" on the scout report: the closest styles from every league.
-// Relies on el() and API_URL from script.js and shortlistButton() from shortlist.js.
+// Relies on el() and API_URL from script.js, shortlistButton() from shortlist.js and styleChip() from home.js.
 
 let similarRequest = 0;
 let similarLeagueList = null;
@@ -19,7 +19,7 @@ function similarSection(report) {
     const title = el("div");
     title.append(
         el("h3", "report-heading", "Players with a similar style"),
-        el("p", "report-note", `Closest matches from every league, on the same skills as above. Each player is ranked in their own league, so a match from a smaller league can be the cheaper option.`)
+        el("p", "report-note", `Closest matches from every league, on the skills that show how a player plays. Each player is ranked in their own league, so a match from a smaller league can be the cheaper option.`)
     );
 
     const filter = el("select", "similar-league");
@@ -27,20 +27,34 @@ function similarSection(report) {
     filter.append(new Option("Any league", ""));
     similarLeagues().then(names => names.forEach(name => filter.append(new Option(`Only ${name}`, name))));
 
-    head.append(title, filter);
+    // Only offered when the style model has placed this player
+    const sameStyle = el("input");
+    sameStyle.type = "checkbox";
+    const controls = el("div", "similar-controls");
+    controls.append(filter);
+    if (report.style) {
+        const label = el("label", "similar-same-style");
+        label.append(sameStyle, el("span", "", `Same style only (${report.style.label})`));
+        controls.append(label);
+    }
+
+    head.append(title, controls);
     const list = el("div", "similar-list");
     list.append(el("p", "home-message", "Finding similar players..."));
     section.append(head, list);
 
-    filter.addEventListener("change", () => loadSimilar(report, list, filter.value));
-    loadSimilar(report, list, "");
+    const load = () => loadSimilar(report, list, filter.value, sameStyle.checked);
+    filter.addEventListener("change", load);
+    sameStyle.addEventListener("change", load);
+    load();
     return section;
 }
 
-async function loadSimilar(report, list, league) {
+async function loadSimilar(report, list, league, sameStyle) {
     const request = ++similarRequest;
     const params = new URLSearchParams({limit: 6});
     if (league) params.set("competition", league);
+    if (sameStyle) params.set("same_style", "true");
 
     try {
         const response = await fetch(`${API_URL}/players/${encodeURIComponent(report.name)}/similar?${params}`);
@@ -49,7 +63,7 @@ async function loadSimilar(report, list, league) {
         if (!response.ok) throw new Error(data.detail || "Could not find similar players.");
 
         if (!data.matches.length) {
-            list.replaceChildren(el("p", "home-message", "No similar players with enough minutes in this league."));
+            list.replaceChildren(el("p", "home-message", "No similar players with enough minutes for these choices."));
             return;
         }
         list.replaceChildren(...data.matches.map(match => similarCard(report, match)));
@@ -72,7 +86,9 @@ function similarCard(report, match) {
     const score = el("span", "similar-score", `${Math.round(match.similarity)}% match`);
     top.append(who, score);
 
-    card.append(top, el("p", "similar-record", match.record));
+    card.append(top);
+    if (match.style) card.append(styleChip(match.style));
+    card.append(el("p", "similar-record", match.record));
     if (match.reason) card.append(el("p", "similar-reason", match.reason));
     if (match.difference) card.append(el("p", "similar-difference", match.difference));
 
