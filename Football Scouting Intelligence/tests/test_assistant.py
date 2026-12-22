@@ -41,7 +41,8 @@ class ScriptedClient:
 
 
 def find(role="goalscorer", **filters):
-    base = {"role": role, "position": None, "competition": None, "exclude_competition": None, "nationality": None, "minimum_games": None}
+    base = {"role": role, "position": None, "competition": None, "exclude_competition": None, "nationality": None, "minimum_games": None,
+            "hidden_gems": None}
     return tool_use("find_players", **{**base, **filters})
 
 
@@ -79,7 +80,7 @@ def test_a_search_runs_on_our_data_and_shows_on_the_page():
     assert result["reply"].startswith("Chat Finisher is the pick")
     assert result["actions"] == [{
         "type": "show_search", "role": "goalscorer", "position": None, "competition": None,
-        "exclude_competition": "Test League", "nationality": None, "minimum_minutes": 1350,
+        "exclude_competition": "Test League", "nationality": None, "minimum_minutes": 1350, "hidden_gems": False,
     }]
     # Claude got the real search results back to talk about
     tool_result = client.requests[1]["messages"][-1]["content"][0]

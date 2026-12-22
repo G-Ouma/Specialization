@@ -2,7 +2,7 @@
 import pytest
 
 from app.database import TestSessionLocal, create_test_tables
-from app.models import AIUsage, Player, PlayerStatistics, PlayerStyle, Team, Competition, Season
+from app.models import AIUsage, HiddenGem, Player, PlayerStatistics, PlayerStyle, Team, Competition, Season
 
 
 @pytest.fixture(autouse=True)
@@ -13,6 +13,7 @@ def setup_test_database():
         # Clear existing test data
         session.query(AIUsage).delete()
         session.query(PlayerStyle).delete()
+        session.query(HiddenGem).delete()
         session.query(PlayerStatistics).delete()
         session.query(Player).delete()
         session.query(Team).delete()

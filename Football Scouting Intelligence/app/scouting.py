@@ -8,7 +8,7 @@ league with more goals from looking better just because of the league.
 """
 
 from app.database import SessionLocal
-from app.models import Competition, Player, PlayerStatistics, PlayerStyle, Season, Team
+from app.models import Competition, HiddenGem, Player, PlayerStatistics, PlayerStyle, Season, Team
 from app.plain_language import describe, peers_for
 from app.queries import calculate_percentile, per_90
 from app.styles import describe_style
@@ -98,8 +98,10 @@ def find_candidates(
     position=None,
     minimum_minutes=SCOUTING_MINIMUM_MINUTES,
     limit=20,
+    hidden_gems=False,
     session_factory=SessionLocal,
 ):
+    """Players ranked for a role. hidden_gems keeps only the ones app/gems.py found, best first."""
     if role not in ROLES:
         raise ValueError(f"Unknown role. Choose one of: {', '.join(ROLES)}.")
 
@@ -173,7 +175,15 @@ def find_candidates(
                     **describe(stats, competition_row.name, percentiles, peers_for(positions)),
                 })
 
-        candidates.sort(key=lambda item: (-item["score"], item["name"]))
+        gems = {gem.statistics_id: gem for gem in session.query(HiddenGem).filter(HiddenGem.role == role)}
+        for item in candidates:
+            gem = gems.get(item["statistics_id"])
+            item["hidden_gem"] = {"score": gem.score, "reason": gem.reason} if gem else None
+        if hidden_gems:
+            candidates = [item for item in candidates if item["hidden_gem"]]
+            candidates.sort(key=lambda item: (-item["hidden_gem"]["score"], item["name"]))
+        else:
+            candidates.sort(key=lambda item: (-item["score"], item["name"]))
         shown = candidates[:limit]
         styles = {
             row.statistics_id: row
