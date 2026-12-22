@@ -154,6 +154,13 @@ function dotRow(rating) {
     return row;
 }
 
+// The playing style as a small label; hovering says what it means
+function styleChip(style) {
+    const chip = el("span", "style-chip", style.label);
+    chip.title = `Playing style: ${style.about}`;
+    return chip;
+}
+
 function playerCard(player) {
     const card = el("article", "player-card");
 
@@ -175,7 +182,9 @@ function playerCard(player) {
     profile.href = `#report/${encodeURIComponent(player.name)}`;
     actions.append(profile, shortlistButton({...player, need: homeState.role}));
 
-    card.append(top, el("p", "player-card-headline", player.headline), facts, ratings, actions);
+    card.append(top);
+    if (player.style) card.append(styleChip(player.style));
+    card.append(el("p", "player-card-headline", player.headline), facts, ratings, actions);
     return card;
 }
 
@@ -256,6 +265,18 @@ function renderReport(data) {
     const sentence = el("section", "report-section");
     sentence.append(el("h3", "report-heading", "In one sentence"), el("p", "report-summary", data.summary));
     parts.push(sentence);
+
+    if (data.style) {
+        const style = el("section", "report-section");
+        const box = el("div", "report-style");
+        box.append(
+            el("p", "report-style-name", data.style.label),
+            el("p", "report-style-about", data.style.about),
+            el("p", "report-style-why", `${data.style.match_words}. What sets it apart: ${data.style.defined_by.join(", ").toLowerCase()}.`)
+        );
+        style.append(el("h3", "report-heading", "Playing style"), box);
+        parts.push(style);
+    }
 
     if (data.facts.length) {
         const facts = el("section", "report-facts");

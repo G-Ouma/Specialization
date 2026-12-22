@@ -39,6 +39,7 @@ function tableFilterParams() {
     const skip = leagueFilter(value("t-exclude")).competition;
     if (skip) params.set("exclude_competition", skip);
     if (value("t-nationality")) params.set("nationality", value("t-nationality"));
+    if (value("t-style")) params.set("style", value("t-style"));
     params.set("minimum_minutes", value("t-minutes"));
     tableState.conditions.forEach(condition => params.append("top", `${condition.key}:${condition.level}`));
     params.set("sort", tableState.sort);
@@ -159,6 +160,7 @@ function renderTable(data) {
             const link = el("a", "table-player", row.name);
             link.href = `#report/${encodeURIComponent(row.name)}`;
             who.append(link, el("span", "table-player-sub", [row.position, row.team, row.competition].filter(Boolean).join(" · ")));
+            if (row.style) who.append(styleChip(row.style));
             tr.append(who);
 
             tableState.columns.forEach(key => {
@@ -215,7 +217,10 @@ document.querySelectorAll(".table-presets button").forEach(button => {
     button.addEventListener("click", () => {
         // Only keepers have goalkeeping numbers, so show keepers unless a position is already picked
         const position = document.getElementById("t-position");
-        if (button.dataset.preset === "goalkeeping" && !position.value) position.value = "Goalkeeper";
+        if (button.dataset.preset === "goalkeeping" && !position.value) {
+            position.value = "Goalkeeper";
+            showStyleOptions();
+        }
         setColumns(TABLE_PRESETS[button.dataset.preset].slice(), button.dataset.preset);
     });
 });
@@ -262,13 +267,38 @@ document.getElementById("t-add-condition").addEventListener("click", () => {
     reloadFromStart();
 });
 
+// ---------- Playing style filter ----------
+let tableStyles = [];
+
+// Only styles that fit the chosen position; a style that no longer fits is cleared
+function showStyleOptions() {
+    const select = document.getElementById("t-style");
+    const position = document.getElementById("t-position").value;
+    const chosen = select.value;
+    const fitting = tableStyles.filter(style => !position || style.positions.includes(position));
+    select.replaceChildren(new Option("Any style", ""), ...fitting.map(style => new Option(style.label, style.key)));
+    if (fitting.some(style => style.key === chosen)) select.value = chosen;
+}
+
+async function loadTableStyles() {
+    try {
+        const response = await fetch(`${API_URL}/styles`);
+        if (!response.ok) throw new Error("Could not load the playing styles.");
+        tableStyles = await response.json();
+        showStyleOptions();
+    } catch (error) {
+        console.error(error);
+    }
+}
+
 // ---------- Filters, paging, export ----------
 let tableTyping = null;
 ["t-name", "t-nationality"].forEach(id => document.getElementById(id).addEventListener("input", () => {
     clearTimeout(tableTyping);
     tableTyping = setTimeout(reloadFromStart, 300);
 }));
-["t-position", "t-league", "t-exclude", "t-minutes"].forEach(id => document.getElementById(id).addEventListener("change", reloadFromStart));
+document.getElementById("t-position").addEventListener("change", showStyleOptions);
+["t-position", "t-style", "t-league", "t-exclude", "t-minutes"].forEach(id => document.getElementById(id).addEventListener("change", reloadFromStart));
 
 document.getElementById("t-prev").addEventListener("click", () => {
     tableState.offset = Math.max(0, tableState.offset - TABLE_PAGE_SIZE);
@@ -298,5 +328,6 @@ document.addEventListener("leagues-loaded", event => {
 function openScoutTable() {
     if (tableState.loaded) return;
     tableState.loaded = true;
+    loadTableStyles();
     loadTable();
 }

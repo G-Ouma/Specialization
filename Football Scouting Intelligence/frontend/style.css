@@ -274,6 +274,12 @@ nav a[aria-current="page"] { color: #86efac; border-bottom: 2px solid #86efac; }
 .player-card-name { font-size: 20px; }
 .player-card-club { margin-top: 4px; font-size: 14px; color: var(--muted-2); }
 .fit-badge { flex: none; padding: 6px 10px; border-radius: 999px; background: rgba(22, 125, 86, 0.14); color: var(--accent); font-size: 13px; font-weight: 700; }
+.style-chip { align-self: flex-start; display: inline-block; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--border-input); color: var(--text); font-size: 13px; font-weight: 600; }
+.table-player-sub + .style-chip { margin-top: 5px; padding: 1px 8px; font-size: 12px; }
+.report-style { padding: 16px 18px; border: 1px solid var(--border); border-radius: 12px; max-width: 820px; }
+.report-style-name { font-size: 19px; font-weight: 700; }
+.report-style-about { margin-top: 4px; font-size: 16px; line-height: 1.5; }
+.report-style-why { margin-top: 6px; font-size: 14px; line-height: 1.5; color: var(--muted-2); }
 .player-card-headline { font-size: 17px; line-height: 1.45; font-weight: 600; }
 .player-card-facts { display: flex; flex-direction: column; gap: 6px; padding-left: 18px; font-size: 15px; line-height: 1.4; color: var(--muted-2); }
 .player-card-ratings { display: flex; flex-direction: column; gap: 10px; }

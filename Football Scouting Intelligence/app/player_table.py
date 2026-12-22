@@ -11,9 +11,10 @@ import io
 from sqlalchemy import func
 
 from app.database import SessionLocal
-from app.models import Competition, Player, PlayerStatistics, Season, Team
+from app.models import Competition, Player, PlayerStatistics, PlayerStyle, Season, Team
 from app.plain_language import METRIC_LABELS
 from app.queries import DEFAULT_MINIMUM_MINUTES, calculate_percentile, per_90
+from app.styles import STYLES, describe_style
 from app.text import search_key
 
 # key: (label, group). Groups drive the column presets in the page.
@@ -124,6 +125,8 @@ def build_rows(session):
         .all()
     )
 
+    styles = {row.statistics_id: row for row in session.query(PlayerStyle)}
+
     ranked = [key for key in COLUMNS if key not in COUNT_COLUMNS]
     pools = {}
     for stats, *_ in records:
@@ -145,6 +148,7 @@ def build_rows(session):
             "team": team.name,
             "competition": competition.name,
             "season": season.name,
+            "style": describe_style(styles.get(stats.id)),
             "values": {column: column_value(stats, column) for column in COLUMNS},
             "percentiles": {
                 column: calculate_percentile(column_value(stats, column), values[column]) if values else None
@@ -154,7 +158,7 @@ def build_rows(session):
     return rows
 
 
-# Built rows for the live database, reused until the statistics table changes.
+# Built rows for the live database, reused until the statistics or styles change.
 # Building them ranks every player on every stat, which takes most of a second.
 _live_cache = {"signature": None, "rows": None}
 
@@ -163,12 +167,14 @@ def cached_rows(session, session_factory):
     if session_factory is not SessionLocal:
         return build_rows(session)
     signature = session.query(func.count(PlayerStatistics.id), func.max(PlayerStatistics.id), func.sum(PlayerStatistics.estimated_minutes)).one()
-    if _live_cache["signature"] != tuple(signature):
-        _live_cache.update(signature=tuple(signature), rows=build_rows(session))
+    # Retraining replaces every style row, so the highest id moves
+    signature = (*signature, session.query(func.max(PlayerStyle.id)).scalar())
+    if _live_cache["signature"] != signature:
+        _live_cache.update(signature=signature, rows=build_rows(session))
     return _live_cache["rows"]
 
 
-def filter_rows(rows, name, position, competition, season, exclude_competition, nationality, minimum_minutes, conditions):
+def filter_rows(rows, name, position, competition, season, exclude_competition, nationality, minimum_minutes, conditions, style=None):
     key = search_key(name) if name else None
 
     def keep(row):
@@ -183,6 +189,8 @@ def filter_rows(rows, name, position, competition, season, exclude_competition, 
         if exclude_competition and row["competition"].lower() == exclude_competition.lower():
             return False
         if nationality and (row["nationality"] or "").lower() != nationality.lower():
+            return False
+        if style and (row["style"] or {}).get("key") != style:
             return False
         if (row["values"]["minutes"] or 0) < minimum_minutes:
             return False
@@ -212,6 +220,7 @@ def search_table(
     nationality=None,
     minimum_minutes=DEFAULT_MINIMUM_MINUTES,
     at_least=None,
+    style=None,
     sort="goals",
     order="desc",
     limit=25,
@@ -221,12 +230,14 @@ def search_table(
     """at_least items look like 'goals_per_90:25', meaning top 25% for that stat."""
     if limit < 1 or offset < 0:
         raise ValueError("Limit must be at least 1 and offset can't be negative.")
+    if style and style not in STYLES:
+        raise ValueError(f"Unknown playing style. Choose one of: {', '.join(STYLES)}.")
     conditions = parse_conditions(at_least)
 
     with session_factory() as session:
         rows = cached_rows(session, session_factory)
 
-    rows = filter_rows(rows, name, position, competition, season, exclude_competition, nationality, minimum_minutes, conditions)
+    rows = filter_rows(rows, name, position, competition, season, exclude_competition, nationality, minimum_minutes, conditions, style)
     rows = [{key: value for key, value in row.items() if key != "search_name"} for row in sort_rows(rows, sort, order)]
 
     return {
@@ -246,7 +257,7 @@ def table_csv(columns=None, **filters):
 
     buffer = io.StringIO()
     writer = csv.writer(buffer)
-    header = ["Player", "Position", "Team", "League", "Season", "Nationality"]
+    header = ["Player", "Position", "Team", "League", "Season", "Nationality", "Playing style"]
     for key in chosen:
         unit = column_unit(key)
         header.append(f"{COLUMNS[key][0]} ({unit})" if unit else COLUMNS[key][0])
@@ -255,7 +266,7 @@ def table_csv(columns=None, **filters):
     writer.writerow(header)
 
     for row in result["rows"]:
-        line = [row["name"], row["position"], row["team"], row["competition"], row["season"], row["nationality"] or ""]
+        line = [row["name"], row["position"], row["team"], row["competition"], row["season"], row["nationality"] or "", (row["style"] or {}).get("label", "")]
         for key in chosen:
             line.append("" if row["values"][key] is None else row["values"][key])
             if key not in COUNT_COLUMNS:

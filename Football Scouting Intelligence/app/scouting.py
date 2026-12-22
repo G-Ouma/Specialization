@@ -8,9 +8,10 @@ league with more goals from looking better just because of the league.
 """
 
 from app.database import SessionLocal
-from app.models import Competition, Player, PlayerStatistics, Season, Team
+from app.models import Competition, Player, PlayerStatistics, PlayerStyle, Season, Team
 from app.plain_language import describe, peers_for
 from app.queries import calculate_percentile, per_90
+from app.styles import describe_style
 
 SCOUTING_MINIMUM_MINUTES = 900
 
@@ -154,6 +155,7 @@ def find_candidates(
                 score = sum(percentiles[metric] * weight for metric, weight in scored.items()) / total_weight
 
                 candidates.append({
+                    "statistics_id": stats.id,
                     "name": player.name,
                     "nationality": player.nationality,
                     "position": stats.position,
@@ -172,6 +174,13 @@ def find_candidates(
                 })
 
         candidates.sort(key=lambda item: (-item["score"], item["name"]))
+        shown = candidates[:limit]
+        styles = {
+            row.statistics_id: row
+            for row in session.query(PlayerStyle).filter(PlayerStyle.statistics_id.in_([item["statistics_id"] for item in shown]))
+        }
+        for item in shown:
+            item["style"] = describe_style(styles.get(item.pop("statistics_id")))
 
         return {
             "role": role,
@@ -179,5 +188,5 @@ def find_candidates(
             "positions": list(positions),
             "minimum_minutes": minimum_minutes,
             "total": len(candidates),
-            "candidates": candidates[:limit],
+            "candidates": shown,
         }
