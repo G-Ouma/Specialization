@@ -67,8 +67,10 @@ def test_a_verdict_with_invented_content_is_not_used(written):
 def test_numbers_from_the_facts_are_allowed():
     facts = {"players": [{"name": "A B", "facts": ["18 goals in 1,800 minutes", "3.1 shots a game"]}]}
     check_verdict("A B has 18 goals, takes 3.1 shots a game and played 1800 minutes.", facts)
-    with pytest.raises(ValueError):
-        check_verdict("A B has 19 goals.", facts)
+    check_verdict("A B is one of the best, with eighteen goals.", facts)
+    for invented in ("A B has 19 goals.", "A B has nineteen goals.", "A B is in the top six percent.", "A B played twenty-two games."):
+        with pytest.raises(ValueError):
+            check_verdict(invented, facts)
 
 
 def test_verdict_endpoint_explains_problems(monkeypatch):
