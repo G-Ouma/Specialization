@@ -101,6 +101,8 @@ Football Scouting Intelligence/
 │   ├── plain_language.py    # Numbers turned into plain words
 │   ├── text.py              # Accent-free search keys
 │   ├── assistant.py         # Scout assistant tool loop, usage log and daily cap
+│   ├── ai_cache.py          # Saved AI answers
+│   ├── verdict.py           # Written verdict for the coach print
 │   ├── assistant_eval.py    # Checks the assistant against evals/assistant_questions.json
 │   └── schemas.py           # Pydantic response models
 ├── data/processed/          # statsbomb_player_seasons.csv, ready for import
@@ -222,6 +224,7 @@ alembic upgrade head
 | GET | `/players/{player_name}/similar` | Closest styles from any league (`limit`, `competition`, `exclude_competition`, `include_same_team`, `same_style`, `minimum_minutes` (default 900)) |
 | GET | `/players/leaderboard` | Top players for a statistic (`statistic`, `limit`, optional `position`, `minimum_minutes`, `competition`, `season`) |
 | GET | `/ai/status` | Whether the scout assistant is switched on |
+| POST | `/ai/verdict` | A written "who should we sign and why" for up to 6 players (`players`, optional `needs`, `extra`) |
 | POST | `/ai/chat` | One turn of the scout assistant conversation (see Scout assistant below) |
 
 ### Minimum minutes
@@ -273,6 +276,8 @@ A floating "Ask the assistant" button opens a chat. Until a scout opens it, the 
 - **How it works:** `POST /ai/chat` runs a tool-calling loop with Google Gemini (free tier; model from `GEMINI_MODEL`) or, if no Gemini key is set, Claude (`AI_MODEL`, default `claude-haiku-5-5`). The tools call the app's own functions: `find_players` (the Find a player search), `scout_report`, `similar_players`, `open_page` and `add_to_shortlist`. Every number in a reply comes from our data. Tools that change the page return "actions", which `frontend/assistant.js` carries out: showing results, opening a report or comparison, adding to the shortlist.
 - **Switch it on:** set `GEMINI_API_KEY` and `GEMINI_MODEL` (Render: Environment), or `ANTHROPIC_API_KEY` for Claude. Gemini wins when both are set. Without a key the button is hidden. `AI_ASSISTANT=off` turns it off again.
 - **Cost control:** every call to the AI service is logged in `ai_usage` with its tokens. `AI_DAILY_LIMIT` (default 300 calls) caps a day's use; `GEMINI_MODEL` or `AI_MODEL` changes the model. One scout message is usually 2 calls (search, then answer).
+- **Saved answers:** `app/ai_cache.py` keeps each finished answer for 30 days, so asking the same thing again uses no call. The key is a hash of the model, the instructions, the conversation and the version of the player data, so new data always gets a new answer. The question itself is not stored.
+- **Written verdict:** the coach print can start with a short "who should we sign and why". `app/verdict.py` sends only the needs, the scout's own words in the brief and the ratings on the report, never the scout's notes on a player. It rejects a verdict that names none of the players or uses a number that isn't in the ratings.
 - **Checking the prompt:** `python -m app.assistant_eval` sends the requests in `evals/assistant_questions.json` to the live model (about 22 turns, free within Gemini's free-tier limits) and reports which searches came out wrong. The unit tests use a scripted fake and cost nothing.
 - **Data:** the conversation, the league list and the tool results go to the AI service. Company data should not go to an outside AI service without approval.
 
