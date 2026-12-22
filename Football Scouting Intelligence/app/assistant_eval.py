@@ -36,7 +36,7 @@ def main():
     cases = json.loads(QUESTIONS.read_text())
     passed = 0
     for case in cases:
-        result = assistant.chat([{"role": "user", "content": case["question"]}], client, session_factory=SessionLocal)
+        result = assistant.chat([{"role": "user", "content": case["question"]}], client, session_factory=SessionLocal, use_saved=False)
         problems = check(case, result)
         passed += not problems
         print(("PASS " if not problems else "FAIL ") + case["question"])

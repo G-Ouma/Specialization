@@ -15,6 +15,7 @@ from app.scouting import find_candidates, list_roles, SCOUTING_MINIMUM_MINUTES
 from app.styles import list_styles
 from app.player_table import search_table, table_csv
 from app.assistant import AssistantError, assistant_enabled, chat, make_client
+from app.verdict import write_verdict
 from fastapi.responses import Response
 from fastapi.staticfiles import StaticFiles
 
@@ -328,6 +329,21 @@ def ai_chat(request: ChatRequest, client=Depends(get_ai_client), session_factory
             [message.model_dump() for message in request.messages], client, page=request.page,
             shortlist=[entry.model_dump() for entry in request.shortlist], session_factory=session_factory,
         )
+    except AssistantError as error:
+        raise HTTPException(status_code=error.status_code, detail=str(error))
+
+
+class VerdictRequest(BaseModel):
+    players: list[str]
+    needs: list[str] = []
+    extra: str = ""
+
+
+@app.post("/ai/verdict")
+def ai_verdict(request: VerdictRequest, client=Depends(get_ai_client), session_factory=Depends(get_session_factory)):
+    """A written "who should we sign and why" for the coach report, from the players' own ratings."""
+    try:
+        return write_verdict(request.players, client, needs=request.needs, extra=request.extra, session_factory=session_factory)
     except AssistantError as error:
         raise HTTPException(status_code=error.status_code, detail=str(error))
 

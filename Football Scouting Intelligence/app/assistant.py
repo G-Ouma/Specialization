@@ -10,7 +10,7 @@ Turned on by setting GEMINI_API_KEY and GEMINI_MODEL (Google Gemini, which has a
 tier), or ANTHROPIC_API_KEY (Claude). Gemini is used when both are set. AI_ASSISTANT=off
 turns it off again. Each call
 to the AI service is logged in ai_usage with its tokens, and AI_DAILY_LIMIT caps the
-calls per day.
+calls per day. A repeated question gets the saved answer (app/ai_cache.py) and uses no call.
 """
 
 import json
@@ -19,6 +19,7 @@ from datetime import datetime, timezone
 
 from sqlalchemy import func
 
+from app.ai_cache import answer_key, save_answer, saved_answer
 from app.database import SessionLocal
 from app.models import AIUsage, Competition, PlayerStatistics
 from app.plain_language import METRIC_LABELS
@@ -58,6 +59,10 @@ def ai_provider():
     if os.getenv("ANTHROPIC_API_KEY"):
         return "claude"
     return None
+
+
+def model_name():
+    return os.getenv("GEMINI_MODEL") if ai_provider() == "gemini" else AI_MODEL
 
 
 def assistant_enabled():
@@ -207,6 +212,7 @@ class ToolRunner:
         self.session_factory = session_factory
         self.competitions = competitions
         self.actions = []
+        self.finished = True  # False when the reply is an apology, which should not be saved
         self.players = set()  # every player the tools returned, so the page can link their names
 
     def run(self, name, arguments):
@@ -337,20 +343,40 @@ def answer(text, runner):
     }
 
 
+def give_up(text, runner):
+    """A polite reply when the model could not answer. It is not saved, so asking again tries again."""
+    runner.finished = False
+    return answer(text, runner)
+
+
 def calls_today(session):
     start_of_day = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
     return session.query(func.count(AIUsage.id)).filter(AIUsage.created_at >= start_of_day).scalar()
 
 
-def record_usage(session_factory, response, model=None, input_tokens=None, output_tokens=None):
+def check_daily_limit(session):
+    if calls_today(session) >= AI_DAILY_LIMIT:
+        raise AssistantError("The assistant has reached today's limit. The rest of the app still works; try again tomorrow.", 429)
+
+
+def record_usage(session_factory, response, model=None, input_tokens=None, output_tokens=None, kind="assistant"):
     usage = getattr(response, "usage", None)
     with session_factory() as session:
         session.add(AIUsage(
-            kind="assistant", model=model or AI_MODEL,
+            kind=kind, model=model or AI_MODEL,
             input_tokens=input_tokens if input_tokens is not None else getattr(usage, "input_tokens", 0) or 0,
             output_tokens=output_tokens if output_tokens is not None else getattr(usage, "output_tokens", 0) or 0,
         ))
         session.commit()
+
+
+def record_gemini_usage(session_factory, response, model, kind="assistant"):
+    usage = getattr(response, "usage_metadata", None)
+    record_usage(
+        session_factory, response, model=model, kind=kind,
+        input_tokens=getattr(usage, "prompt_token_count", 0) or 0,
+        output_tokens=(getattr(usage, "candidates_token_count", 0) or 0) + (getattr(usage, "thoughts_token_count", 0) or 0),
+    )
 
 
 def clean_history(messages):
@@ -395,8 +421,11 @@ def request_options(system, history):
     return options
 
 
-def chat(messages, client, page=None, shortlist=None, session_factory=SessionLocal):
-    """One scout message in, the assistant's reply and the page actions out."""
+def chat(messages, client, page=None, shortlist=None, session_factory=SessionLocal, use_saved=True):
+    """One scout message in, the assistant's reply and the page actions out.
+
+    use_saved=False always asks the model, for checking the prompt (app/assistant_eval.py).
+    """
     if client is None:
         raise AssistantError("The assistant is switched off.", 503)
 
@@ -404,22 +433,31 @@ def chat(messages, client, page=None, shortlist=None, session_factory=SessionLoc
     history[-1] = {"role": "user", "content": history[-1]["content"] + page_note(page, shortlist)}
 
     with session_factory() as session:
-        if calls_today(session) >= AI_DAILY_LIMIT:
-            raise AssistantError("The assistant has reached today's limit. The rest of the app still works; try again tomorrow.", 429)
         competitions = competition_names(session)
+        system = system_prompt(competitions)
+        key = answer_key("chat", session, model_name(), system, TOOLS, history)
+        saved = saved_answer(session, key) if use_saved else None
+        if saved:
+            return saved
+        check_daily_limit(session)
 
     runner = ToolRunner(session_factory, competitions)
-    system = system_prompt(competitions)
+    talk = claude_chat if hasattr(client, "beta") else gemini_chat
+    result = talk(client, system, history, runner, session_factory)
+    if use_saved and runner.finished:
+        save_answer(session_factory, key, "chat", result)
+    return result
 
-    if not hasattr(client, "beta"):
-        return gemini_chat(client, system, history, runner, session_factory)
 
+# ---------- Claude ----------
+
+def claude_chat(client, system, history, runner, session_factory):
     for _ in range(MAX_MODEL_CALLS):
         response = client.beta.messages.create(**request_options(system, history))
         record_usage(session_factory, response)
 
         if response.stop_reason == "refusal":
-            return answer("Sorry, I can't help with that. Ask me about finding or judging players.", runner)
+            return give_up("Sorry, I can't help with that. Ask me about finding or judging players.", runner)
 
         # The whole reply goes back on the next call, thinking included, as the API expects
         history.append({"role": "assistant", "content": response.content})
@@ -436,7 +474,7 @@ def chat(messages, client, page=None, shortlist=None, session_factory=SessionLoc
                 results.append({"type": "tool_result", "tool_use_id": call.id, "content": str(error), "is_error": True})
         history.append({"role": "user", "content": results})
 
-    return answer("That took more steps than I can do at once. Could you ask in a simpler way?", runner)
+    return give_up("That took more steps than I can do at once. Could you ask in a simpler way?", runner)
 
 
 # ---------- Gemini ----------
@@ -488,16 +526,11 @@ def gemini_chat(client, system, history, runner, session_factory):
 
     for _ in range(MAX_MODEL_CALLS):
         response = client.models.generate_content(model=model, contents=contents, config=config)
-        usage = getattr(response, "usage_metadata", None)
-        record_usage(
-            session_factory, response, model=model,
-            input_tokens=getattr(usage, "prompt_token_count", 0) or 0,
-            output_tokens=(getattr(usage, "candidates_token_count", 0) or 0) + (getattr(usage, "thoughts_token_count", 0) or 0),
-        )
+        record_gemini_usage(session_factory, response, model)
 
         candidate = (response.candidates or [None])[0]
         if candidate is None or candidate.content is None:
-            return answer("Sorry, I can't help with that. Ask me about finding or judging players.", runner)
+            return give_up("Sorry, I can't help with that. Ask me about finding or judging players.", runner)
 
         # The model's turn goes back as it came, so Gemini keeps its thought signatures
         contents.append(candidate.content)
@@ -519,4 +552,4 @@ def gemini_chat(client, system, history, runner, session_factory):
             )))
         contents.append(types.Content(role="user", parts=results))
 
-    return answer("That took more steps than I can do at once. Could you ask in a simpler way?", runner)
+    return give_up("That took more steps than I can do at once. Could you ask in a simpler way?", runner)

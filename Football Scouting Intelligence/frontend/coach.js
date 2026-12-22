@@ -194,7 +194,33 @@ function coachPlayerPage(report, item, choices) {
     return page;
 }
 
-function buildCoachReport(choices, reports) {
+// ---------- The written verdict ----------
+// Only offered when the assistant is switched on
+fetch(`${API_URL}/ai/status`)
+    .then(response => response.ok ? response.json() : {enabled: false})
+    .then(status => { document.getElementById("coach-ai-option").hidden = !status.enabled; })
+    .catch(() => {});
+
+async function fetchCoachVerdict(choices) {
+    const {needs, extra} = choices.brief;
+    const response = await fetch(`${API_URL}/ai/verdict`, {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({players: choices.names, needs, extra: extra.trim()}),
+        signal: AbortSignal.timeout(45000),
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(typeof data.detail === "string" ? data.detail : "The verdict could not be written this time.");
+    return data.verdict;
+}
+
+function coachWrittenVerdict(text) {
+    const section = coachSection("Our verdict");
+    section.append(el("p", "cr-written", text));
+    return section;
+}
+
+function buildCoachReport(choices, reports, writtenVerdict) {
     const saved = Object.fromEntries(getShortlist().map(item => [item.name, item]));
     const notes = Object.fromEntries(Object.values(saved).map(item => [item.name, (item.note || "").trim()]));
     const withNotes = choices.sections.has("notes");
@@ -219,6 +245,7 @@ function buildCoachReport(choices, reports) {
         if (extra.trim()) brief.append(el("p", null, extra.trim()));
         parts.push(brief);
     }
+    if (writtenVerdict) parts.push(coachWrittenVerdict(writtenVerdict));
     if (choices.sections.has("summary")) parts.push(coachSummary(reports, saved, choices));
     if (choices.sections.has("compare") && reports.length > 1) parts.push(coachComparison(reports));
     if (choices.sections.has("players")) reports.forEach(report => parts.push(coachPlayerPage(report, saved[report.name], choices)));
@@ -252,7 +279,7 @@ coachForm.addEventListener("submit", async event => {
     event.preventDefault();
     const choices = coachChoices();
     if (!choices.names.length) return coachShowError("Tick at least one player.");
-    if (!["summary", "compare", "players"].some(part => choices.sections.has(part))) {
+    if (!["summary", "verdict", "compare", "players"].some(part => choices.sections.has(part))) {
         return coachShowError("Tick at least one part of the report to print.");
     }
     coachShowError("");
@@ -264,7 +291,20 @@ coachForm.addEventListener("submit", async event => {
         const reports = await Promise.all(choices.names.map(name => fetchShortlistReport(name)));
         localStorage.setItem(COACH_TITLE_KEY, choices.title);
 
-        buildCoachReport(choices, reports);
+        let writtenVerdict = null;
+        if (choices.sections.has("verdict")) {
+            go.textContent = "Writing the verdict...";
+            try {
+                writtenVerdict = await fetchCoachVerdict(choices);
+            } catch (error) {
+                console.warn(error);
+                coachForm.querySelector("input[value=verdict]").checked = false;
+                const reason = error.name === "TimeoutError" ? "The verdict took too long." : error.message;
+                coachShowError(`${reason} I've unticked it, so press Print to print without it.`);
+                return;
+            }
+        }
+        buildCoachReport(choices, reports, writtenVerdict);
         document.getElementById("coach-page-style").textContent =
             `@page { size: A4 ${coachPaper(choices, reports.length)}; margin: 14mm; }`;
         coachDialog.close();
