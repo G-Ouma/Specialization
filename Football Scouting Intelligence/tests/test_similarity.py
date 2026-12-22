@@ -2,8 +2,9 @@ from fastapi.testclient import TestClient
 
 from app.database import TestSessionLocal
 from app.main import app, get_session_factory
-from app.models import Competition, Player, PlayerStatistics, Season, Team
+from app.models import Competition, Player, PlayerStatistics, PlayerStyle, Season, Team
 from app.similarity import explain, find_similar_players, similarity
+from app.similarity_check import other_record_ranks
 
 app.dependency_overrides[get_session_factory] = lambda: TestSessionLocal
 client = TestClient(app)
@@ -108,3 +109,55 @@ def test_similar_endpoint():
     matches = response.json()["matches"]
     assert {match["position"] for match in matches} <= {"Goalkeeper"}
     assert all("let in over" in match["record"] for match in matches)
+
+
+def set_style(player_name, style):
+    with TestSessionLocal() as session:
+        stats = session.query(PlayerStatistics).join(Player).filter(Player.name == player_name).one()
+        session.add(PlayerStyle(
+            statistics_id=stats.id, group="attackers", style=style, match=80,
+            defining="goals_per_90", model_version="test",
+        ))
+        session.commit()
+
+
+def test_same_style_keeps_only_players_in_that_style():
+    add_two_leagues()
+    set_style("Home Finisher", "box_striker")
+    set_style("Away Finisher", "box_striker")
+    set_style("Away Target Man", "target_man")
+
+    everyone = client.get("/players/Home%20Finisher/similar").json()
+    assert everyone["player"]["style"]["label"] == "Box striker"
+    labels = {match["name"]: match["style"] and match["style"]["label"] for match in everyone["matches"]}
+    assert labels["Away Target Man"] == "Target man"
+    assert labels["Away Squad Player"] is None
+
+    same = client.get("/players/Home%20Finisher/similar", params={"same_style": True}).json()
+    assert [match["name"] for match in same["matches"]] == ["Away Finisher"]
+
+    no_style = client.get("/players/Home%20Squad%20Player/similar", params={"same_style": True})
+    assert no_style.status_code == 400
+
+
+def test_strikers_and_wingers_are_ranked_together():
+    add_two_leagues()
+    # The only winger in the league: ranked alone they would top every skill
+    add_player("Home Quiet Winger", "Home League", 0.1, 0.1, position="Winger")
+
+    matches = find_similar_players("Home Finisher", session_factory=TestSessionLocal)["matches"]
+    names = [match["name"] for match in matches]
+    assert names.index("Home Quiet Winger") > names.index("Away Finisher")
+
+
+def test_similarity_check_finds_the_players_other_record():
+    add_two_leagues()
+    assert other_record_ranks(session_factory=TestSessionLocal) == []
+
+    with TestSessionLocal() as session:
+        first = session.query(PlayerStatistics).join(Player).filter(Player.name == "Home Finisher").one()
+        second = session.query(PlayerStatistics).join(Player).filter(Player.name == "Away Finisher").one()
+        second.player_id = first.player_id
+        session.commit()
+
+    assert other_record_ranks(session_factory=TestSessionLocal) == [0, 0]

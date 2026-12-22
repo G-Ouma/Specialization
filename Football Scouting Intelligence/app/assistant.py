@@ -277,7 +277,8 @@ class ToolRunner:
             "compared_on": result["compared_on"],
             "matches": [
                 {"name": item["name"], "team": item["team"], "league": item["competition"],
-                 "similarity_percent": item["similarity"], "why": item["reason"]}
+                 "similarity_percent": item["similarity"], "why": item["reason"],
+                 "playing_style": item["style"] and item["style"]["label"]}
                 for item in result["matches"]
             ],
         }

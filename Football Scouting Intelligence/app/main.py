@@ -232,6 +232,7 @@ def similar_players(
     competition: str | None = None,
     exclude_competition: str | None = None,
     include_same_team: bool = False,
+    same_style: bool = False,
     minimum_minutes: int = Query(default=SIMILAR_MINIMUM_MINUTES, ge=0),
     session_factory=Depends(get_session_factory),
 ):
@@ -243,6 +244,7 @@ def similar_players(
             competition=competition,
             exclude_competition=exclude_competition,
             include_same_team=include_same_team,
+            same_style=same_style,
             minimum_minutes=minimum_minutes,
             session_factory=session_factory,
         )
