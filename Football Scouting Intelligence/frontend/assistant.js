@@ -188,6 +188,7 @@ function chatShowSearch(action) {
     chatSelectLeague(document.getElementById("home-exclude"), action.exclude_competition);
     document.getElementById("home-minutes").value = String(action.minimum_minutes);
     document.getElementById("home-nationality").value = action.nationality || "";
+    document.getElementById("home-gems").checked = Boolean(action.hidden_gems);
 
     document.querySelectorAll(".mode-button").forEach(button => button.setAttribute("aria-pressed", String(button.dataset.mode === "needs")));
     document.getElementById("need-panel").hidden = false;

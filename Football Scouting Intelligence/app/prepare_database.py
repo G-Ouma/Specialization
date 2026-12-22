@@ -10,7 +10,7 @@ It is safe to run on every start:
 - if no StatsBomb players are loaded yet, the StatsBomb data replaces whatever is there
 - if the players were loaded before goalkeeper statistics existed, the data is imported again
   (an update in place: player ids stay the same)
-- the playing-style model (app/styles.py) is retrained when the data or the model changed
+- the playing-style and hidden-gem models (app/styles.py, app/gems.py) are retrained when the data or the model changed
 """
 from alembic import command
 from sqlalchemy import create_engine, inspect
@@ -18,8 +18,8 @@ from sqlalchemy.orm import sessionmaker
 
 from app.database import DATABASE_URL, alembic_config
 from app.import_data import DATA_FILE, import_player_statistics
-from app.models import Player, PlayerStatistics, PlayerStyle
-from app.styles import MODEL_VERSION, train_styles
+from app import gems, styles
+from app.models import HiddenGem, Player, PlayerStatistics, PlayerStyle
 
 BASELINE_REVISION = "0001"
 
@@ -44,16 +44,24 @@ def load_player_data(session_factory, data_file):
     return True
 
 
-def refresh_styles(session_factory, force=False):
-    """Retrain the playing-style model when the data changed, no styles exist, or the model changed."""
+def up_to_date(session_factory, table, version):
+    """True when a model's results exist and all come from the current version of the model."""
     with session_factory() as session:
-        current = session.query(PlayerStyle).filter(PlayerStyle.model_version == MODEL_VERSION).first() is not None
-        outdated = session.query(PlayerStyle).filter(PlayerStyle.model_version != MODEL_VERSION).first() is not None
-    if current and not outdated and not force:
+        versions = {found for (found,) in session.query(table.model_version).distinct()}
+    return versions == {version}
+
+
+def refresh_models(session_factory, force=False):
+    """Retrain each model when the data changed, it has no results yet, or the model itself changed."""
+    if force or not up_to_date(session_factory, PlayerStyle, styles.MODEL_VERSION):
+        print(f"Playing styles: styled {styles.train_styles(session_factory)} players.")
+    else:
         print("Playing styles are up to date.")
-        return False
-    print(f"Playing styles: styled {train_styles(session_factory)} players.")
-    return True
+
+    if force or not up_to_date(session_factory, HiddenGem, gems.MODEL_VERSION):
+        print(f"Hidden gems: found {gems.train_gems(session_factory)}.")
+    else:
+        print("Hidden gems are up to date.")
 
 
 def prepare_database(url=None, data_file=DATA_FILE):
@@ -72,7 +80,7 @@ def prepare_database(url=None, data_file=DATA_FILE):
 
         session_factory = sessionmaker(bind=engine)
         imported = load_player_data(session_factory, data_file)
-        refresh_styles(session_factory, force=imported)
+        refresh_models(session_factory, force=imported)
         return imported
     finally:
         engine.dispose()

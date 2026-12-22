@@ -16,6 +16,7 @@ A scouting tool for team managers and scouts. Tell it what your team needs, such
 - **See the best fits first.** Results show the top 9 with a fit score out of 100, a one-line headline, season facts ("Scores every 71 minutes") and ratings as dots out of 10. Show more for the rest.
 - **Read a one-page scout report.** A one-sentence summary, strengths, things to watch out for, and a bar for each skill against players in the same position and league. Print it or save it as a PDF.
 - **Find similar players in other leagues.** Every report ends with players who play a similar style elsewhere, and says why ("Like Jamie Vardy, strong at scoring goals"). This is how you find a cheaper alternative to a player you can't afford.
+- **Spot hidden gems.** Tick "Hidden gems only" to see players at less attacking teams who do more than their team would predict, with the reason on each card.
 - **Compare two players head to head.** Who wins more skills, a verdict in words, and a bar for each skill.
 - **Build a shortlist.** Save players with a note, link each to the need they fill, and mark what to watch. Turn it into a printable coach report with your scouting brief.
 - **Goalkeepers too.** Keepers are ranked on shot stopping, goals prevented, claiming crosses and sweeping.
@@ -48,7 +49,7 @@ StatsBomb's open data has no ages, transfer values or contracts, so "cheaper" me
 
 ## What's next
 
-Planned work is tracked in [GitHub issues](https://github.com/G-Ouma/Specialization/issues): scout accounts so shortlists follow you, more seasons and leagues, and "hidden gem" finding.
+Planned work is tracked in [GitHub issues](https://github.com/G-Ouma/Specialization/issues): scout accounts so shortlists follow you, and more seasons and leagues.
 
 ---
 
@@ -93,6 +94,7 @@ Football Scouting Intelligence/
 │   ├── scouting.py          # Find a player: roles, weights and fit scores
 │   ├── report.py            # Scout report: summary, strengths, watch-outs
 │   ├── similarity.py        # Similar players across leagues
+│   ├── gems.py              # Hidden gems model (ridge regression)
 │   ├── similarity_check.py  # Measures how well similar players works
 │   ├── styles.py            # Playing styles: k-means clustering on per-90 percentiles
 │   ├── player_table.py      # Scout table rows and CSV export
@@ -209,7 +211,7 @@ alembic upgrade head
 | GET | `/players` | Search player seasons (`name`, `position`, `minimum_goals`, `minimum_assists`, `competition`, `season`, `skip`, `limit`), each with team and league |
 | GET | `/players/count` | Count players matching the same filters |
 | GET | `/scouting/roles` | Roles you can search for, with their positions and metrics |
-| GET | `/scouting/search` | Candidates for a role (`role`, optional `competition`, `season`, `exclude_competition`, `nationality`, `minimum_minutes` (default 900), `limit`) |
+| GET | `/scouting/search` | Candidates for a role (`role`, optional `competition`, `season`, `exclude_competition`, `nationality`, `minimum_minutes` (default 900), `hidden_gems`, `limit`) |
 | GET | `/players/{player_name}/profile` | Player scouting profile |
 | GET | `/players/compare` | Compare two players (`player1`, `player2`, `mode`, `comparison_type`, optional `competition`, `season`, `team`) |
 | GET | `/players/table` | Scout table rows with values and percentiles (`name`, `position`, `competition`, `season`, `exclude_competition`, `nationality`, `style`, `minimum_minutes`, repeated `top=metric:percent`, `sort`, `order`, `limit`, `offset`) |
@@ -246,6 +248,17 @@ The names are a judgement call. There is no "correct answer" in the data to scor
 `app/similarity.py` compares players on the stats that describe style for their position group, ranked within their league and season. The smaller the average gap, the higher the match. `same_style` keeps only players in the same playing style.
 
 To check it, `python -m app.similarity_check` uses players with records at two clubs or competitions. A good search should put a player's other record near the top of their own list. There are few such players (10 pairs at 900+ minutes, 68 at 450+), so treat the result as a guide.
+
+### How hidden gems are found
+
+`app/gems.py` looks for players who do more than their team would predict. A striker in a side that rarely attacks gets fewer shots, so the normal ranking can miss them.
+
+1. For each stat, a ridge regression learns how much it depends on the team: the passes, shots and goals of the player's team-mates.
+2. The model is always tested on clubs it was not trained on. Stats the team doesn't explain are left alone. On this data the team explains about half of how many passes a midfielder completes, 10 to 20% of shooting and scoring, and none of tackling.
+3. Players are ranked again on what they did beyond what their team would predict.
+4. A gem scores 75 or more, plays outside the league's top-scoring teams, and has few goals and assists. Leagues with fewer than 10 players for a role are skipped.
+
+Run `python -m app.gems` to retrain and print how much the team explains each stat. Bump `MODEL_VERSION` after changing the model. One season can't prove that a gem is a good signing; that needs later seasons.
 
 ### How Find a Player scores candidates
 

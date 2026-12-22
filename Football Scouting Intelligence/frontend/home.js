@@ -82,6 +82,7 @@ document.querySelectorAll(".need-card").forEach(card => {
 });
 
 document.getElementById("home-search").addEventListener("click", newHomeSearch);
+document.getElementById("home-gems").addEventListener("change", newHomeSearch);
 document.getElementById("home-more").addEventListener("click", () => {
     homeState.limit += HOME_PAGE_SIZE;
     searchHome();
@@ -101,7 +102,10 @@ function newHomeSearch() {
 
 async function searchHome() {
     if (!homeState.role) return showHomePrompt();
-    document.getElementById("home-results-note").textContent = "Ranked against players in the same position in their own league.";
+    const gemsOnly = document.getElementById("home-gems").checked;
+    document.getElementById("home-results-note").textContent = gemsOnly
+        ? "Players at less attacking teams who do more than their team would predict. The fit score allows for the team."
+        : "Ranked against players in the same position in their own league.";
     const params = new URLSearchParams({role: homeState.role, limit: String(homeState.limit), minimum_minutes: document.getElementById("home-minutes").value});
     const {competition, season} = leagueFilter(document.getElementById("home-league").value);
     if (competition) params.set("competition", competition);
@@ -111,6 +115,7 @@ async function searchHome() {
     const nationality = document.getElementById("home-nationality").value.trim();
     if (nationality) params.set("nationality", nationality);
     if (homeState.position) params.set("position", homeState.position);
+    if (gemsOnly) params.set("hidden_gems", "true");
 
     // Keep the cards on screen while more are loading
     if (homeState.limit === HOME_PAGE_SIZE) showHomeMessage("Finding players...");
@@ -132,10 +137,12 @@ async function searchHome() {
         more.textContent = `Show ${Math.min(HOME_PAGE_SIZE, data.total - shown)} more`;
 
         if (!shown) {
-            showHomeMessage("Nobody matches yet. Try all leagues, or fewer games played.");
+            showHomeMessage(gemsOnly
+                ? "No hidden gems for these choices. Try all leagues, or untick Hidden gems only."
+                : "Nobody matches yet. Try all leagues, or fewer games played.");
             return;
         }
-        document.getElementById("home-results").replaceChildren(...data.candidates.map(playerCard));
+        document.getElementById("home-results").replaceChildren(...data.candidates.map(player => playerCard(player, gemsOnly)));
     } catch (error) {
         showHomeMessage(error.message);
         console.error(error);
@@ -161,14 +168,23 @@ function styleChip(style) {
     return chip;
 }
 
-function playerCard(player) {
+// The model in app/gems.py says why the player is a hidden gem
+function gemChip(gem) {
+    const chip = el("span", "style-chip gem-chip", "Hidden gem");
+    chip.title = gem.reason;
+    return chip;
+}
+
+function playerCard(player, gemsOnly) {
     const card = el("article", "player-card");
 
     const top = el("div", "player-card-top");
     const who = el("div");
     who.append(el("h4", "player-card-name", player.name), el("p", "player-card-club", `${player.team} · ${player.competition} · ${player.season}`));
-    const fit = el("span", "fit-badge", `${Math.round(player.score)}/100 fit`);
-    fit.title = "How well the player fits this need, against players in the same position in their league";
+    const fit = el("span", "fit-badge", `${Math.round(gemsOnly ? player.hidden_gem.score : player.score)}/100 fit`);
+    fit.title = gemsOnly
+        ? "How well the player fits this need, after allowing for how good their team is"
+        : "How well the player fits this need, against players in the same position in their league";
     top.append(who, fit);
 
     const facts = el("ul", "player-card-facts");
@@ -183,7 +199,11 @@ function playerCard(player) {
     actions.append(profile, shortlistButton({...player, need: homeState.role}));
 
     card.append(top);
-    if (player.style) card.append(styleChip(player.style));
+    const chips = el("div", "card-chips");
+    if (player.style) chips.append(styleChip(player.style));
+    if (player.hidden_gem) chips.append(gemChip(player.hidden_gem));
+    if (chips.children.length) card.append(chips);
+    if (gemsOnly) card.append(el("p", "gem-reason", player.hidden_gem.reason));
     card.append(el("p", "player-card-headline", player.headline), facts, ratings, actions);
     return card;
 }

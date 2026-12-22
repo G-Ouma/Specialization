@@ -6,3 +6,4 @@ from .season import Season
 from .player_statistics import PlayerStatistics
 from .ai_usage import AIUsage
 from .player_style import PlayerStyle
+from .hidden_gem import HiddenGem

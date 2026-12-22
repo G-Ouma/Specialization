@@ -104,7 +104,8 @@ TOOLS = [
     tool(
         "find_players",
         "Rank players for one need, the same search as the Find a player page. The results are also shown on the "
-        "scout's page. Use null for any filter the scout did not ask for.",
+        "scout's page. Use null for any filter the scout did not ask for. hidden_gems keeps only players at less "
+        "attacking teams who do more than their team would predict; use it for hidden gems, underrated or overlooked players.",
         {
             "role": ROLE_FIELD,
             "position": nullable({"type": "string", "enum": POSITIONS}),
@@ -112,6 +113,7 @@ TOOLS = [
             "exclude_competition": nullable({"type": "string"}),
             "nationality": nullable({"type": "string"}),
             "minimum_games": nullable({"type": "integer"}),
+            "hidden_gems": nullable({"type": "boolean"}),
         },
     ),
     tool(
@@ -220,7 +222,7 @@ class ToolRunner:
         self.players.add(report["name"])
         return report
 
-    def tool_find_players(self, role, position, competition, exclude_competition, nationality, minimum_games):
+    def tool_find_players(self, role, position, competition, exclude_competition, nationality, minimum_games, hidden_gems):
         filters = {
             "role": role,
             "position": position if position in ROLES[role][1] else None,
@@ -228,11 +230,12 @@ class ToolRunner:
             "exclude_competition": match_competition(exclude_competition, self.competitions),
             "nationality": (nationality or "").strip() or None,
             "minimum_minutes": nearest_minutes(minimum_games),
+            "hidden_gems": bool(hidden_gems),
         }
         result = find_candidates(
             role, competition=filters["competition"], exclude_competition=filters["exclude_competition"],
             nationality=filters["nationality"], position=filters["position"],
-            minimum_minutes=filters["minimum_minutes"], limit=8, session_factory=self.session_factory,
+            minimum_minutes=filters["minimum_minutes"], limit=8, hidden_gems=filters["hidden_gems"], session_factory=self.session_factory,
         )
         self.actions.append({"type": "show_search", **filters})
         self.players.update(item["name"] for item in result["candidates"])
@@ -245,6 +248,7 @@ class ToolRunner:
                     "league": item["competition"], "season": item["season"], "games": item["matches"],
                     "fit_out_of_100": item["score"], "headline": item["headline"], "facts": item["facts"],
                     "playing_style": item["style"]["label"] if item["style"] else None,
+                    "hidden_gem": item["hidden_gem"]["reason"] if item["hidden_gem"] else None,
                 }
                 for item in result["candidates"]
             ],
