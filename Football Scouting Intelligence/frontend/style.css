@@ -267,6 +267,8 @@ nav a[aria-current="page"] { color: #86efac; border-bottom: 2px solid #86efac; }
 .home-message { padding: 20px; background: var(--surface); border-radius: 12px; color: var(--muted-2); }
 
 .result-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); gap: 16px; }
+/* Phones turned sideways: two cards side by side instead of one wide card */
+@media (orientation: landscape) and (max-height: 500px) { .result-grid, .similar-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .player-card { display: flex; flex-direction: column; gap: 14px; padding: 22px; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; box-shadow: var(--shadow); }
 .player-card-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
 .player-card-name { font-size: 20px; }
@@ -730,6 +732,11 @@ nav a[aria-current="page"] { padding-left: 10px; padding-right: 10px; border-rad
     body.scrolled > header h1, body.scrolled #theme-toggle { display: none; }
     html { scroll-padding-top: 56px; }
     nav a[aria-current="page"] { padding-left: 0; padding-right: 0; border-radius: 0; background: none; box-shadow: inset 0 -3px 0 #86efac; }
+}
+/* Phones turned sideways have little height: once scrolled, the header keeps only the menu row there too */
+@media (orientation: landscape) and (max-height: 500px) {
+    body.scrolled > header { padding-top: 4px; padding-bottom: 4px; }
+    body.scrolled > header h1, body.scrolled #theme-toggle { display: none; }
 }
 @media print { .to-top { display: none !important; } body > header { position: static; } }
 @media (hover: none) { .hover-only { display: none; } }
