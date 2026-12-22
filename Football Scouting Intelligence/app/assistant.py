@@ -244,6 +244,7 @@ class ToolRunner:
                     "name": item["name"], "position": item["position"], "team": item["team"],
                     "league": item["competition"], "season": item["season"], "games": item["matches"],
                     "fit_out_of_100": item["score"], "headline": item["headline"], "facts": item["facts"],
+                    "playing_style": item["style"]["label"] if item["style"] else None,
                 }
                 for item in result["candidates"]
             ],
@@ -259,6 +260,7 @@ class ToolRunner:
             "enough_minutes": report["qualified"], "facts": report["facts"],
             "strengths": report["strengths"], "watch_outs": report["watch_outs"],
             "ratings": compact_ratings(report["ratings"]),
+            "playing_style": report["style"],
         }
 
     def tool_similar_players(self, player, competition):

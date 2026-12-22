@@ -12,6 +12,7 @@ from app.schemas import PlayerResponse, PlayerProfileResponse
 from app.report import get_scout_report
 from app.similarity import find_similar_players, SIMILAR_MINIMUM_MINUTES
 from app.scouting import find_candidates, list_roles, SCOUTING_MINIMUM_MINUTES
+from app.styles import list_styles
 from app.player_table import search_table, table_csv
 from app.assistant import AssistantError, assistant_enabled, chat, make_client
 from fastapi.responses import Response
@@ -164,6 +165,12 @@ def player_leaderboard(
         raise HTTPException(status_code=400, detail=str(error))
 
 
+@app.get("/styles")
+def playing_styles():
+    """The playing styles the clustering model sorts players into, with the positions each covers."""
+    return list_styles()
+
+
 def table_filters(
     name: str | None = None,
     position: str | None = None,
@@ -173,13 +180,14 @@ def table_filters(
     nationality: str | None = None,
     minimum_minutes: int = Query(default=DEFAULT_MINIMUM_MINUTES, ge=0),
     top: list[str] = Query(default=[], description="e.g. goals_per_90:25 for the top 25% at scoring"),
+    style: str | None = Query(default=None, description="A key from /styles, e.g. target_man"),
     sort: str = "goals",
     order: str = Query(default="desc", pattern="^(asc|desc)$"),
 ):
     return {
         "name": name, "position": position, "competition": competition, "season": season,
         "exclude_competition": exclude_competition, "nationality": nationality,
-        "minimum_minutes": minimum_minutes, "at_least": top, "sort": sort, "order": order,
+        "minimum_minutes": minimum_minutes, "at_least": top, "style": style, "sort": sort, "order": order,
     }
 
 

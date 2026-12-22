@@ -7,3 +7,4 @@ pandas
 alembic
 anthropic
 google-genai
+scikit-learn

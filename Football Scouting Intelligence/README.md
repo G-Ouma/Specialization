@@ -48,7 +48,7 @@ StatsBomb's open data has no ages, transfer values or contracts, so "cheaper" me
 
 ## What's next
 
-Planned work is tracked in [GitHub issues](https://github.com/G-Ouma/Specialization/issues): scout accounts so shortlists follow you, more seasons and leagues, playing-style groups, smarter similar players and "hidden gem" finding.
+Planned work is tracked in [GitHub issues](https://github.com/G-Ouma/Specialization/issues): scout accounts so shortlists follow you, more seasons and leagues, smarter similar players and "hidden gem" finding.
 
 ---
 
@@ -86,13 +86,14 @@ Football Scouting Intelligence/
 │   ├── main.py              # FastAPI app, API routes and the static frontend
 │   ├── database.py          # Engine, sessions, Alembic config
 │   ├── prepare_database.py  # Runs on every deploy: migrations, then data import if needed
-│   ├── models/              # Player, Team, Competition, Season, PlayerStatistics, AIUsage
+│   ├── models/              # Player, Team, Competition, Season, PlayerStatistics, PlayerStyle, AIUsage
 │   ├── statsbomb.py         # Build player season stats from StatsBomb events and lineups
 │   ├── import_data.py       # Import the processed CSV into PostgreSQL
 │   ├── queries.py           # Search, percentiles, profiles, leaderboards, name suggestions
 │   ├── scouting.py          # Find a player: roles, weights and fit scores
 │   ├── report.py            # Scout report: summary, strengths, watch-outs
 │   ├── similarity.py        # Similar players across leagues
+│   ├── styles.py            # Playing styles: k-means clustering on per-90 percentiles
 │   ├── player_table.py      # Scout table rows and CSV export
 │   ├── plain_language.py    # Numbers turned into plain words
 │   ├── text.py              # Accent-free search keys
@@ -210,8 +211,9 @@ alembic upgrade head
 | GET | `/scouting/search` | Candidates for a role (`role`, optional `competition`, `season`, `exclude_competition`, `nationality`, `minimum_minutes` (default 900), `limit`) |
 | GET | `/players/{player_name}/profile` | Player scouting profile |
 | GET | `/players/compare` | Compare two players (`player1`, `player2`, `mode`, `comparison_type`, optional `competition`, `season`, `team`) |
-| GET | `/players/table` | Scout table rows with values and percentiles (`name`, `position`, `competition`, `season`, `exclude_competition`, `nationality`, `minimum_minutes`, repeated `top=metric:percent`, `sort`, `order`, `limit`, `offset`) |
+| GET | `/players/table` | Scout table rows with values and percentiles (`name`, `position`, `competition`, `season`, `exclude_competition`, `nationality`, `style`, `minimum_minutes`, repeated `top=metric:percent`, `sort`, `order`, `limit`, `offset`) |
 | GET | `/players/table.csv` | The same filters as a CSV download, with optional repeated `columns` |
+| GET | `/styles` | Playing styles, with the positions each covers |
 | GET | `/players/suggest` | Name suggestions for a type-ahead (`q`, `limit`), accents ignored |
 | GET | `/players/{player_name}/report` | Plain-language scout report |
 | GET | `/players/{player_name}/similar` | Closest styles from any league (`limit`, `competition`, `exclude_competition`, `include_same_team`, `minimum_minutes` (default 900)) |
@@ -226,6 +228,17 @@ Per-90 rates and accuracy figures swing wildly over small samples, so rankings o
 - **Leaderboards (API):** per-90 and accuracy boards leave out players below the threshold; totals such as goals keep everyone. Pass `minimum_minutes` to change it.
 - **Percentiles and profile ranks:** a player is compared with qualified peers in the same position and in the same league and season, using per-90 values. Choosing a competition or season in a comparison compares across that selection instead. Players missing a statistic are left out of that metric rather than counted as zero.
 - **Players below the threshold** still see their bars, flagged with a small-sample warning, but get no overall rating, strengths or weaknesses.
+
+### How playing styles work
+
+`app/styles.py` groups players by how they play with k-means clustering (scikit-learn), trained on our own data. No data leaves the backend.
+
+1. Players with at least 900 minutes are split into attackers, midfielders, full-backs, centre-backs and goalkeepers.
+2. Each player's per-90 stats become percentiles within their position group, league and season.
+3. Clustering starts from a hand-written prototype per style, such as "a target man wins headers and gets into the box", and moves each one to the middle of the players who really play that way. Each final cluster takes the name of the prototype it ends up closest to.
+4. Results are saved in `player_styles`, retrained by `app/prepare_database.py` when the data or model changes. Bump `MODEL_VERSION` after editing the prototypes.
+
+The names are a judgement call. There is no "correct answer" in the data to score them against, so check them by looking at who lands in each group. A player between two styles is labelled a mix.
 
 ### How Find a Player scores candidates
 

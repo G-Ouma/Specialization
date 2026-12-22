@@ -7,7 +7,7 @@ row per metric.
 """
 
 from app.database import SessionLocal
-from app.models import Competition, Player, PlayerStatistics, Season, Team
+from app.models import Competition, Player, PlayerStatistics, PlayerStyle, Season, Team
 from app.plain_language import POSITION_PLURALS, describe, rating
 from app.queries import DEFAULT_MINIMUM_MINUTES, calculate_percentile, per_90
 
@@ -98,6 +98,13 @@ def summary(name, position, ratings):
     return sentence + "."
 
 
+def style_for(session, statistics_id):
+    """The player's playing style from the clustering model, or None (too few minutes, or not trained yet)."""
+    from app.styles import describe_style  # app.styles uses this module, so import it here
+
+    return describe_style(session.query(PlayerStyle).filter_by(statistics_id=statistics_id).first())
+
+
 def get_scout_report(player_name, session_factory=SessionLocal):
     with session_factory() as session:
         result = (
@@ -163,4 +170,5 @@ def get_scout_report(player_name, session_factory=SessionLocal):
             "strengths": strengths(ratings, peers),
             "watch_outs": watch_outs(ratings, peers, stats),
             "ratings": ratings,
+            "style": style_for(session, stats.id),
         }
