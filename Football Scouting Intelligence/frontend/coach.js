@@ -1,6 +1,6 @@
 // Coach report: the scout picks what to print, and the page prints a clean report instead of the screen.
-// Relies on el() from script.js and the shortlist helpers in shortlist.js
-// (getShortlist, getBrief, needName, needSentence, chosenWatchOuts, fetchShortlistReport, topSkillLine, skillRows, verdict).
+// Relies on el() and loadStyles() from script.js and the shortlist helpers in shortlist.js
+// (getShortlist, getBrief, needName, needSentence, chosenWatchOuts, fetchShortlistReport, topSkillLine, skillRows, styleSentence, verdict).
 
 const COACH_MAX_PLAYERS = 6;
 const COACH_TITLE_KEY = "scouting-coach-title";
@@ -74,12 +74,27 @@ function coachChoices() {
 }
 
 // ---------- The printed report ----------
+const SVG_NS = "http://www.w3.org/2000/svg";
+
+// Drawn as shapes, not letters or boxes: on paper every circle is then exactly round and
+// the blank ones are the same size as the filled ones
 function coachDots(rating) {
     if (!rating) return el("span", "cr-missing", "Not rated");
-    const wrap = el("span", `cr-dots score-${rating.dots}`);
-    wrap.setAttribute("aria-label", `${rating.dots} out of 10`);
-    wrap.append(el("span", "cr-on", "●".repeat(rating.dots)), el("span", "cr-off", "○".repeat(10 - rating.dots)));
-    return wrap;
+    const drawing = document.createElementNS(SVG_NS, "svg");
+    drawing.setAttribute("class", `cr-dots score-${rating.dots}`);
+    drawing.setAttribute("viewBox", "0 -1 118 12");
+    drawing.setAttribute("role", "img");
+    drawing.setAttribute("aria-label", `${rating.dots} out of 10`);
+    for (let i = 0; i < 10; i++) {
+        const filled = i < rating.dots;
+        const circle = document.createElementNS(SVG_NS, "circle");
+        circle.setAttribute("class", filled ? "cr-on" : "cr-off");
+        circle.setAttribute("cx", 5 + i * 12);
+        circle.setAttribute("cy", 5);
+        circle.setAttribute("r", filled ? 5 : 4.4);  // the blank ring's 1.2 line brings it out to 5
+        drawing.append(circle);
+    }
+    return drawing;
 }
 
 function coachSection(title) {
@@ -94,11 +109,13 @@ function coachSummary(reports, saved, choices) {
         const item = saved[report.name];
         const block = el("div", "cr-pick");
         const title = el("h3", null, report.name);
+        // With a style in the brief, the coach can see who plays it
+        const style = choices.styles.length ? report.style?.label : null;
         const need = needName(item?.need);
         if (need) title.append(el("span", "cr-need", `Found for: ${need}`));
         block.append(
             title,
-            el("p", "cr-sub", [report.position, report.team, report.competition, report.season].filter(Boolean).join(" · ")),
+            el("p", "cr-sub", [report.position, style, report.team, report.competition, report.season].filter(Boolean).join(" · ")),
             el("p", "cr-top-skill", topSkillLine(report)),
         );
         if (report.facts.length) block.append(el("p", "cr-fact", report.facts.slice(0, 2).join(". ") + "."));
@@ -202,11 +219,11 @@ fetch(`${API_URL}/ai/status`)
     .catch(() => {});
 
 async function fetchCoachVerdict(choices) {
-    const {needs, extra} = choices.brief;
+    const {needs, styles, extra} = choices.brief;
     const response = await fetch(`${API_URL}/ai/verdict`, {
         method: "POST",
         headers: {"Content-Type": "application/json"},
-        body: JSON.stringify({players: choices.names, needs, extra: extra.trim()}),
+        body: JSON.stringify({players: choices.names, needs, styles, extra: extra.trim()}),
         signal: AbortSignal.timeout(45000),
     });
     const data = await response.json();
@@ -234,12 +251,13 @@ function buildCoachReport(choices, reports, writtenVerdict) {
     const parts = [header];
 
     const {needs, extra} = choices.brief;
-    if (choices.sections.has("brief") && (needs.length || extra.trim())) {
+    if (choices.sections.has("brief") && (needs.length || choices.styles.length || extra.trim())) {
         const brief = el("div", "cr-brief");
         brief.append(el("p", "cr-label", "What we're looking for"));
-        if (needs.length) {
+        if (needs.length || choices.styles.length) {
             const list = el("ul", "cr-brief-needs");
             needs.forEach(key => list.append(el("li", null, needSentence(key))));
+            choices.styles.forEach(style => list.append(el("li", null, styleSentence(style))));
             brief.append(list);
         }
         if (extra.trim()) brief.append(el("p", null, extra.trim()));
@@ -288,6 +306,9 @@ coachForm.addEventListener("submit", async event => {
     go.disabled = true;
     go.textContent = "Preparing...";
     try {
+        // The styles in the brief, with their names; the list is only needed when one is picked
+        const wanted = choices.brief.styles;
+        choices.styles = wanted.length ? (await loadStyles()).filter(style => wanted.includes(style.key)) : [];
         const reports = await Promise.all(choices.names.map(name => fetchShortlistReport(name)));
         localStorage.setItem(COACH_TITLE_KEY, choices.title);
 

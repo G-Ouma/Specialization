@@ -601,6 +601,7 @@ a.primary-button:hover { background: var(--accent-hover); }
 
 /* ---------- Shortlist: what we're looking for and top skills ---------- */
 .brief-box { display: flex; flex-direction: column; gap: 10px; padding: 18px 22px; background: var(--surface); border-radius: 16px; box-shadow: var(--shadow); }
+.brief-picks { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 10px; }
 .brief-label { font-size: 13px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--accent); }
 .brief-input { margin: 0; width: 100%; min-height: 42px; padding: 0 12px; border: 1px solid var(--border-input); border-radius: 10px; font: inherit; font-size: 15px; font-weight: 400; background: var(--surface); color: var(--text); }
 .shortlist-field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 700; color: var(--muted-2); }
@@ -680,9 +681,10 @@ a.primary-button:hover { background: var(--accent-hover); }
     .cr-table thead, .cr-table tbody tr:first-child { break-after: avoid; }
     .cr-th-name { display: block; font-weight: 700; }
     .cr-th-sub { display: block; font-weight: 400; font-size: 8.5pt; color: #555; }
-    .cr-dots { white-space: nowrap; letter-spacing: -0.5pt; font-size: 10pt; }
-    .cr-on { color: var(--score); }
-    .cr-off { color: #a8a8a8; }
+    .cr-dots { width: 66pt; max-width: 100%; overflow: visible; vertical-align: middle; }
+    .cr-on { fill: var(--score); }
+    .cr-off { fill: none; stroke: #a8a8a8; stroke-width: 1.2; }
+    .score-0 .cr-off:first-child { stroke: var(--score); }
     .cr-best { background: #e3f3eb; }
     .cr-star { color: #167d56; font-weight: 700; }
     .cr-missing { color: #888; font-size: 9pt; }
