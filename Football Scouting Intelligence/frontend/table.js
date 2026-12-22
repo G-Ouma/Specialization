@@ -282,9 +282,7 @@ function showStyleOptions() {
 
 async function loadTableStyles() {
     try {
-        const response = await fetch(`${API_URL}/styles`);
-        if (!response.ok) throw new Error("Could not load the playing styles.");
-        tableStyles = await response.json();
+        tableStyles = await loadStyles();
         showStyleOptions();
     } catch (error) {
         console.error(error);

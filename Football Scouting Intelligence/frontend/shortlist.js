@@ -229,18 +229,19 @@ function shortlistNeeds(list = getShortlist()) {
     return [...new Set(list.map(item => item.need).filter(Boolean))];
 }
 
-// {needs: [card keys], extra: "words"}. Until the scout changes it, the needs follow the shortlist.
+// {needs: [card keys], styles: [style keys], extra: "words"}. Until the scout changes it, the needs follow the shortlist.
 function getBrief() {
     let saved = null;
     try { saved = JSON.parse(localStorage.getItem(BRIEF_KEY) || "null"); } catch (error) { saved = null; }
     const extra = typeof saved?.extra === "string" ? saved.extra : "";
     const needs = Array.isArray(saved?.needs) ? saved.needs.filter(key => NEEDS[key]) : shortlistNeeds();
-    return {needs, extra, chosen: Array.isArray(saved?.needs)};
+    const styles = Array.isArray(saved?.styles) ? saved.styles : [];
+    return {needs, styles, extra, chosen: Array.isArray(saved?.needs)};
 }
 
 function saveBrief(changes) {
     const current = getBrief();
-    const next = {needs: current.chosen ? current.needs : null, extra: current.extra, ...changes};
+    const next = {needs: current.chosen ? current.needs : null, styles: current.styles, extra: current.extra, ...changes};
     localStorage.setItem(BRIEF_KEY, JSON.stringify(next));
 }
 
@@ -258,6 +259,22 @@ function refreshBrief() {
     dropdown.id = "shortlist-brief-needs";
     document.getElementById("shortlist-brief-needs").replaceWith(dropdown);
     if (document.activeElement !== briefExtra) briefExtra.value = brief.extra;
+    refreshBriefStyles();
+}
+
+// "Inside forward: cuts inside to shoot, dribble and set up goals", worded like needSentence
+function styleSentence(style) {
+    return `${style.label}: ${style.about.charAt(0).toLowerCase()}${style.about.slice(1).replace(/\.$/, "")}`;
+}
+
+async function refreshBriefStyles() {
+    let styles = [];
+    try { styles = await loadStyles(); } catch (error) { console.error(error); }
+    const options = styles.map(style => ({value: style.key, label: styleSentence(style), short: style.label}));
+    const emptyText = styles.length ? "Any playing style" : "Could not load the playing styles";
+    const dropdown = checkDropdown(options, new Set(getBrief().styles), emptyText, values => saveBrief({styles: values}));
+    dropdown.id = "shortlist-brief-styles";
+    document.getElementById("shortlist-brief-styles").replaceWith(dropdown);
 }
 
 const briefExtra = document.getElementById("shortlist-brief-extra");

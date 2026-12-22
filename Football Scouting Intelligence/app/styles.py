@@ -260,6 +260,12 @@ def match_words(match):
     return "A mix of styles, closest to this one"
 
 
+def style_stats(key):
+    """The stats a style is known for: the ones its prototype puts above the middle."""
+    prototype = next((group["styles"][key][2] for group in GROUPS.values() if key in group["styles"]), {})
+    return [stat for stat, level in prototype.items() if level > 50]
+
+
 def list_styles():
     """Every style with its positions, for the page's style filter."""
     return [

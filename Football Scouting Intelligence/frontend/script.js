@@ -45,6 +45,19 @@ function ratingDots(rating) {
     return dots;
 }
 
+// The playing styles, loaded once for the scout table's filter and the scouting brief
+let stylesRequest = null;
+function loadStyles() {
+    stylesRequest ??= fetch(`${API_URL}/styles`).then(response => {
+        if (!response.ok) throw new Error("Could not load the playing styles.");
+        return response.json();
+    }).catch(error => {
+        stylesRequest = null;  // so the next call tries again
+        throw error;
+    });
+    return stylesRequest;
+}
+
 // Light / dark theme toggle
 const themeToggle = document.getElementById("theme-toggle");
 

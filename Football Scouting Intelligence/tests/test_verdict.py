@@ -84,9 +84,25 @@ def test_only_skills_that_count_for_the_need_are_sent():
     assert skills == {"Scoring goals", "Shooting", "Getting into the box"}
     assert not any(line.startswith("Winning headers") for line in lines)
 
+    # A playing style adds the skills it is known for
+    assert sent(needs=["goalscorer"], styles=["target_man"])[0] == skills | {"Winning headers"}
+    assert "Scoring goals" in sent(styles=["target_man"])[0]
+
     # No need picked, or the coach's own words: any skill can matter
     assert "Winning headers" in sent()[0]
     assert "Winning headers" in sent(needs=["goalscorer"], extra="good in the air")[0]
+
+
+def test_the_wanted_playing_styles_are_sent():
+    client = ScriptedClient(reply(text(GOOD)))
+    write_verdict(NAMES, client, needs=["goalscorer"], styles=["inside_forward", "made_up"], session_factory=TestSessionLocal)
+    sent = json.loads(client.requests[0]["messages"][0]["content"])
+    assert sent["club_playing_styles"] == ["Inside forward: Cuts inside to shoot, dribble and set up goals."]
+
+    # The same players and need with another style is a different question
+    other = ScriptedClient(reply(text(GOOD)))
+    write_verdict(NAMES, other, needs=["goalscorer"], styles=["target_man"], session_factory=TestSessionLocal)
+    assert len(other.requests) == 1
 
 
 def test_names_keep_their_accents():

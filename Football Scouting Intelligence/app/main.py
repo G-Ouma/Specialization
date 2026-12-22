@@ -336,6 +336,7 @@ def ai_chat(request: ChatRequest, client=Depends(get_ai_client), session_factory
 class VerdictRequest(BaseModel):
     players: list[str]
     needs: list[str] = []
+    styles: list[str] = []
     extra: str = ""
 
 
@@ -343,7 +344,8 @@ class VerdictRequest(BaseModel):
 def ai_verdict(request: VerdictRequest, client=Depends(get_ai_client), session_factory=Depends(get_session_factory)):
     """A written "who should we sign and why" for the coach report, from the players' own ratings."""
     try:
-        return write_verdict(request.players, client, needs=request.needs, extra=request.extra, session_factory=session_factory)
+        return write_verdict(request.players, client, needs=request.needs, styles=request.styles, extra=request.extra,
+                             session_factory=session_factory)
     except AssistantError as error:
         raise HTTPException(status_code=error.status_code, detail=str(error))
 
