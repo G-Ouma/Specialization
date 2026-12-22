@@ -35,6 +35,16 @@ function el(tag, cls, text) {
     return node;
 }
 
+// A rating as 10 dots, the filled ones in the colour of the score: red is weak,
+// grey is average, green is strong (the --score-N colours in style.css)
+function ratingDots(rating) {
+    const dots = el("span", `dots score-${rating.dots}`);
+    dots.setAttribute("role", "img");
+    dots.setAttribute("aria-label", `${rating.dots} out of 10`);
+    for (let i = 0; i < 10; i++) dots.append(el("span", i < rating.dots ? "dot dot-on" : "dot"));
+    return dots;
+}
+
 // Light / dark theme toggle
 const themeToggle = document.getElementById("theme-toggle");
 

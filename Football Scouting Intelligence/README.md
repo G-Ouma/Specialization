@@ -13,7 +13,7 @@ A scouting tool for team managers and scouts. Tell it what your team needs, such
 
 - **Start from your team's need.** The home page asks "What does your team need?" with ten choices: more goals, more chances, move the ball forward, more crosses, win headers up front, keep the ball, win the ball back, win tackles, stop goals, and a better goalkeeper.
 - **Or pick a position on the pitch.** Choose your formation (4-3-3, 4-2-3-1, 4-4-2, 3-5-2, 3-4-3, 5-3-2 or 4-3-2-1), tap a shirt, then pick what you want from that position, such as "more crosses" from a wing-back.
-- **See the best fits first.** Results show the top 9 with a fit score out of 100, a one-line headline, season facts ("Scores every 71 minutes") and ratings as dots out of 10. Show more for the rest.
+- **See the best fits first.** Results show the top 9 with a fit score out of 100, a one-line headline, season facts ("Scores every 71 minutes") and ratings as dots out of 10, coloured from red (weak) through grey (average) to green (strong). Show more for the rest.
 - **Read a one-page scout report.** A one-sentence summary, strengths, things to watch out for, and a bar for each skill against players in the same position and league. Print it or save it as a PDF.
 - **Find similar players in other leagues.** Every report ends with players who play a similar style elsewhere, and says why ("Like Jamie Vardy, strong at scoring goals"). This is how you find a cheaper alternative to a player you can't afford.
 - **Spot hidden gems.** Tick "Hidden gems only" to see players at less attacking teams who do more than their team would predict, with the reason on each card.

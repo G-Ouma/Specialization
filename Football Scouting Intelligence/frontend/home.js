@@ -153,11 +153,7 @@ function dotRow(rating) {
     const row = el("div", "dot-row");
     row.append(el("span", "dot-label", rating.label));
 
-    const dots = el("span", "dots");
-    dots.setAttribute("role", "img");
-    dots.setAttribute("aria-label", `${rating.dots} out of 10`);
-    for (let i = 0; i < 10; i++) dots.append(el("span", i < rating.dots ? "dot dot-on" : "dot"));
-    row.append(dots, el("span", "dot-band", rating.band));
+    row.append(ratingDots(rating), el("span", "dot-band", rating.band));
     return row;
 }
 
