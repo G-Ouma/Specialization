@@ -76,7 +76,7 @@ function coachChoices() {
 // ---------- The printed report ----------
 function coachDots(rating) {
     if (!rating) return el("span", "cr-missing", "Not rated");
-    const wrap = el("span", "cr-dots");
+    const wrap = el("span", `cr-dots score-${rating.dots}`);
     wrap.setAttribute("aria-label", `${rating.dots} out of 10`);
     wrap.append(el("span", "cr-on", "●".repeat(rating.dots)), el("span", "cr-off", "○".repeat(10 - rating.dots)));
     return wrap;
@@ -119,7 +119,7 @@ function coachSummary(reports, saved, choices) {
 
 function coachComparison(reports) {
     const section = coachSection("Side by side");
-    section.append(el("p", "cr-help", "Each dot means beating 1 in 10 players in the same position in their own league. 10 dots is the best. ★ marks the best player for that skill."));
+    section.append(el("p", "cr-help", "Each dot means beating 1 in 10 players in the same position in their own league. 10 dots is the best. Red is weak, grey is average and green is strong. ★ marks the best player for that skill."));
 
     const table = el("table", "cr-table");
     const head = el("tr");

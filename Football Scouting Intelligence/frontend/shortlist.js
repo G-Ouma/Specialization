@@ -201,7 +201,7 @@ function watchDropdown(item, report) {
     const saved = getShortlist().find(entry => entry.name === item.name);
     const selected = new Set(Array.isArray(saved?.watch) ? saved.watch : orange.map(rating => rating.label));
     const options = orange.map(rating => ({value: rating.label, label: watchLine(rating, report.peers), short: rating.label}));
-    return checkDropdown(options, selected, orange.length ? "Nothing picked" : "No orange ratings", values => updateShortlistItem(item.name, {watch: values}));
+    return checkDropdown(options, selected, orange.length ? "Nothing picked" : "No weak ratings", values => updateShortlistItem(item.name, {watch: values}));
 }
 
 // Reports are fetched once per player and shared with the coach report
@@ -300,11 +300,7 @@ function dotsCell(rating) {
         cell.append(el("span", "compare-missing", "Not rated for this position"));
         return cell;
     }
-    const dots = el("span", "dots");
-    dots.setAttribute("role", "img");
-    dots.setAttribute("aria-label", `${rating.dots} out of 10`);
-    for (let i = 0; i < 10; i++) dots.append(el("span", i < rating.dots ? "dot dot-on" : "dot"));
-    cell.append(dots);
+    cell.append(ratingDots(rating));
     return cell;
 }
 
