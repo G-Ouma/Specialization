@@ -108,7 +108,7 @@ def test_the_plan_drops_repeats_and_falls_back_to_the_topic(monkeypatch):
 
 def weak(*ids):
     return Vetting(pages=[
-        Page(id=number, purpose="A betting site.", belongs=number not in ids) for number in range(1, 7)
+        Page(id=number, purpose="A betting site.", belongs=number not in ids, evidence="fair") for number in range(1, 7)
     ])
 
 
@@ -131,6 +131,16 @@ def test_doubtful_pages_stay_with_a_warning_when_there_is_little_else(monkeypatc
     assert len(left_out) == 1
 
 
+def test_first_hand_evidence_is_used_before_overviews(monkeypatch):
+    grades = ["thin", "fair", "first-hand", "thin"]
+    monkeypatch.setattr(ai, "ask", lambda *args: Vetting(pages=[
+        Page(id=number, purpose="News", belongs=True, evidence=grade) for number, grade in enumerate(grades, start=1)
+    ]))
+    kept, left_out = vet_sources(candidates(4), "topic", 3)
+    assert [source["site"] for source in kept] == ["s2.com", "s1.com", "s0.com"]
+    assert left_out == []
+
+
 def test_a_failed_vetting_keeps_the_best_pages(monkeypatch):
     def fail(*args):
         raise BriefError("busy")
@@ -141,4 +151,5 @@ def test_a_failed_vetting_keeps_the_best_pages(monkeypatch):
 
 
 def test_titles_lose_their_cut_off_dots():
+    assert clean_title("https://a.com/blog/ai-in-sports.html", "https://a.com/blog/ai-in-sports.html") == "Ai in sports"
     assert clean_title("ROLE OF AI  IN TALENT ...") == "ROLE OF AI IN TALENT"

@@ -132,12 +132,12 @@ def block_flowables(block: tuple, known: set[int]) -> list:
     return pieces + [Paragraph(support, STYLES["Support"])]
 
 
-def source_flowables(source: dict, retrieved: str) -> KeepTogether:
+def source_flowables(source: dict, retrieved: str) -> list:
     title = f'<a name="source-{source["id"]}"/><a href={quoteattr(source["url"])} color="#0b6e6e">{escape(source["title"])}</a>'
-    return KeepTogether([
+    return [
         Paragraph(title, STYLES["Source"], bulletText=f"{source['id']}."),
         Paragraph(escape(source_details(source, retrieved)), STYLES["SourceDetails"]),
-    ])
+    ]
 
 
 def build_pdf(brief: dict) -> bytes:
@@ -163,9 +163,10 @@ def build_pdf(brief: dict) -> bytes:
         story.append(Paragraph(heading, STYLES["Heading1"]))
         for block in blocks:
             story += block_flowables(block, known)
-    for heading, group in source_groups(brief):
-        story.append(Paragraph(heading, STYLES["Heading1"]))
-        story += [source_flowables(source, brief["date"]) for source in group]
+    for heading, (first, *others) in source_groups(brief):
+        # The heading goes in the same block as the first source, so it can't be left alone at the foot of a page
+        story.append(KeepTogether([Paragraph(heading, STYLES["Heading1"]), *source_flowables(first, brief["date"])]))
+        story += [KeepTogether(source_flowables(source, brief["date"])) for source in others]
 
     target = BytesIO()
     BriefDocument(target, brief["title"]).multiBuild(story)
