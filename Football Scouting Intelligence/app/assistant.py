@@ -6,7 +6,9 @@ find_similar_players), so every number it mentions comes from our data. Some too
 also ask the page to do something (show search results, open a report, add a player to
 the shortlist); those come back to the browser as "actions".
 
-Turned on by setting GEMINI_API_KEY and GEMINI_MODEL (Google Gemini, which has a free
+The AI can be a model we host ourselves (PRIVATE_AI_URL, see app/private_ai.py), which keeps
+everything on our own servers and is the only one used when it is set. Otherwise it is
+turned on by setting GEMINI_API_KEY and GEMINI_MODEL (Google Gemini, which has a free
 tier), or ANTHROPIC_API_KEY (Claude). Gemini is used when both are set. AI_ASSISTANT=off
 turns it off again. Each call
 to the AI service is logged in ai_usage with its tokens, and AI_DAILY_LIMIT caps the
@@ -14,15 +16,18 @@ calls per day. A repeated question gets the saved answer (app/ai_cache.py) and u
 """
 
 import json
+import logging
 import os
 from datetime import datetime, timezone
 
 from sqlalchemy import func
 
 from app.ai_cache import answer_key, save_answer, saved_answer
+from app.ai_checks import invented_facts, missing_data_note
 from app.database import SessionLocal
 from app.models import AIUsage, Competition, PlayerStatistics
 from app.plain_language import METRIC_LABELS
+from app.private_ai import PrivateAI, PrivateAIError, is_set as private_ai_is_set, make_private_client, message_text
 from app.report import get_scout_report
 from app.scouting import ROLES, SCOUTING_MINIMUM_MINUTES, find_candidates
 from app.similarity import find_similar_players
@@ -51,9 +56,12 @@ class AssistantError(Exception):
 
 
 def ai_provider():
-    """Which AI service the assistant uses: "gemini", "claude", or None when it is off."""
+    """Which AI the assistant uses: "private", "gemini", "claude", or None when it is off."""
     if os.getenv("AI_ASSISTANT", "on").lower() == "off":
         return None
+    if private_ai_is_set():
+        # Half set up means off, never a quiet switch to an outside service
+        return "private" if os.getenv("PRIVATE_AI_MODEL") else None
     if os.getenv("GEMINI_API_KEY") and os.getenv("GEMINI_MODEL"):
         return "gemini"
     if os.getenv("ANTHROPIC_API_KEY"):
@@ -62,7 +70,7 @@ def ai_provider():
 
 
 def model_name():
-    return os.getenv("GEMINI_MODEL") if ai_provider() == "gemini" else AI_MODEL
+    return {"private": os.getenv("PRIVATE_AI_MODEL"), "gemini": os.getenv("GEMINI_MODEL")}.get(ai_provider(), AI_MODEL)
 
 
 def assistant_enabled():
@@ -70,8 +78,10 @@ def assistant_enabled():
 
 
 def make_client():
-    """The Gemini or Anthropic client, or None when the assistant is off."""
+    """The client for our own model, Gemini or Claude, or None when the assistant is off."""
     provider = ai_provider()
+    if provider == "private":
+        return make_private_client()
     if provider == "gemini":
         from google import genai
 
@@ -442,7 +452,10 @@ def chat(messages, client, page=None, shortlist=None, session_factory=SessionLoc
         check_daily_limit(session)
 
     runner = ToolRunner(session_factory, competitions)
-    talk = claude_chat if hasattr(client, "beta") else gemini_chat
+    if isinstance(client, PrivateAI):
+        talk = private_chat
+    else:
+        talk = claude_chat if hasattr(client, "beta") else gemini_chat
     result = talk(client, system, history, runner, session_factory)
     if use_saved and runner.finished:
         save_answer(session_factory, key, "chat", result)
@@ -504,9 +517,39 @@ def gemini_tools():
 
 
 def tool_arguments(name, arguments):
-    """Every argument the tool takes, with None for the ones Gemini left out."""
-    properties = next(item["input_schema"]["properties"] for item in TOOLS if item["name"] == name)
-    return {key: arguments.get(key) for key in properties}
+    """Every argument the tool takes, checked, with None for the ones the model left out.
+
+    Claude's strict tools can't break the schema. Other models sometimes do, so a wrong value
+    becomes a ValueError the model can read and correct.
+    """
+    tool_schema = next((item["input_schema"] for item in TOOLS if item["name"] == name), None)
+    if tool_schema is None:
+        raise ValueError(f"Unknown tool {name}.")
+    if not isinstance(arguments, dict):
+        raise ValueError("Send the arguments as a JSON object.")
+    return {key: checked_value(key, arguments.get(key), field) for key, field in tool_schema["properties"].items()}
+
+
+def checked_value(key, value, field):
+    optional = "anyOf" in field
+    if optional:
+        field = next(option for option in field["anyOf"] if option.get("type") != "null")
+    if value is None or (isinstance(value, str) and value.strip().lower() in ("", "null", "none")):
+        if optional:
+            return None
+        raise ValueError(f"{key} is missing.")
+    if field["type"] == "integer":
+        try:
+            return int(float(value))
+        except (TypeError, ValueError, OverflowError):
+            raise ValueError(f"{key} must be a whole number.")
+    if field["type"] == "boolean":
+        return value if isinstance(value, bool) else str(value).strip().lower() == "true"
+    if not isinstance(value, str):
+        raise ValueError(f"{key} must be text.")
+    if "enum" in field and value not in field["enum"]:
+        raise ValueError(f"{key} can't be {value!r}. Use one of: {', '.join(field['enum'])}.")
+    return value
 
 
 def gemini_chat(client, system, history, runner, session_factory):
@@ -542,8 +585,6 @@ def gemini_chat(client, system, history, runner, session_factory):
         results = []
         for call in calls:
             try:
-                if not any(item["name"] == call.name for item in TOOLS):
-                    raise ValueError(f"Unknown tool {call.name}.")
                 output = {"result": runner.run(call.name, tool_arguments(call.name, dict(call.args or {})))}
             except ValueError as error:
                 output = {"error": str(error)}
@@ -551,5 +592,84 @@ def gemini_chat(client, system, history, runner, session_factory):
                 id=call.id, name=call.name, response=json.loads(json.dumps(output, ensure_ascii=False, default=str)),
             )))
         contents.append(types.Content(role="user", parts=results))
+
+    return give_up("That took more steps than I can do at once. Could you ask in a simpler way?", runner)
+
+
+# ---------- Our own model ----------
+
+# Small models fill gaps from memory: one gave strikers made-up ages when asked for "under 23"
+PRIVATE_RULES = """
+
+Strict rules:
+- You only know what the tools returned in this conversation. Never state a player's age, height, preferred foot, price, wage, contract or injuries, even if you think you remember them.
+- If the scout asks for one of those, start your answer with "Our data doesn't have" and name it, then give the best match on what the data does have.
+- Set a filter only when the scout asked for it. If they didn't name a league, leave the league empty.
+- No tables. Name at most four players."""
+
+
+NOT_BACKED = "I couldn't back up my answer with our data, so I've left it out. Any players shown on the page do come from our data. Could you ask it another way?"
+
+
+def private_tools():
+    """The tools in the shape model servers such as Ollama and vLLM accept."""
+    return [
+        {"type": "function", "function": {
+            "name": item["name"], "description": item["description"],
+            "parameters": gemini_parameters(item["input_schema"]),
+        }}
+        for item in TOOLS
+    ]
+
+
+def ask_private(client, messages, session_factory, tools=None, kind="assistant"):
+    """One call to our own model: its message, logged like any other AI call."""
+    try:
+        message, tokens_in, tokens_out = client.complete(messages, tools=tools)
+    except PrivateAIError:
+        raise AssistantError("The assistant's own server isn't answering right now. The rest of the app still works.", 503)
+    record_usage(session_factory, None, model=client.model, input_tokens=tokens_in, output_tokens=tokens_out, kind=kind)
+    return message
+
+
+def private_chat(client, system, history, runner, session_factory):
+    messages = [{"role": "system", "content": system + PRIVATE_RULES}, *history]
+    tools = private_tools()
+    question = history[-1]["content"]
+    sources = [turn["content"] for turn in messages]  # everything the answer may draw on
+    corrected = False
+
+    for _ in range(MAX_MODEL_CALLS):
+        message = ask_private(client, messages, session_factory, tools=tools)
+        calls = message.get("tool_calls") or []
+        if not calls:
+            text = message_text(message)
+            if not text:
+                return give_up("I couldn't work that out. Could you ask it another way?", runner)
+            invented = invented_facts(text, "\n".join(sources), question)
+            if not invented:
+                return answer(missing_data_note(question, text) + text, runner)
+            logging.getLogger(__name__).warning("Private AI answer not backed by our data: %s", ", ".join(invented))
+            if corrected:
+                return give_up(NOT_BACKED, runner)
+            corrected = True
+            messages += [{"role": "assistant", "content": text}, {"role": "user", "content": (
+                f"These are not in the tool results: {', '.join(invented)}. Use the tools if you haven't yet, "
+                "then write the answer again using only what they return."
+            )}]
+            continue
+
+        messages.append({"role": "assistant", "content": message.get("content") or "", "tool_calls": calls})
+        for call in calls:
+            name = call["function"]["name"]
+            try:
+                arguments = call["function"].get("arguments") or "{}"
+                # Broken JSON raises a ValueError too, so the model gets to try again
+                arguments = json.loads(arguments) if isinstance(arguments, str) else arguments
+                output = runner.run(name, tool_arguments(name, arguments))
+            except ValueError as error:
+                output = {"error": str(error)}
+            sources.append(json.dumps(output, ensure_ascii=False, default=str))
+            messages.append({"role": "tool", "tool_call_id": call.get("id") or name, "content": sources[-1]})
 
     return give_up("That took more steps than I can do at once. Could you ask in a simpler way?", runner)
