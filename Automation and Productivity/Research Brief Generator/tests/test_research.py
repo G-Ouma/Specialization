@@ -3,8 +3,8 @@ from datetime import timedelta
 import pytest
 
 from app import ai, research, storage
-from app.config import DEPTHS, BriefError
-from app.research import Plan, Search, page_key, pick_sources, plan_searches, run_search, site_kind, sources_text, tidy_date
+from app.config import BriefError
+from app.research import Page, Plan, Search, Vetting, clean_title, page_key, pick_sources, plan_searches, run_search, site_kind, sources_text, tidy_date, vet_sources
 
 
 def result(url, score=0.8, content="Some text", title="Page", published=""):
@@ -16,7 +16,7 @@ def test_every_question_gets_a_source_before_any_gets_two():
         {"question": "a", "results": [result(f"https://a{n}.com/x", 0.9) for n in range(6)]},
         {"question": "b", "results": [result("https://b.com/x", 0.5)]},
     ]
-    sources = pick_sources(rounds, DEPTHS["quick"], [])
+    sources = pick_sources(rounds, 6, [])
     assert [source["site"] for source in sources[:3]] == ["a0.com", "b.com", "a1.com"]
     assert [source["id"] for source in sources] == [1, 2, 3, 4, 5, 6]
 
@@ -26,26 +26,26 @@ def test_the_same_page_from_two_searches_is_one_source_with_both_passages():
         {"question": "a", "results": [result("https://www.site.com/page/?utm_source=x", content="First")]},
         {"question": "b", "results": [result("http://site.com/page#part", content="Second")]},
     ]
-    sources = pick_sources(rounds, DEPTHS["quick"], [])
+    sources = pick_sources(rounds, 6, [])
     assert len(sources) == 1
     assert sources[0]["text"] == "First\nSecond"
 
 
 def test_one_website_gives_at_most_two_sources_unless_the_user_chose_it():
     rounds = [{"question": "a", "results": [result(f"https://one.com/{n}") for n in range(5)]}]
-    assert len(pick_sources(rounds, DEPTHS["quick"], [])) == 2
-    assert len(pick_sources(rounds, DEPTHS["quick"], ["one.com"])) == 5
+    assert len(pick_sources(rounds, 6, [])) == 2
+    assert len(pick_sources(rounds, 6, ["one.com"])) == 5
 
 
 def test_weak_and_unusable_results_are_left_out():
     rounds = [{"question": "a", "results": [
         result("https://good.com"), result("https://weak.com", 0.1), result("javascript:alert(1)"), result("https://empty.com", content=" "),
     ]}]
-    assert [source["site"] for source in pick_sources(rounds, DEPTHS["quick"], [])] == ["good.com"]
+    assert [source["site"] for source in pick_sources(rounds, 6, [])] == ["good.com"]
 
 
 def test_weak_results_are_kept_when_there_is_nothing_better():
-    assert pick_sources([{"question": "a", "results": [result("https://weak.com", 0.1)]}], DEPTHS["quick"], [])
+    assert pick_sources([{"question": "a", "results": [result("https://weak.com", 0.1)]}], 6, [])
 
 
 @pytest.mark.parametrize("url, kind", [
@@ -104,3 +104,41 @@ def test_the_plan_drops_repeats_and_falls_back_to_the_topic(monkeypatch):
     assert [search.query for search in plan_searches("topic", "", 4, "today")] == ["Solar Kenya"]
     monkeypatch.setattr(ai, "ask", lambda *args: Plan(searches=[]))
     assert [search.query for search in plan_searches("topic", "", 4, "today")] == ["topic"]
+
+
+def weak(*ids):
+    return Vetting(pages=[
+        Page(id=number, purpose="A betting site.", belongs=number not in ids) for number in range(1, 7)
+    ])
+
+
+def candidates(count):
+    return pick_sources([{"question": "a", "results": [result(f"https://s{n}.com") for n in range(count)]}], count, [])
+
+
+def test_unreliable_pages_are_replaced_by_the_next_best(monkeypatch):
+    monkeypatch.setattr(ai, "ask", lambda *args: weak(2))
+    kept, left_out = vet_sources(candidates(6), "topic", 4)
+    assert [source["site"] for source in kept] == ["s0.com", "s2.com", "s3.com", "s4.com"]
+    assert [source["id"] for source in kept] == [1, 2, 3, 4]
+    assert [(source["site"], source["doubt"]) for source in left_out] == [("s1.com", "A betting site")]
+
+
+def test_doubtful_pages_stay_with_a_warning_when_there_is_little_else(monkeypatch):
+    monkeypatch.setattr(ai, "ask", lambda *args: weak(1, 2, 3))
+    kept, left_out = vet_sources(candidates(4), "topic", 6)
+    assert [source.get("doubt") for source in kept] == [None, "A betting site", "A betting site"]
+    assert len(left_out) == 1
+
+
+def test_a_failed_vetting_keeps_the_best_pages(monkeypatch):
+    def fail(*args):
+        raise BriefError("busy")
+
+    monkeypatch.setattr(ai, "ask", fail)
+    kept, left_out = vet_sources(candidates(6), "topic", 4)
+    assert len(kept) == 4 and left_out == []
+
+
+def test_titles_lose_their_cut_off_dots():
+    assert clean_title("ROLE OF AI  IN TALENT ...") == "ROLE OF AI IN TALENT"

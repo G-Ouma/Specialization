@@ -75,6 +75,17 @@ def test_a_figure_from_a_different_source_is_a_problem(sources):
     assert not check_text("Income rose 45.2% [2].", sources, needs_source=True)
 
 
+@pytest.mark.parametrize("sentence, problem", [
+    ("Income is projected to rise 45.2% [2].", True),
+    ("Fact.MR projects that income will rise 45.2% [2].", False),
+    ("Income is expected to rise 45.2%, according to one study [2].", False),
+    ("Income is expected to rise [2].", False),
+    ("Income rose 45.2% [2].", False),
+])
+def test_forecasts_must_say_who_made_them(sources, sentence, problem):
+    assert bool(check_text(sentence, sources, needs_source=True)) == problem
+
+
 def test_judgement_needs_no_source_but_its_figures_are_still_checked(sources):
     assert not check_text("This looks promising.", sources, needs_source=False)
     assert check_text("This could reach 99,000 homes.", sources, needs_source=False)

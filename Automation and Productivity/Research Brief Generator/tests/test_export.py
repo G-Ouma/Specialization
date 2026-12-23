@@ -51,6 +51,20 @@ def test_sentences_that_failed_the_check_are_in_every_format(brief):
     assert "1 sentence still needs your own check." in check_summary(brief["checks"])
 
 
+def test_a_finding_keeps_its_last_line_on_the_same_page(brief):
+    finding = {"heading": "A finding", "text": "Some evidence that runs over a few lines of the page [1]. " * 5, "sites": 1}
+    for count in range(3, 12):
+        brief["findings"] = [finding] * count
+        for page in PdfReader(BytesIO(build_pdf(brief))).pages[1:]:
+            lines = page.extract_text().splitlines()
+            assert not any(line.startswith("Draws on") for line in lines[:3])
+
+
+def test_pages_left_out_are_named(brief):
+    brief["checks"]["left_out"] = [{"site": "casino.com", "title": "T", "url": "https://casino.com", "reason": "A betting site"}]
+    assert "Left out as unreliable: casino.com." in check_summary(brief["checks"])
+
+
 def test_file_names_are_safe(brief):
     assert file_name(brief, "pdf") == "mini-grids-in-kenya-2026-12-23.pdf"
     assert file_name({**brief, "topic": "../../¿?"}, "pdf") == "research-brief-2026-12-23.pdf"

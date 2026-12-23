@@ -137,7 +137,7 @@ function withClosestPassage(text, claim) {
 }
 
 function details(source) {
-    return [source.site, source.kind, source.published ? `Published ${longDate(source.published)}` : "No date found"].filter(Boolean).join(" · ");
+    return [source.site, source.kind, source.published ? `Published ${longDate(source.published)}` : "No date found", source.doubt && `Weak source: ${source.doubt}`].filter(Boolean).join(" · ");
 }
 
 function drawSources(article, heading, sources) {
