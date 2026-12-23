@@ -11,7 +11,7 @@ from urllib.parse import parse_qsl, unquote, urlencode, urlsplit
 from pydantic import BaseModel, Field
 
 from app import ai, storage
-from app.config import BriefError
+from app.config import BriefError, settings_place
 
 RESULTS_PER_SEARCH = 10
 MIN_SCORE = 0.3       # Tavily's relevance score, 0 to 1
@@ -126,7 +126,7 @@ def call_tavily(settings: dict) -> dict:
         try:
             return client.search(**settings)
         except (tavily.InvalidAPIKeyError, tavily.errors.ForbiddenError) as error:
-            raise BriefError("Tavily refused the API key. Check TAVILY_API_KEY in the .env file.") from error
+            raise BriefError(f"Tavily refused the API key. Check TAVILY_API_KEY {settings_place()}.") from error
         except tavily.UsageLimitExceededError as error:
             raise BriefError("The Tavily search limit is reached. Wait for it to reset, or check the plan on your key.") from error
         except tavily.BadRequestError as error:

@@ -14,6 +14,8 @@ def safe_setup(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "DATA_DIR", tmp_path / "data")
     for key in config.REQUIRED_KEYS:
         monkeypatch.setenv(key, "test")
+    for name in ("RENDER", "APP_PASSWORD", "BRIEFS_DATABASE_URL"):
+        monkeypatch.delenv(name, raising=False)
 
 
 @pytest.fixture

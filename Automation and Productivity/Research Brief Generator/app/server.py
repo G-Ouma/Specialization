@@ -1,4 +1,4 @@
-"""The web page's API. It is made to run on your own computer: there are no accounts, and every brief uses your keys."""
+"""The web page's API. Every brief spends the owner's API credits, so online it sits behind a password (see access.py)."""
 import logging
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
@@ -10,14 +10,14 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, field_validator
 
-from app import storage, writer
-from app.config import DEPTHS, BriefError, missing_keys, require_keys
+from app import access, storage, writer
+from app.config import DEPTHS, BriefError, missing_keys_message, require_keys
 from app.export import FORMATS
 from app.outline import check_summary, file_name, support
 from app.pipeline import STEPS, Options, clean_sites, create_brief
 
 WEB_DIR = Path(__file__).parent / "web"
-UNEXPECTED = "Something unexpected went wrong. The details are in the window where the app is running."
+UNEXPECTED = "Something unexpected went wrong. The details are in the app's log."
 
 log = logging.getLogger("research_brief")
 workers = ThreadPoolExecutor(max_workers=2)
@@ -29,7 +29,17 @@ async def lifespan(app: FastAPI):
     yield
 
 
-app = FastAPI(title="Research Brief Generator", lifespan=lifespan)
+app = FastAPI(title="Research Brief Generator", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+
+
+@app.middleware("http")
+async def check_session(request: Request, call_next):
+    """Everything under /api needs a session when there's a password, apart from signing in itself."""
+    path = request.url.path
+    if path.startswith("/api/") and path != "/api/session" and access.needs_password():
+        if not access.valid_session(request.cookies.get(access.COOKIE)):
+            return JSONResponse({"detail": "Sign in to continue."}, status_code=401)
+    return await call_next(request)
 
 
 class BriefRequest(BaseModel):
@@ -49,6 +59,10 @@ class BriefRequest(BaseModel):
     @classmethod
     def site_names(cls, value: list[str]) -> list[str]:
         return clean_sites(value)
+
+
+class SignIn(BaseModel):
+    password: str = Field(max_length=200)
 
 
 class QuestionRequest(BaseModel):
@@ -85,10 +99,37 @@ def ready_brief(brief_id: int) -> dict:
     return saved["brief"]
 
 
+@app.get("/api/session")
+def session(request: Request):
+    needed = access.needs_password()
+    return {
+        "needs_password": needed, "problem": access.setup_problem(),
+        "signed_in": not needed or access.valid_session(request.cookies.get(access.COOKIE)),
+    }
+
+
+@app.post("/api/session", status_code=204)
+def sign_in(request: SignIn, response: Response):
+    if access.setup_problem():
+        raise HTTPException(503, access.setup_problem())
+    if access.too_many_tries():
+        raise HTTPException(429, "Too many wrong passwords. Wait a minute and try again.")
+    if not access.right_password(request.password):
+        raise HTTPException(401, "That password isn't right.")
+    response.set_cookie(
+        access.COOKIE, access.new_session(), max_age=access.SESSION_SECONDS, httponly=True, samesite="lax", secure=access.is_online(),
+    )
+
+
+@app.delete("/api/session", status_code=204)
+def sign_out(response: Response):
+    response.delete_cookie(access.COOKIE)
+
+
 @app.get("/api/setup")
 def setup():
     return {
-        "missing_keys": missing_keys(),
+        "problem": missing_keys_message(),
         "steps": [{"id": key, "name": name} for key, name in STEPS.items()],
         "depths": [{"id": key, "name": depth.name, "sources": depth.sources, "credits": depth.credits} for key, depth in DEPTHS.items()],
     }

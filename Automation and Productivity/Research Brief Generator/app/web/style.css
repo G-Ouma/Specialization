@@ -54,6 +54,7 @@ main:focus { outline: none; }
 .library li a { display: block; padding: 8px 10px; border-radius: 6px; color: var(--side-text); text-decoration: none; line-height: 1.35; overflow-wrap: anywhere; }
 .library li a:hover, .library li a[aria-current] { background: var(--side-active); }
 .library small { display: block; margin-top: 2px; font-size: 13.5px; color: var(--side-muted); }
+.sign-out { margin-top: 20px; padding: 8px 10px; border: 0; background: none; color: var(--side-text); text-decoration: underline; cursor: pointer; }
 .library p { margin-top: 20px; color: var(--side-muted); }
 
 main { padding: 56px 40px 96px; }
@@ -64,7 +65,7 @@ h1 { font: 700 34px/1.2 var(--serif); text-wrap: balance; }
 .lead { margin: 10px 0 28px; font-size: 18px; color: var(--muted); }
 label, legend { display: block; margin: 20px 0 6px; padding: 0; font-weight: 700; }
 .hint { font-weight: 400; color: var(--muted); }
-textarea, input:not([type]), select { width: 100%; padding: 10px 12px; border: 1px solid var(--field); border-radius: 6px; background: var(--page); }
+textarea, input:not([type]), input[type="password"], select { width: 100%; padding: 10px 12px; border: 1px solid var(--field); border-radius: 6px; background: var(--page); }
 textarea { resize: vertical; }
 ::placeholder { color: var(--muted); opacity: 1; }
 #topic { font: 20px/1.4 var(--serif); }

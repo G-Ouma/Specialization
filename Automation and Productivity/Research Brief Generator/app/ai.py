@@ -5,7 +5,7 @@ from typing import TypeVar
 
 from pydantic import BaseModel, ValidationError
 
-from app.config import BriefError
+from app.config import BriefError, settings_place
 
 Answer = TypeVar("Answer", bound=BaseModel)
 
@@ -67,9 +67,9 @@ def explain(error) -> str:
     if error.code == 429:
         return "Gemini's usage limit is reached. Wait a minute and try again, or check the quota on your key."
     if error.code in (401, 403) or "API key" in message:
-        return "Gemini refused the API key. Check GEMINI_API_KEY in the .env file."
+        return f"Gemini refused the API key. Check GEMINI_API_KEY {settings_place()}."
     if error.code == 404:
-        return f"Gemini doesn't know the model {os.getenv('GEMINI_MODEL')!r}. Check GEMINI_MODEL in the .env file."
+        return f"Gemini doesn't know the model {os.getenv('GEMINI_MODEL')!r}. Check GEMINI_MODEL {settings_place()}."
     if error.code and error.code >= 500:
         return "Gemini is busy or down right now. Try again in a few minutes."
     return f"Gemini couldn't handle the request ({error.code}). {message}".strip()

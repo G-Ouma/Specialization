@@ -23,13 +23,14 @@ The screenshots are a test run written by a small AI model instead of Gemini, us
 5. **Correct**: sentences that fail are rewritten or removed, then checked again. Anything that still fails is marked in the brief under "Check these yourself".
 6. **Save** (`app/pdf.py`, `app/word.py`, `app/markdown.py`): the three formats share one outline, so they always match.
 
-Briefs and searches are kept in a small SQLite file in `data/`. Searches are reused for a week, so running a topic again doesn't pay for them twice.
+Briefs and searches are kept in a small SQLite file in `data/`, or in PostgreSQL when it runs online. Searches are reused for a week, so running a topic again doesn't pay for them twice.
 
 ## What it shows
 
 - Not trusting AI output: code checks what code can check, and the reader sees what couldn't be confirmed
 - Structured output from Gemini, validated with Pydantic, with retries and clear messages when a service fails
 - A FastAPI backend with background jobs and progress, and a plain JavaScript page that builds text safely, so words from a web page can't run as code
+- One password for the online version: signed sessions, a limit on guesses, and a site that stays locked if no password is set
 - PDF layout with ReportLab: contents page, bookmarks, linked citations and built-in fonts that can print names like Wanjikũ
 - Tests that need no API keys or internet, run in CI on every pull request
 
@@ -44,7 +45,7 @@ pip install -r requirements.txt
 python main.py --web
 ```
 
-The page opens at `http://127.0.0.1:8010`. It needs these in the root `.env`:
+The page opens at `http://127.0.0.1:8010`. After the first time, you can double-click `Open Research Briefs.bat` instead of using the terminal. It needs these in the root `.env`:
 
 ```env
 TAVILY_API_KEY=your_tavily_api_key
@@ -66,14 +67,32 @@ python main.py "Unemployment in Kenya" --site knbs.or.ke --site worldbank.org
 | Standard | 4 | 12 | 8 |
 | Deep | 6, then up to 3 more | 20 | 18 |
 
-To run the tests: `pip install pytest httpx pypdf`, then `pytest -v`.
+## Put it online
+
+`render.yaml` describes the service for [Render](https://render.com). You need an empty PostgreSQL database first, for example a free one from [Neon](https://neon.com), because Render's free servers lose their files when they restart.
+
+1. In Render, choose **New**, then **Blueprint**, and pick this repository.
+2. Set the Blueprint path to `Automation and Productivity/Research Brief Generator/render.yaml`.
+3. Fill in the values it asks for:
+
+| Setting | What to enter |
+|---|---|
+| `APP_PASSWORD` | The password for the site, at least 10 characters. Without it the site stays locked. |
+| `BRIEFS_DATABASE_URL` | The connection string of the empty database |
+| `TAVILY_API_KEY`, `GEMINI_API_KEY`, `GEMINI_MODEL` | The same values as in your `.env` |
+
+Anyone with the password can read, write and delete every brief, and each new brief uses your credits.
+
+## Tests
+
+To run the tests: `pip install pytest httpx pypdf`, then `pytest -v`. The PostgreSQL tests are skipped unless `TEST_BRIEFS_DATABASE_URL` points to an empty test database.
 
 ## Limits today
 
 - It reads the passages Tavily returns, not whole pages, so it can miss something further down a page.
 - The checks confirm that a brief matches its sources. They can't tell whether a source is right.
 - A figure worked out from two others, such as a total, is flagged even when the sum is correct.
-- It has no accounts and uses your own keys, so it's made to run on your computer, not on a public website.
+- There are no separate accounts: everyone who signs in online shares one password and one list of briefs.
 
 ## Improvements I'd make next
 

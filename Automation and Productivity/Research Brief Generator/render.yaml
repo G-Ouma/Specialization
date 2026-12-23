@@ -1,0 +1,24 @@
+# Render Blueprint for the online version. In Render: New > Blueprint, pick this repository, and set the Blueprint path to
+# "Automation and Productivity/Research Brief Generator/render.yaml". Render then asks for each value marked "sync: false".
+services:
+  - type: web
+    name: research-briefs
+    runtime: python
+    plan: free
+    rootDir: Automation and Productivity/Research Brief Generator
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.server:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      - key: APP_PASSWORD
+        sync: false
+      - key: BRIEFS_DATABASE_URL
+        sync: false
+      - key: TAVILY_API_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        sync: false

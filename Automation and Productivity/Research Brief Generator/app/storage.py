@@ -1,140 +1,164 @@
-"""Saved briefs and cached searches, in one small SQLite file."""
+"""Saved briefs and cached searches.
+
+On your own computer they live in one small SQLite file. Online they live in PostgreSQL, because the server's own disk
+is wiped whenever it restarts.
+"""
 import json
-import sqlite3
+import os
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 
+from sqlalchemy import Column, ForeignKey, Integer, MetaData, String, Table, Text, create_engine, delete, event, insert, select, update
+from sqlalchemy.exc import IntegrityError
+
 from app import config
 
-SCHEMA = """
-CREATE TABLE IF NOT EXISTS briefs (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    topic TEXT NOT NULL,
-    options TEXT NOT NULL,
-    status TEXT NOT NULL,
-    step TEXT NOT NULL DEFAULT '',
-    detail TEXT NOT NULL DEFAULT '',
-    error TEXT NOT NULL DEFAULT '',
-    brief TEXT,
-    created_at TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS questions (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    brief_id INTEGER NOT NULL REFERENCES briefs(id) ON DELETE CASCADE,
-    question TEXT NOT NULL,
-    answer TEXT NOT NULL,
-    created_at TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS searches (
-    key TEXT PRIMARY KEY,
-    results TEXT NOT NULL,
-    created_at TEXT NOT NULL
-);
-"""
+metadata = MetaData()
+briefs = Table(
+    "briefs", metadata,
+    Column("id", Integer, primary_key=True),
+    Column("topic", Text, nullable=False),
+    Column("options", Text, nullable=False),
+    Column("status", String(20), nullable=False),
+    Column("step", String(20), nullable=False, default=""),
+    Column("detail", Text, nullable=False, default=""),
+    Column("error", Text, nullable=False, default=""),
+    Column("brief", Text),
+    Column("created_at", String(40), nullable=False),
+    sqlite_autoincrement=True,
+)
+questions = Table(
+    "questions", metadata,
+    Column("id", Integer, primary_key=True),
+    Column("brief_id", Integer, ForeignKey("briefs.id", ondelete="CASCADE"), nullable=False),
+    Column("question", Text, nullable=False),
+    Column("answer", Text, nullable=False),
+    Column("created_at", String(40), nullable=False),
+    sqlite_autoincrement=True,
+)
+searches = Table(
+    "searches", metadata,
+    Column("key", String(64), primary_key=True),
+    Column("results", Text, nullable=False),
+    Column("created_at", String(40), nullable=False),
+)
+
+engines = {}
+
+
+def database_url() -> str:
+    """BRIEFS_DATABASE_URL when it's set, not DATABASE_URL: in this repository that one belongs to the scouting tool."""
+    url = (os.getenv("BRIEFS_DATABASE_URL") or "").strip()
+    if url:
+        return "postgresql+psycopg://" + url.split("://", 1)[-1]
+    config.DATA_DIR.mkdir(parents=True, exist_ok=True)
+    return f"sqlite:///{config.DATA_DIR / 'briefs.db'}"
+
+
+def get_engine():
+    url = database_url()
+    if url not in engines:
+        # pool_pre_ping: a hosted database drops idle connections, so check before using one
+        engine = create_engine(url, pool_pre_ping=True)
+        if engine.dialect.name == "sqlite":
+            event.listen(engine, "connect", lambda connection, record: connection.execute("PRAGMA foreign_keys = ON"))
+        metadata.create_all(engine)
+        engines[url] = engine
+    return engines[url]
+
+
+@contextmanager
+def connect():
+    """A connection that commits when the block ends and rolls back on an error."""
+    with get_engine().begin() as connection:
+        yield connection
 
 
 def now() -> datetime:
     return datetime.now(timezone.utc)
 
 
-@contextmanager
-def connect():
-    """A connection that commits when the block ends, rolls back on an error, and always closes."""
-    config.DATA_DIR.mkdir(parents=True, exist_ok=True)
-    connection = sqlite3.connect(config.DATA_DIR / "briefs.db", timeout=30)
-    try:
-        connection.row_factory = sqlite3.Row
-        connection.execute("PRAGMA foreign_keys = ON")
-        connection.executescript(SCHEMA)
-        with connection:
-            yield connection
-    finally:
-        connection.close()
-
-
 # ---------- Briefs ----------
 
 def add_brief(topic: str, options: dict) -> int:
     with connect() as db:
-        return db.execute(
-            "INSERT INTO briefs (topic, options, status, created_at) VALUES (?, ?, 'working', ?)",
-            (topic, json.dumps(options), now().isoformat()),
-        ).lastrowid
+        return db.execute(insert(briefs).values(
+            topic=topic, options=json.dumps(options), status="working", created_at=now().isoformat(),
+        )).inserted_primary_key[0]
+
+
+def change_brief(brief_id: int, **values) -> None:
+    with connect() as db:
+        db.execute(update(briefs).where(briefs.c.id == brief_id).values(**values))
 
 
 def set_progress(brief_id: int, step: str, detail: str) -> None:
-    with connect() as db:
-        db.execute("UPDATE briefs SET step = ?, detail = ? WHERE id = ?", (step, detail, brief_id))
+    change_brief(brief_id, step=step, detail=detail)
 
 
 def finish_brief(brief_id: int, brief: dict) -> None:
-    with connect() as db:
-        db.execute(
-            "UPDATE briefs SET status = 'ready', detail = '', brief = ? WHERE id = ?",
-            (json.dumps(brief, ensure_ascii=False), brief_id),
-        )
+    change_brief(brief_id, status="ready", detail="", error="", brief=json.dumps(brief, ensure_ascii=False))
 
 
 def fail_brief(brief_id: int, error: str) -> None:
-    with connect() as db:
-        db.execute("UPDATE briefs SET status = 'failed', error = ? WHERE id = ?", (error, brief_id))
+    change_brief(brief_id, status="failed", error=error)
 
 
 def fail_interrupted() -> None:
     """Briefs still marked as working when the app starts were cut off when it last closed."""
     with connect() as db:
-        db.execute(
-            "UPDATE briefs SET status = 'failed', error = ? WHERE status = 'working'",
-            ("The app closed before this brief was finished. Try again: the searches already done are saved.",),
-        )
+        db.execute(update(briefs).where(briefs.c.status == "working").values(
+            status="failed", error="The app closed before this brief was finished. Try again: the searches already done are saved.",
+        ))
 
 
 def get_brief(brief_id: int) -> dict | None:
     with connect() as db:
-        row = db.execute("SELECT * FROM briefs WHERE id = ?", (brief_id,)).fetchone()
+        row = db.execute(select(briefs).where(briefs.c.id == brief_id)).mappings().first()
         if row is None:
             return None
-        questions = db.execute("SELECT * FROM questions WHERE brief_id = ? ORDER BY id", (brief_id,)).fetchall()
+        asked = db.execute(select(questions).where(questions.c.brief_id == brief_id).order_by(questions.c.id)).mappings().all()
     return {
-        **dict(row),
+        **row,
         "options": json.loads(row["options"]),
         "brief": json.loads(row["brief"]) if row["brief"] else None,
-        "questions": [{"question": item["question"], **json.loads(item["answer"])} for item in questions],
+        "questions": [{"question": item["question"], **json.loads(item["answer"])} for item in asked],
     }
 
 
 def list_briefs() -> list[dict]:
     with connect() as db:
-        rows = db.execute("SELECT id, topic, status, created_at FROM briefs ORDER BY id DESC").fetchall()
-    return [dict(row) for row in rows]
+        rows = db.execute(select(briefs.c.id, briefs.c.topic, briefs.c.status, briefs.c.created_at).order_by(briefs.c.id.desc()))
+        return [dict(row) for row in rows.mappings()]
 
 
 def delete_brief(brief_id: int) -> bool:
     with connect() as db:
-        return db.execute("DELETE FROM briefs WHERE id = ?", (brief_id,)).rowcount > 0
+        return db.execute(delete(briefs).where(briefs.c.id == brief_id)).rowcount > 0
 
 
 def add_question(brief_id: int, question: str, answer: dict) -> None:
     with connect() as db:
-        db.execute(
-            "INSERT INTO questions (brief_id, question, answer, created_at) VALUES (?, ?, ?, ?)",
-            (brief_id, question, json.dumps(answer, ensure_ascii=False), now().isoformat()),
-        )
+        db.execute(insert(questions).values(
+            brief_id=brief_id, question=question, answer=json.dumps(answer, ensure_ascii=False), created_at=now().isoformat(),
+        ))
 
 
 # ---------- Search cache ----------
 
 def cached_search(key: str, max_age: timedelta) -> list | None:
     with connect() as db:
-        row = db.execute("SELECT results, created_at FROM searches WHERE key = ?", (key,)).fetchone()
+        row = db.execute(select(searches).where(searches.c.key == key)).mappings().first()
     if row is None or now() - datetime.fromisoformat(row["created_at"]) > max_age:
         return None
     return json.loads(row["results"])
 
 
 def save_search(key: str, results: list) -> None:
-    with connect() as db:
-        db.execute(
-            "INSERT OR REPLACE INTO searches (key, results, created_at) VALUES (?, ?, ?)",
-            (key, json.dumps(results, ensure_ascii=False), now().isoformat()),
-        )
+    values = {"results": json.dumps(results, ensure_ascii=False), "created_at": now().isoformat()}
+    try:
+        with connect() as db:
+            if db.execute(update(searches).where(searches.c.key == key).values(**values)).rowcount == 0:
+                db.execute(insert(searches).values(key=key, **values))
+    except IntegrityError:
+        pass  # another brief saved the same search at the same moment
