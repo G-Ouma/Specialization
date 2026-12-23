@@ -11,7 +11,7 @@ def answers(monkeypatch, draft, sources):
     """Scripted AI answers by shape, and a search that returns the three test sources."""
     scripted = {
         "Plan": research.Plan(searches=[research.Search(question="How many?", query="mini-grids kenya")]),
-        "Draft": Draft(**draft), "Review": Review(doubts=[]), "Fixes": Fixes(fixes=[]),
+        "Vetting": research.Vetting(pages=[]), "Draft": Draft(**draft), "Review": Review(doubts=[]), "Fixes": Fixes(fixes=[]),
     }
     asked = []
 
@@ -34,7 +34,7 @@ def test_a_clean_draft_needs_no_correction(answers):
     steps = []
     brief = create_brief("  Mini-grids   in Kenya ", Options(), lambda step, detail: steps.append(step))
     assert brief["topic"] == "Mini-grids in Kenya"
-    assert brief["checks"] == {"claims": 4, "corrected": 0, "reviewed": True, "left": []}
+    assert brief["checks"] == {"claims": 4, "corrected": 0, "reviewed": True, "left": [], "left_out": []}
     assert brief["findings"][0]["sites"] == 2
     assert [source["cited"] for source in brief["sources"]] == [True, True, False]
     assert list(dict.fromkeys(steps)) == ["plan", "search", "write", "check"]
@@ -93,6 +93,14 @@ def test_the_reviewers_source_numbers_follow_the_new_order(answers, draft):
     answers["Draft"] = Draft(**{**draft, "summary": "Kenyan income rose 45.2% [2]."})
     answers["Review"] = Review(doubts=[Doubt(claim=1, wrong_words="Kenyan income", reason="Source 2 says median income.")])
     assert create_brief("Mini-grids")["checks"]["left"][0]["problem"].endswith("Source 1 says median income.")
+
+
+def test_only_sites_the_user_did_not_name_are_judged(answers):
+    create_brief("Mini-grids")
+    assert "Vetting" in answers["asked"]
+    answers["asked"].clear()
+    create_brief("Mini-grids", Options(sites=["energy.go.ke"]))
+    assert "Vetting" not in answers["asked"]
 
 
 def test_a_deep_brief_searches_again_for_what_was_missed(answers):

@@ -32,6 +32,10 @@ def check_summary(checks: dict) -> str:
     text += f", and {checks['corrected']} corrected or removed." if checks["corrected"] else "."
     if left:
         text += f" {left} {'sentence' if left == 1 else 'sentences'} still {'needs' if left == 1 else 'need'} your own check."
+    left_out = checks.get("left_out", [])  # briefs saved by older versions don't have it
+    if left_out:
+        sites = ", ".join(dict.fromkeys(page["site"] for page in left_out))
+        text += f" Left out as unreliable: {sites}."
     if not checks["reviewed"]:
         text += " Only figures, quotations and source numbers were checked, because the AI review of meaning didn't run."
     return text
@@ -64,6 +68,8 @@ def source_details(source: dict, retrieved: str) -> str:
     details = [source["site"], source["kind"]]
     details.append(f"Published {long_date(source['published'])}" if source["published"] else "No date found")
     details.append(f"Read {long_date(retrieved)}")
+    if source.get("doubt"):
+        details.append(f"Weak source: {source['doubt']}")
     return " · ".join(detail for detail in details if detail)
 
 

@@ -47,6 +47,7 @@ STYLES = {item.name: item for item in (
     style("Heading1", "Sans-Bold", 16, 20, textColor=ACCENT, spaceBefore=16, spaceAfter=6, keepWithNext=1),
     style("Heading2", "Serif-Bold", 12, 16, spaceBefore=8, spaceAfter=2, keepWithNext=1),
     style("Body", "Serif", 10.8, 16, spaceAfter=7),
+    style("LastBody", "Serif", 10.8, 16, spaceAfter=7, keepWithNext=1),  # stays with the line under it
     style("Point", "Serif", 10.8, 16, leftIndent=13, bulletIndent=2, spaceAfter=5),
     style("Support", "Sans", 9, 12, textColor=MUTED, spaceAfter=8),
     style("Flag", "Sans-Bold", 9.5, 13, textColor=WARN, spaceBefore=4, keepWithNext=1),
@@ -125,7 +126,9 @@ def block_flowables(block: tuple, known: set[int]) -> list:
         return [Paragraph(f"{escape(problem)} ({escape(section)})", STYLES["Flag"]), Paragraph(with_links(sentence, known), STYLES["Body"])]
     heading, text, support = parts
     pieces = [Paragraph(escape(heading), STYLES["Heading2"])]
-    pieces += [Paragraph(with_links(part, known), STYLES["Body"]) for part in text.split("\n\n")]
+    *earlier, last = text.split("\n\n")
+    pieces += [Paragraph(with_links(part, known), STYLES["Body"]) for part in earlier]
+    pieces.append(Paragraph(with_links(last, known), STYLES["LastBody"]))
     return pieces + [Paragraph(support, STYLES["Support"])]
 
 

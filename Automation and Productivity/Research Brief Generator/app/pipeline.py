@@ -42,6 +42,7 @@ def create_brief(topic: str, options: Options = Options(), progress: Progress = 
         raise BriefError("Enter a topic to research.")
     require_keys()
     depth, today = DEPTHS[options.depth], date.today()
+    candidates = depth.sources * 3 // 2  # more than needed, because some will be left out
     today_text = f"{today.day} {today:%B %Y}"
 
     progress("plan", "Breaking the topic into questions")
@@ -49,7 +50,7 @@ def create_brief(topic: str, options: Options = Options(), progress: Progress = 
 
     progress("search", f"Running {count(len(searches), 'search', 'searches')}")
     rounds = research.run_searches(searches, options.period, options.sites, options.refresh)
-    sources = research.pick_sources(rounds, depth, options.sites)
+    sources = research.pick_sources(rounds, candidates, options.sites)
 
     if depth.extra_searches and sources:
         progress("search", "Looking for what the first searches missed")
@@ -57,10 +58,16 @@ def create_brief(topic: str, options: Options = Options(), progress: Progress = 
         if extra:
             searches += extra
             rounds += research.run_searches(extra, options.period, options.sites, options.refresh)
-            sources = research.pick_sources(rounds, depth, options.sites)
+            sources = research.pick_sources(rounds, candidates, options.sites)
 
     if not sources:
         raise BriefError(nothing_found(options))
+
+    left_out = []
+    if not options.sites:  # sites the user named are trusted
+        progress("search", f"Judging {count(len(sources), 'page')} for reliability")
+        sources, left_out = research.vet_sources(sources, topic, depth.sources)
+    sources = sources[:depth.sources]
 
     progress("write", f"Reading {count(len(sources), 'source')} from {count(len({item['site'] for item in sources}), 'website')}")
     draft = writer.write_draft(topic, options.notes, options.depth, sources, today_text)
@@ -70,6 +77,7 @@ def create_brief(topic: str, options: Options = Options(), progress: Progress = 
     if not draft["findings"]:
         raise BriefError("The sources didn't support any findings on this topic. Try a broader topic or a deeper search.")
 
+    checks["left_out"] = [{"site": source["site"], "title": source["title"], "url": source["url"], "reason": source["doubt"]} for source in left_out]
     order_sources(draft, sources, checks["left"])
     for finding in draft["findings"]:
         finding["sites"] = len({source["site"] for source in sources if source["id"] in cited_ids(finding["text"])})

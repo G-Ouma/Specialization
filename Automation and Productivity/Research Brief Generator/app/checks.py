@@ -28,6 +28,10 @@ WORD_NUMBER = re.compile(rf"\b({'|'.join(WORDS)})\b(?:[\s-](thousand|million|bil
 HEDGE = re.compile(rf"\b(?:about|around|nearly|almost|roughly|approximately|over|more than|under|less than|some|close to)\s+(?:{CURRENCY})?$", re.I)
 QUOTE = re.compile(r"[“\"]([^”\"]+)[”\"]")
 
+# A forecast or estimate is somebody's opinion of the future, so the sentence has to say whose
+FORECAST = re.compile(r"\b(projected|forecast(?:ed)?|predicted|estimated|(?:is|are) expected to|will (?:reach|exceed|grow))\b", re.I)
+SAYS_WHO = re.compile(r"\b(according to|says?|said|estimates|projects|forecasts|predicts|expects|reports|puts|by [A-Z]\w+)\b")
+
 # A sentence about the evidence itself has nothing to cite
 ABOUT_EVIDENCE = re.compile(r"\b((?:the|these|our|other) sources|no sources?|evidence|this brief|not (?:stated|reported|available))\b", re.I)
 
@@ -115,6 +119,13 @@ def plain(text: str) -> str:
     return " ".join(re.sub(r"[^\w\s]", " ", text.lower()).split())
 
 
+def unnamed_forecast(sentence: str) -> bool:
+    """A forecast with a statistic in it that doesn't say who made it."""
+    if not FORECAST.search(sentence) or SAYS_WHO.search(sentence):
+        return False
+    return any(scale > 1 or match.group(4) for match, _, scale in numbers(CITATION.sub("", sentence)))
+
+
 def missing_quotes(sentence: str, text: str) -> list[str]:
     known = plain(text)
     return [quote for quote in QUOTE.findall(sentence) if len(quote.split()) >= 4 and plain(quote) not in known]
@@ -145,6 +156,8 @@ def check_text(text: str, sources: list[dict], needs_source: bool, topic: str = 
             quotes_missing = missing_quotes(sentence, text_to_check)
             if figures_missing:
                 problem = f"The figure {figures_missing[0]} isn't in {where}."
+            elif known and unnamed_forecast(sentence):
+                problem = "Doesn't say who made this forecast or estimate."
             elif quotes_missing:
                 problem = f"The quotation isn't in {where}, word for word."
 
