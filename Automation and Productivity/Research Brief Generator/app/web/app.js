@@ -3,11 +3,51 @@ import { api, element } from "./helpers.js";
 
 const main = document.getElementById("main");
 const library = document.getElementById("library");
+const signOut = document.getElementById("sign-out");
 const POLL_MS = 1500;
 
 let setup = null;
 let timer = null;
 let visit = 0; // goes up on every page change, so a slow reply can't draw over a newer page
+
+// ---------- Signing in ----------
+
+function drawSignIn(session) {
+    library.replaceChildren();
+    if (session.problem) {
+        main.replaceChildren(element("section", { class: "progress" }, element("h1", {}, "Not open yet"), element("p", { class: "lead" }, session.problem)));
+        return;
+    }
+    const input = element("input", { id: "password", type: "password", autocomplete: "current-password", required: "" });
+    const button = element("button", { class: "button primary", type: "submit" }, "Sign in");
+    const error = element("p", { class: "error", role: "alert", hidden: "" });
+    const form = element("form", { class: "request" },
+        element("h1", {}, "Sign in"),
+        element("p", { class: "lead" }, "Each brief uses the owner's search and AI credits, so this page needs a password."),
+        element("label", { for: "password" }, "Password"), input, error, button);
+    form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        button.disabled = true;
+        error.hidden = true;
+        try {
+            await api("/api/session", { password: input.value });
+            await draw();
+        } catch (problem) {
+            error.textContent = problem.message;
+            error.hidden = false;
+            button.disabled = false;
+            input.select();
+        }
+    });
+    main.replaceChildren(form);
+    input.focus();
+}
+
+signOut.addEventListener("click", async () => {
+    await api("/api/session", undefined, "DELETE");
+    setup = null;
+    draw();
+});
 
 // ---------- Saved briefs ----------
 
@@ -34,8 +74,8 @@ function drawForm(previous) {
     const error = form.querySelector("[data-error]");
     const button = form.querySelector("button");
 
-    if (setup.missing_keys.length) {
-        keys.textContent = `Before the first brief, add ${setup.missing_keys.join(", ")} to the .env file in the repository root and restart the app.`;
+    if (setup.problem) {
+        keys.textContent = setup.problem;
         keys.hidden = false;
     }
     form.querySelector("[data-depths]").append(...setup.depths.map((depth) => element("label", {},
@@ -125,6 +165,13 @@ async function draw() {
     closeEvidence();
 
     try {
+        const session = await api("/api/session");
+        if (thisVisit !== visit) return;
+        signOut.hidden = !(session.needs_password && session.signed_in);
+        if (!session.signed_in) {
+            drawSignIn(session);
+            return;
+        }
         setup ??= await api("/api/setup");
         await drawLibrary();
         const id = location.hash.match(/^#\/brief\/(\d+)$/)?.[1];

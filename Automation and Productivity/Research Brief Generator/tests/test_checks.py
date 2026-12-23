@@ -79,6 +79,7 @@ def test_a_figure_from_a_different_source_is_a_problem(sources):
     ("Income is projected to rise 45.2% [2].", True),
     ("Fact.MR projects that income will rise 45.2% [2].", False),
     ("Income is expected to rise 45.2%, according to one study [2].", False),
+    ("According to one study, income has an estimated rise of 45.2% [2].", False),
     ("Income is expected to rise [2].", False),
     ("Income rose 45.2% [2].", False),
 ])

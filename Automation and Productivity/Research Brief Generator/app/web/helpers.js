@@ -21,7 +21,7 @@ export async function api(path, body, method = body ? "POST" : "GET") {
     const reply = await response.json().catch(() => ({}));
     if (response.ok) return reply;
     const detail = Array.isArray(reply.detail) ? reply.detail[0].msg.replace(/^Value error, /, "") : reply.detail;
-    throw new Error(detail || "Something went wrong. The details are in the window where the app is running.");
+    throw new Error(detail || "Something went wrong. The details are in the app's log.");
 }
 
 export function longDate(value) {

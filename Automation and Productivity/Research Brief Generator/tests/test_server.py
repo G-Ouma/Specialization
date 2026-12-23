@@ -50,7 +50,7 @@ def test_bad_requests_are_refused(client, request_body):
 
 def test_missing_keys_are_reported(client, monkeypatch):
     monkeypatch.delenv("TAVILY_API_KEY")
-    assert client.get("/api/setup").json()["missing_keys"] == ["TAVILY_API_KEY"]
+    assert client.get("/api/setup").json()["problem"] == "Set TAVILY_API_KEY in the .env file in the repository root, then restart the app."
     reply = client.post("/api/briefs", json={"topic": "X"})
     assert reply.status_code == 503 and "TAVILY_API_KEY" in reply.json()["detail"]
 

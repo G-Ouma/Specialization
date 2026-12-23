@@ -30,7 +30,7 @@ QUOTE = re.compile(r"[“\"]([^”\"]+)[”\"]")
 
 # A forecast or estimate is somebody's opinion of the future, so the sentence has to say whose
 FORECAST = re.compile(r"\b(projected|forecast(?:ed)?|predicted|estimated|(?:is|are) expected to|will (?:reach|exceed|grow))\b", re.I)
-SAYS_WHO = re.compile(r"\b(according to|says?|said|estimates|projects|forecasts|predicts|expects|reports|puts|by [A-Z]\w+)\b")
+SAYS_WHO = re.compile(r"\b([Aa]ccording to|says?|said|estimates|projects|forecasts|predicts|expects|reports|puts|by [A-Z]\w+)\b")
 
 # A sentence about the evidence itself has nothing to cite
 ABOUT_EVIDENCE = re.compile(r"\b((?:the|these|our|other) sources|no sources?|evidence|this brief|not (?:stated|reported|available))\b", re.I)

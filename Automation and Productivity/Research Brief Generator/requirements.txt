@@ -6,3 +6,5 @@ reportlab
 python-docx
 fastapi
 uvicorn
+sqlalchemy
+psycopg[binary]

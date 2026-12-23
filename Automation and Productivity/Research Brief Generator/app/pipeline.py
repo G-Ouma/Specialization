@@ -42,7 +42,7 @@ def create_brief(topic: str, options: Options = Options(), progress: Progress = 
         raise BriefError("Enter a topic to research.")
     require_keys()
     depth, today = DEPTHS[options.depth], date.today()
-    candidates = depth.sources * 3 // 2  # more than needed, because some will be left out
+    candidates = depth.sources * 2  # more than needed, so the weaker half can be dropped
     today_text = f"{today.day} {today:%B %Y}"
 
     progress("plan", "Breaking the topic into questions")

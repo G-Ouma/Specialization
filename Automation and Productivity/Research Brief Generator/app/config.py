@@ -42,7 +42,16 @@ def missing_keys() -> list[str]:
     return [key for key in REQUIRED_KEYS if not (os.getenv(key) or "").strip()]
 
 
-def require_keys() -> None:
+def settings_place() -> str:
+    """Where the owner changes a key, for messages."""
+    return "in Render, under Environment" if os.getenv("RENDER") else "in the .env file in the repository root"
+
+
+def missing_keys_message() -> str:
     missing = missing_keys()
-    if missing:
-        raise BriefError(f"Add {', '.join(missing)} to the .env file in the repository root, then start again.")
+    return f"Set {', '.join(missing)} {settings_place()}, then restart the app." if missing else ""
+
+
+def require_keys() -> None:
+    if missing_keys():
+        raise BriefError(missing_keys_message())

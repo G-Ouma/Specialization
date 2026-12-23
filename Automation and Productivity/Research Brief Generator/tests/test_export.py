@@ -60,6 +60,14 @@ def test_a_finding_keeps_its_last_line_on_the_same_page(brief):
             assert not any(line.startswith("Draws on") for line in lines[:3])
 
 
+def test_headings_are_never_the_last_line_of_a_page(brief):
+    headings = {"Summary", "Background", "Findings", "What this means", "Recommendations", "What the sources don't answer", "Sources"}
+    for length in range(20, 90):
+        brief["implications"] = "Some words that fill the page. " * length
+        for page in PdfReader(BytesIO(build_pdf(brief))).pages[1:]:
+            assert page.extract_text().strip().splitlines()[-1].strip() not in headings
+
+
 def test_pages_left_out_are_named(brief):
     brief["checks"]["left_out"] = [{"site": "casino.com", "title": "T", "url": "https://casino.com", "reason": "A betting site"}]
     assert "Left out as unreliable: casino.com." in check_summary(brief["checks"])

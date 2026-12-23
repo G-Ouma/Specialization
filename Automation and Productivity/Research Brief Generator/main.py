@@ -5,6 +5,7 @@ python main.py "Solar mini-grids in Kenya" --depth deep --format pdf word
 python main.py --web                    opens the web page
 """
 import argparse
+import socket
 import sys
 import threading
 import webbrowser
@@ -34,6 +35,11 @@ def open_web_page() -> None:
     import uvicorn
 
     address = f"http://127.0.0.1:{PORT}"
+    with socket.socket() as probe:
+        if probe.connect_ex(("127.0.0.1", PORT)) == 0:
+            print(f"It's already running. Opening {address}.")
+            webbrowser.open(address)
+            return
     print(f"Opening {address}. Press Ctrl+C here to stop.")
     threading.Timer(1.5, webbrowser.open, [address]).start()
     uvicorn.run("app.server:app", host="127.0.0.1", port=PORT, log_level="warning")
