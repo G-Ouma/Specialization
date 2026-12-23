@@ -1,0 +1,57 @@
+from io import BytesIO
+
+from docx import Document
+from pypdf import PdfReader
+
+from app.export import FORMATS
+from app.markdown import build_markdown
+from app.outline import check_summary, file_name
+from app.pdf import build_pdf
+from app.word import build_word
+
+
+def test_pdf_has_contents_text_and_working_source_links(brief):
+    brief["findings"][0]["text"] += " Wanjikũ & Ngũgĩ <agree> costs are ≤ 5 [2]."
+    reader = PdfReader(BytesIO(build_pdf(brief)))
+    text = "\n".join(page.extract_text() for page in reader.pages)
+    for expected in ("Contents", "The programme is large", "Wanjikũ & Ngũgĩ <agree>", "Draws on 2 websites", "Also found, not cited"):
+        assert expected in text
+    links = [note.get_object().get("/A", {}).get("/URI") for page in reader.pages for note in page.get("/Annots") or []]
+    assert "https://example.org/study?a=1&b=(2)" in links
+    assert reader.metadata.title == "Mini-grids in Kenya"
+
+
+def test_a_very_long_brief_still_builds(brief):
+    brief["title"] = "A very long title about many things " * 6
+    brief["findings"] = [{"heading": f"Finding {n} " + "word " * 12, "text": "Long text [1]. " * 150, "sites": 1} for n in range(20)]
+    assert len(PdfReader(BytesIO(build_pdf(brief))).pages) > 10
+
+
+def test_word_has_the_sections_and_links(brief):
+    document = Document(BytesIO(build_word(brief)))
+    assert [p.text for p in document.paragraphs if p.style.name == "Heading 1"] == [
+        "Summary", "Background", "Findings", "What this means", "Recommendations", "What the sources don't answer", "Sources", "Also found, not cited",
+    ]
+    assert "https://energy.go.ke/report" in [rel.target_ref for rel in document.part.rels.values() if rel.is_external]
+
+
+def test_markdown_escapes_what_came_from_web_pages(brief):
+    brief["sources"][0]["title"] = "<img src=x> *Report*"
+    text = build_markdown(brief).decode()
+    assert "[\\<img src=x\\> \\*Report\\*](https://energy.go.ke/report)" in text
+    assert "https://example.org/study?a=1&b=%282%29" in text
+    assert "Kenya plans 113 mini-grids [1]." in text
+
+
+def test_sentences_that_failed_the_check_are_in_every_format(brief):
+    brief["checks"]["left"] = [{"section": "Summary", "sentence": "Kenya plans 113 mini-grids [1].", "problem": "The figure is odd."}]
+    assert "The figure is odd." in "".join(page.extract_text() for page in PdfReader(BytesIO(build_pdf(brief))).pages)
+    assert "The figure is odd. (Summary)" in [p.text for p in Document(BytesIO(build_word(brief))).paragraphs]
+    assert "The figure is odd." in build_markdown(brief).decode()
+    assert "1 sentence still needs your own check." in check_summary(brief["checks"])
+
+
+def test_file_names_are_safe(brief):
+    assert file_name(brief, "pdf") == "mini-grids-in-kenya-2026-12-23.pdf"
+    assert file_name({**brief, "topic": "../../¿?"}, "pdf") == "research-brief-2026-12-23.pdf"
+    assert set(FORMATS) == {"pdf", "word", "markdown"}

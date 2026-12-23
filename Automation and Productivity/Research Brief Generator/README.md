@@ -1,27 +1,37 @@
 # Research Brief Generator
 
-**Type a research topic, get a referenced PDF brief.**
+**Type a topic, get a brief you can check.**
 
-Preparing a research brief means searching, reading, summarising and then formatting it all into a document. This command-line tool does the first draft of that work: it searches the web with Tavily, has Gemini write a structured analysis from the sources, and lays it out as a clean A4 PDF with a cover page, clickable contents and references.
+Preparing a research brief means searching, reading, summarising and then formatting it all into a document. This tool does the first draft: it plans several searches, picks sources from different websites, has Gemini write the brief, then checks every citation, figure and quotation against the text of the sources before you see it.
 
-| Cover page | Inside |
+Read the brief in the browser with each source beside the text, ask it follow-up questions, or download it as a PDF, Word document or Markdown file.
+
+![A brief in the browser with a source open beside the text](screenshots/brief-page.png)
+
+| PDF cover and contents | Inside the PDF |
 |---|---|
-| ![Research brief cover page](screenshots/research-brief-cover.png) | ![Research brief executive summary](screenshots/research-brief-content.png) |
+| ![PDF cover page](screenshots/pdf-cover.png) | ![PDF findings page](screenshots/pdf-findings.png) |
+
+The screenshots are a test run written by a small AI model instead of Gemini, using notes taken from real web pages.
 
 ## How it works
 
-1. **Research** (`researcher.py`): an advanced Tavily search collects the top five sources for the topic.
-2. **Analyse** (`ai_summarizer.py`): Gemini writes seven sections: executive summary, background, key findings, analysis and implications, limitations and gaps, recommendations, and references. The prompt tells it not to invent facts, figures or sources, and to point out where the evidence conflicts or is thin.
-3. **Format** (`brief_generator.py`): ReportLab builds the PDF with a cover page, a clickable table of contents, page numbers, linked sources and a references section.
+1. **Plan** (`app/research.py`): Gemini breaks the topic into separate questions and writes a search for each one.
+2. **Search** (`app/research.py`): Tavily runs the searches at the same time. The code merges pages found twice, limits each website to two sources and takes the best page for each question in turn, so no question is skipped. A deep brief then searches again for what the first round missed.
+3. **Write** (`app/writer.py`): Gemini fills in a fixed structure, citing sources by number. It never writes the list of sources: the code builds that from the pages it really retrieved, so a reference can't be invented.
+4. **Check** (`app/checks.py`): plain Python goes through every sentence. Does it cite a source? Does that source exist? Are the figures and quotations really in it? Gemini then compares the meaning of each cited sentence with its source.
+5. **Correct**: sentences that fail are rewritten or removed, then checked again. Anything that still fails is marked in the brief under "Check these yourself".
+6. **Save** (`app/pdf.py`, `app/word.py`, `app/markdown.py`): the three formats share one outline, so they always match.
 
-Search results and the analysis are cached in `cache/`, so re-running a topic doesn't pay for the same API calls twice.
+Briefs and searches are kept in a small SQLite file in `data/`. Searches are reused for a week, so running a topic again doesn't pay for them twice.
 
 ## What it shows
 
-- A three-stage pipeline with each stage in its own module and its own cache
-- Programmatic document layout with ReportLab (bookmarks, internal links, headers)
-- Prompting for honesty: the model is asked to flag weak evidence rather than smooth it over
-- Tests for PDF generation and input checks, run in CI on every pull request
+- Not trusting AI output: code checks what code can check, and the reader sees what couldn't be confirmed
+- Structured output from Gemini, validated with Pydantic, with retries and clear messages when a service fails
+- A FastAPI backend with background jobs and progress, and a plain JavaScript page that builds text safely, so words from a web page can't run as code
+- PDF layout with ReportLab: contents page, bookmarks, linked citations and built-in fonts that can print names like Wanjikũ
+- Tests that need no API keys or internet, run in CI on every pull request
 
 ## Run it
 
@@ -31,12 +41,10 @@ From the repository root in PowerShell:
 .\venv\Scripts\Activate.ps1
 cd "Automation and Productivity\Research Brief Generator"
 pip install -r requirements.txt
-python main.py
+python main.py --web
 ```
 
-Enter a topic, for example *The impact of artificial intelligence on structural engineering*. The brief is saved to `output/research_brief.pdf`.
-
-It needs these in the root `.env`:
+The page opens at `http://127.0.0.1:8010`. It needs these in the root `.env`:
 
 ```env
 TAVILY_API_KEY=your_tavily_api_key
@@ -44,20 +52,31 @@ GEMINI_API_KEY=your_gemini_api_key
 GEMINI_MODEL=your_gemini_model
 ```
 
-To run the tests: `pytest -v`.
+It also works from the command line, saving to `output/`:
 
-Want to question the brief afterwards? Load it into [PDF Q&A](../PDF%20Q&A/README.md).
+```powershell
+python main.py "Are solar mini-grids working in rural Kenya?"
+python main.py "Maize prices in Kenya" --depth deep --period year --format pdf word
+python main.py "Unemployment in Kenya" --site knbs.or.ke --site worldbank.org
+```
+
+| Depth | Searches | Sources | Tavily credits, at most |
+|---|---|---|---|
+| Quick | 2 | 6 | 4 |
+| Standard | 4 | 12 | 8 |
+| Deep | 6, then up to 3 more | 20 | 18 |
+
+To run the tests: `pip install pytest httpx pypdf`, then `pytest -v`.
 
 ## Limits today
 
-- Command line only, and five sources per topic.
-- References use whatever details the sources provide, so they aren't full APA style.
-- Every brief is saved to the same file name, replacing the last one.
-- The analysis is a draft: check the findings against the sources before relying on it.
+- It reads the passages Tavily returns, not whole pages, so it can miss something further down a page.
+- The checks confirm that a brief matches its sources. They can't tell whether a source is right.
+- A figure worked out from two others, such as a total, is flagged even when the sum is correct.
+- It has no accounts and uses your own keys, so it's made to run on your computer, not on a public website.
 
 ## Improvements I'd make next
 
-- Name each PDF after its topic and date instead of overwriting `research_brief.pdf`.
-- Let the user choose the number of sources and a brief length, and add a `--refresh` flag to skip the cache.
-- Check that every reference in the analysis matches a source that was actually retrieved.
-- Add a small web page so non-technical users can request a brief.
+- Let users add their own PDFs as sources beside the web pages.
+- Keep a brief up to date: search again each month and show what changed.
+- Score a fixed set of topics after every prompt change, to see whether the briefs really get better.

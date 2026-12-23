@@ -1,4 +1,8 @@
 tavily-python
 python-dotenv
 google-genai
+pydantic
 reportlab
+python-docx
+fastapi
+uvicorn
