@@ -17,6 +17,7 @@ from app.assistant import AssistantError
 from app.database import SessionLocal
 from app.report import get_scout_report
 from app.plain_language import METRIC_LABELS
+from app.private_ai import PrivateAI, message_text
 from app.scouting import ROLES
 from app.styles import STYLES, style_stats
 from app.text import search_key
@@ -113,6 +114,10 @@ def restore_names(text, names):
 
 def ask_model(client, prompt, session_factory):
     """One call without tools: the text the model wrote."""
+    if isinstance(client, PrivateAI):
+        messages = [{"role": "system", "content": INSTRUCTIONS}, {"role": "user", "content": prompt}]
+        return message_text(assistant.ask_private(client, messages, session_factory, kind="verdict"))
+
     if not hasattr(client, "beta"):
         from google.genai import types
 
