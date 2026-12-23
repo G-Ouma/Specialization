@@ -37,7 +37,7 @@ The two projects at the top are the best place to start.
 | Project | What it does | Built with |
 |---|---|---|
 | [AI Proposal Assistant](AI%20API%20Assistant/AI%20Proposal%20Assistant/README.md) | Reads a client's brief and writes a short freelance proposal. Gemini writes the words; Python works out the price, so the model never invents one. | FastAPI, Gemini, pytest |
-| [Research Brief Generator](Automation%20and%20Productivity/Research%20Brief%20Generator/README.md) | Turns a topic into a referenced PDF research brief with a cover page and a clickable table of contents. | Tavily, Gemini, ReportLab |
+| [Research Brief Generator](Automation%20and%20Productivity/Research%20Brief%20Generator/README.md) | Researches a topic on the web and writes a brief, then checks every citation and figure against the sources. Browser page, PDF, Word and Markdown. | FastAPI, Tavily, Gemini, ReportLab |
 | [PDF Q&A](Automation%20and%20Productivity/PDF%20Q%26A/README.md) | Ask questions about any PDF and get answers with page references. Embeddings are cached and resume after an interruption. | Gemini embeddings, PyMuPDF, NumPy |
 | [Complaint Reply Assistant](Web%20Applications/Complaint%20Assistant/README.md) | Drafts a calm, professional reply to a customer complaint. [Live on Render](https://complain-reply-assistant.onrender.com/). | Flask, Gemini |
 | [Property Inquiry Extractor](AI%20API%20Assistant/2%20-%20Property%20Inquiry/README.md) | Pulls property type, bedrooms, area and budget out of a tenant's message and logs it to Google Sheets. | Gemini structured output, Google Sheets API |
@@ -69,7 +69,7 @@ Smaller projects from earlier in my learning. Each README says what it covers an
 
 ## How I work
 
-- Every change goes through a pull request, and CI runs over 500 tests across four projects before it merges.
+- Every change goes through a pull request, and CI runs over 600 tests across four projects before it merges.
 - Secrets stay in a local `.env` (never committed). The Sales Reporter keeps passwords in Windows Credential Manager.
 - AI does the language work; plain Python does the maths. Prices, fit scores and report figures are calculated in code, never generated.
 - Each README is honest about limits: what works today, what doesn't yet, and what I'd build next.

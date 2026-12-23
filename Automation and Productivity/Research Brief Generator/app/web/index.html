@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Research Brief Generator</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%2312333f'/><path d='M9 10h14M9 16h14M9 22h8' stroke='white' stroke-width='2.5' stroke-linecap='round'/></svg>">
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <nav class="library" aria-label="Saved briefs">
+        <a class="brand" href="#/">Research Brief Generator</a>
+        <a class="button primary" href="#/">New brief</a>
+        <div id="library"></div>
+    </nav>
+
+    <main id="main" tabindex="-1"></main>
+
+    <aside class="evidence" id="evidence" aria-label="Source for the selected citation" hidden></aside>
+
+    <template id="form-template">
+        <form class="request" novalidate>
+            <h1>What do you need to know?</h1>
+            <p class="lead">Give a topic. You get a brief with its facts linked to the sources behind them.</p>
+            <p class="notice" data-keys hidden></p>
+
+            <label for="topic">Topic or question</label>
+            <textarea id="topic" name="topic" rows="2" maxlength="300" required placeholder="Are solar mini-grids working in rural Kenya?"></textarea>
+
+            <label for="notes">Who is it for, and what will they do with it? <span class="hint">Optional</span></label>
+            <textarea id="notes" name="notes" rows="2" maxlength="500" placeholder="A county energy officer deciding whether to fund one next year"></textarea>
+
+            <fieldset>
+                <legend>Depth</legend>
+                <div class="depths" data-depths></div>
+            </fieldset>
+
+            <details>
+                <summary>Limit the search</summary>
+                <label for="period">Published</label>
+                <select id="period" name="period">
+                    <option value="any">Any time</option>
+                    <option value="year">In the past year</option>
+                    <option value="month">In the past month</option>
+                </select>
+                <label for="sites">Only these websites <span class="hint">Separate them with commas</span></label>
+                <input id="sites" name="sites" placeholder="knbs.or.ke, worldbank.org" autocapitalize="none" spellcheck="false">
+                <label class="tick"><input type="checkbox" name="refresh"> Search again instead of reusing results saved this week</label>
+            </details>
+
+            <p class="error" role="alert" data-error hidden></p>
+            <button class="button primary" type="submit">Write the brief</button>
+        </form>
+    </template>
+
+    <script type="module" src="/static/app.js"></script>
+</body>
+</html>

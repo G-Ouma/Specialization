@@ -102,5 +102,5 @@ jobs:
           python-version: ${{ env.PYTHON_VERSION }}
           cache: pip
           cache-dependency-path: Automation and Productivity/Research Brief Generator/requirements.txt
-      - run: pip install -r requirements.txt pytest
+      - run: pip install -r requirements.txt pytest httpx pypdf
       - run: python -m pytest -v
