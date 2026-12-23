@@ -4,7 +4,7 @@ import httpx
 import pytest
 
 from app import assistant
-from app.ai_checks import invented_facts
+from app.ai_checks import invented_facts, missing_data_note
 from app.assistant import AssistantError, chat, tool_arguments
 from app.database import TestSessionLocal
 from app.models import AIUsage
@@ -141,6 +141,8 @@ SOURCES = '{"name": "Harry Kane", "league": "Premier League", "goals": 25, "goal
     ("Kylian Mbappé is the pick, then Harry Winks.", ["Kylian Mbappé", "Harry Winks"]),
     ("Harry Kane scored 31 goals.", ["31"]),
     ("Harry Kane is 25 years old.", ["25 years old"]),
+    ("Left‑footed strikers: Harry Kane.", ["Left‑footed"]),
+    ("Our data doesn’t have who is left-footed. Harry Kane is the best scorer.", []),
 ])
 def test_invented_facts_are_spotted(text, invented):
     assert invented_facts(text, SOURCES) == invented
@@ -158,3 +160,15 @@ def test_an_invented_answer_gets_one_chance_then_is_left_out():
     client, requests = server(says("Kylian Mbappé is perfect."), says("Kylian Mbappé, I'm sure."), says("Here you go."))
     assert "couldn't back up" in ask(client, "who is best?")["reply"]
     assert ask(client, "who is best?")["reply"] == "Here you go."  # the apology was not saved
+
+
+@pytest.mark.parametrize("question, missing", [
+    ("a cheap young striker under 23", "ages or prices or wages"),
+    ("a left-footed full-back", "preferred feet"),
+    ("a striker who played under 20 games", None),
+    ("compare Ashley Young with James Milner", None),
+])
+def test_the_scout_is_told_what_we_could_not_check(question, missing):
+    note = missing_data_note(question, "Here are three good options.")
+    assert (f"doesn't have {missing}," in note) if missing else note == ""
+    assert missing_data_note(question, "Our data doesn't cover that, but here are three.") == ""

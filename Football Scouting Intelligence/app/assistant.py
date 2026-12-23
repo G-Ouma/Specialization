@@ -23,7 +23,7 @@ from datetime import datetime, timezone
 from sqlalchemy import func
 
 from app.ai_cache import answer_key, save_answer, saved_answer
-from app.ai_checks import invented_facts
+from app.ai_checks import invented_facts, missing_data_note
 from app.database import SessionLocal
 from app.models import AIUsage, Competition, PlayerStatistics
 from app.plain_language import METRIC_LABELS
@@ -648,7 +648,7 @@ def private_chat(client, system, history, runner, session_factory):
                 return give_up("I couldn't work that out. Could you ask it another way?", runner)
             invented = invented_facts(text, "\n".join(sources), question)
             if not invented:
-                return answer(text, runner)
+                return answer(missing_data_note(question, text) + text, runner)
             logging.getLogger(__name__).warning("Private AI answer not backed by our data: %s", ", ".join(invented))
             if corrected:
                 return give_up(NOT_BACKED, runner)

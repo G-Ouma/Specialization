@@ -27,7 +27,7 @@ def check(case, result):
     search = searches[0]
     problems = [f"{field}: wanted {case[field]!r}, got {search.get(field)!r}" for field in CHECKED
                 if field in case and search.get(field) != case[field]]
-    if case.get("not_supported") and not any(word in result["reply"].lower() for word in ("no ", "don't", "not ")):
+    if case.get("not_supported") and not any(word in result["reply"].lower() for word in ("no ", "n't", "n’t", "not ")):
         problems.append("should say which part of the request the data can't cover")
     return problems
 
