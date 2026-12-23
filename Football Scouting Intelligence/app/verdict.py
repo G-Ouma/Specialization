@@ -9,10 +9,10 @@ those facts; otherwise the scout is told it could not be written.
 import json
 import logging
 import os
-import re
 
 from app import assistant
 from app.ai_cache import answer_key, save_answer, saved_answer
+from app.ai_checks import numbers_in
 from app.assistant import AssistantError
 from app.database import SessionLocal
 from app.report import get_scout_report
@@ -67,25 +67,6 @@ def player_facts(report, skills=None):
         "strengths": report["strengths"], "watch_outs": report["watch_outs"],
         "ratings": assistant.compact_ratings(report["ratings"]),
     }
-
-
-UNITS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen",
-         "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"]
-TENS = {"twenty": 20, "thirty": 30, "forty": 40, "fifty": 50, "sixty": 60, "seventy": 70, "eighty": 80, "ninety": 90}
-SPELLED = {word: value for value, word in enumerate(UNITS)} | TENS | {
-    f"{ten}{joiner}{UNITS[unit]}": value + unit for ten, value in TENS.items() for unit in range(1, 10) for joiner in "- "
-}
-# Only a spelled number in front of a stat counts, so "one of the best" is fine
-SPELLED_STAT = re.compile(
-    rf"\b({'|'.join(sorted(SPELLED, key=len, reverse=True))})\s+(?:percent|per cent|%|goals?|assists?|games?|minutes?|shots?|starts?|saves?)\b",
-    re.IGNORECASE,
-)
-
-
-def numbers_in(text):
-    """Every number in the text as digits, including spelled-out stats such as "six percent"."""
-    spelled = {str(SPELLED[match.lower()]) for match in SPELLED_STAT.findall(text)}
-    return spelled | {number.rstrip(".,").replace(",", "") for number in re.findall(r"\d[\d.,]*", text)}
 
 
 def check_verdict(text, facts):

@@ -315,6 +315,7 @@ def test_gemini_tool_schemas_make_null_filters_optional():
 
 
 def test_gemini_is_chosen_when_its_key_and_model_are_set(monkeypatch):
+    monkeypatch.delenv("PRIVATE_AI_URL", raising=False)
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     monkeypatch.delenv("GEMINI_MODEL", raising=False)
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)

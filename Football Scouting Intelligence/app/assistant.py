@@ -16,12 +16,14 @@ calls per day. A repeated question gets the saved answer (app/ai_cache.py) and u
 """
 
 import json
+import logging
 import os
 from datetime import datetime, timezone
 
 from sqlalchemy import func
 
 from app.ai_cache import answer_key, save_answer, saved_answer
+from app.ai_checks import invented_facts
 from app.database import SessionLocal
 from app.models import AIUsage, Competition, PlayerStatistics
 from app.plain_language import METRIC_LABELS
@@ -596,6 +598,19 @@ def gemini_chat(client, system, history, runner, session_factory):
 
 # ---------- Our own model ----------
 
+# Small models fill gaps from memory: one gave strikers made-up ages when asked for "under 23"
+PRIVATE_RULES = """
+
+Strict rules:
+- You only know what the tools returned in this conversation. Never state a player's age, height, preferred foot, price, wage, contract or injuries, even if you think you remember them.
+- If the scout asks for one of those, start your answer with "Our data doesn't have" and name it, then give the best match on what the data does have.
+- Set a filter only when the scout asked for it. If they didn't name a league, leave the league empty.
+- No tables. Name at most four players."""
+
+
+NOT_BACKED = "I couldn't back up my answer with our data, so I've left it out. Any players shown on the page do come from our data. Could you ask it another way?"
+
+
 def private_tools():
     """The tools in the shape model servers such as Ollama and vLLM accept."""
     return [
@@ -618,15 +633,31 @@ def ask_private(client, messages, session_factory, tools=None, kind="assistant")
 
 
 def private_chat(client, system, history, runner, session_factory):
-    messages = [{"role": "system", "content": system}, *history]
+    messages = [{"role": "system", "content": system + PRIVATE_RULES}, *history]
     tools = private_tools()
+    question = history[-1]["content"]
+    sources = [turn["content"] for turn in messages]  # everything the answer may draw on
+    corrected = False
 
     for _ in range(MAX_MODEL_CALLS):
         message = ask_private(client, messages, session_factory, tools=tools)
         calls = message.get("tool_calls") or []
         if not calls:
             text = message_text(message)
-            return answer(text, runner) if text else give_up("I couldn't work that out. Could you ask it another way?", runner)
+            if not text:
+                return give_up("I couldn't work that out. Could you ask it another way?", runner)
+            invented = invented_facts(text, "\n".join(sources), question)
+            if not invented:
+                return answer(text, runner)
+            logging.getLogger(__name__).warning("Private AI answer not backed by our data: %s", ", ".join(invented))
+            if corrected:
+                return give_up(NOT_BACKED, runner)
+            corrected = True
+            messages += [{"role": "assistant", "content": text}, {"role": "user", "content": (
+                f"These are not in the tool results: {', '.join(invented)}. Use the tools if you haven't yet, "
+                "then write the answer again using only what they return."
+            )}]
+            continue
 
         messages.append({"role": "assistant", "content": message.get("content") or "", "tool_calls": calls})
         for call in calls:
@@ -638,6 +669,7 @@ def private_chat(client, system, history, runner, session_factory):
                 output = runner.run(name, tool_arguments(name, arguments))
             except ValueError as error:
                 output = {"error": str(error)}
-            messages.append({"role": "tool", "tool_call_id": call.get("id") or name, "content": json.dumps(output, ensure_ascii=False, default=str)})
+            sources.append(json.dumps(output, ensure_ascii=False, default=str))
+            messages.append({"role": "tool", "tool_call_id": call.get("id") or name, "content": sources[-1]})
 
     return give_up("That took more steps than I can do at once. Could you ask in a simpler way?", runner)

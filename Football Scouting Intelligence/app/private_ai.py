@@ -20,7 +20,8 @@ import httpx
 
 # The first question after a quiet spell can wait for the model to load into memory
 TIMEOUT = httpx.Timeout(180, connect=10)
-MAX_TOKENS = 4000
+MAX_TOKENS = 1500    # answers are under 120 words; the rest is room to think
+TEMPERATURE = 0.2  # low, so the same request picks the same search each time
 THINKING = re.compile(r"<think>.*?</think>", re.DOTALL)
 
 
@@ -39,7 +40,7 @@ class PrivateAI:
 
     def complete(self, messages, tools=None):
         """The model's next message, and the tokens it read and wrote."""
-        body = {"model": self.model, "messages": messages, "max_tokens": MAX_TOKENS}
+        body = {"model": self.model, "messages": messages, "max_tokens": MAX_TOKENS, "temperature": TEMPERATURE}
         if tools:
             body["tools"] = tools
         if self.reasoning:

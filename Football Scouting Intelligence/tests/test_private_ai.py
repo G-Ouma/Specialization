@@ -4,6 +4,7 @@ import httpx
 import pytest
 
 from app import assistant
+from app.ai_checks import invented_facts
 from app.assistant import AssistantError, chat, tool_arguments
 from app.database import TestSessionLocal
 from app.models import AIUsage
@@ -129,3 +130,31 @@ def test_the_written_verdict_uses_our_own_model(strikers):  # noqa: F811
     assert "tools" not in json.loads(requests[0].content)
     with TestSessionLocal() as session:
         assert session.query(AIUsage).filter_by(kind="verdict", model="test-model").count() == 1
+
+
+SOURCES = '{"name": "Harry Kane", "league": "Premier League", "goals": 25, "goals_per_90": 0.72, "percentile": 88.6} Zlatan Ibrahimović'
+
+
+@pytest.mark.parametrize("text, invented", [
+    ("Harry Kane scored 25 goals, about 0.7 a game, and beats 89% of strikers.", []),
+    ("Try Zlatan Ibrahimovic first. The Premier League has the top 3. Open Harry Kane's report.", []),
+    ("Kylian Mbappé is the pick, then Harry Winks.", ["Kylian Mbappé", "Harry Winks"]),
+    ("Harry Kane scored 31 goals.", ["31"]),
+    ("Harry Kane is 25 years old.", ["25 years old"]),
+])
+def test_invented_facts_are_spotted(text, invented):
+    assert invented_facts(text, SOURCES) == invented
+
+
+def test_an_age_the_scout_mentioned_may_be_repeated():
+    assert invented_facts("Our data doesn't have age, so I can't check under 23 or 23 years old.", SOURCES + " under 23", "a striker under 23") == []
+
+
+def test_an_invented_answer_gets_one_chance_then_is_left_out():
+    client, requests = server(says("Kylian Mbappé is perfect."), says(find_players={"role": "goalscorer"}), says("Chat Finisher is the pick."))
+    assert ask(client)["reply"] == "Chat Finisher is the pick."
+    assert "Kylian Mbappé" in json.loads(requests[1].content)["messages"][-1]["content"]
+
+    client, requests = server(says("Kylian Mbappé is perfect."), says("Kylian Mbappé, I'm sure."), says("Here you go."))
+    assert "couldn't back up" in ask(client, "who is best?")["reply"]
+    assert ask(client, "who is best?")["reply"] == "Here you go."  # the apology was not saved
