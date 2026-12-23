@@ -5,6 +5,7 @@ services:
     name: research-briefs
     runtime: python
     plan: free
+    region: ohio
     rootDir: Automation and Productivity/Research Brief Generator
     buildCommand: pip install -r requirements.txt
     startCommand: uvicorn app.server:app --host 0.0.0.0 --port $PORT
