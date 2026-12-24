@@ -4,6 +4,7 @@ For every sentence: does it cite a source, does that source exist, and do its fi
 quotations really appear in the text we retrieved?
 """
 import re
+from datetime import date
 
 CITATION = re.compile(r"\[(\d+(?:\s*,\s*\d+)*)\]")
 LOOSE_CITATION = re.compile(r"\[\s*((?:(?:sources?|refs?\.?)\s*)?#?\d+(?:\s*(?:,|;|&|and|-|–)\s*(?:sources?\s*)?#?\d+)*)\s*\]", re.I)
@@ -31,6 +32,11 @@ QUOTE = re.compile(r"[“\"]([^”\"]+)[”\"]")
 # A forecast or estimate is somebody's opinion of the future, so the sentence has to say whose
 FORECAST = re.compile(r"\b(projected|forecast(?:ed)?|predicted|estimated|(?:is|are) expected to|will (?:reach|exceed|grow))\b", re.I)
 SAYS_WHO = re.compile(r"\b([Aa]ccording to|says?|said|estimates|projects|forecasts|predicts|expects|reports|puts|by [A-Z]\w+)\b")
+
+MONTHS = "January February March April May June July August September October November December".split()
+DATE = rf"(?:(?P<day>\d{{1,2}})\s+)?(?P<month>{'|'.join(MONTHS)})(?:\s+(?P<day_after>\d{{1,2}}),?)?\s+(?P<year>20\d\d)"
+DEADLINE = re.compile(rf"\b(?:before|by|until|past|ahead of|prior to|no later than|upcoming)\s+(?:the\s+)?(?:end of\s+)?(?P<date>{DATE})")
+STILL_TO_COME = re.compile(r"\b(?:will|upcoming|arrives?|approach(?:es|ing)|looms?|looming|(?:is|are) (?:set|due|scheduled) to)\b", re.I)
 
 # A sentence about the evidence itself has nothing to cite
 ABOUT_EVIDENCE = re.compile(r"\b((?:the|these|our|other) sources|no sources?|evidence|this brief|not (?:stated|reported|available))\b", re.I)
@@ -110,8 +116,16 @@ def missing_figures(sentence: str, text: str) -> list[str]:
         year = 1900 <= value <= 2100 and not has_unit and not currency
         if not year and HEDGE.search(before) and any(abs(value - known) <= 0.02 * known for known in values if known > 0):
             continue  # "about 45%" for 45.2%
-        missing.append(match.group(0).strip())
+        missing.append(named_number(match, before) or match.group(0).strip())
     return missing
+
+
+def named_number(match, before: str) -> str:
+    """'Windows 11' when the number belongs to a name, so the reader sees what is really missing."""
+    name = re.search(r"\S\s+([A-Z][A-Za-z]+)\s$", before)
+    if not name or name.group(1) in MONTHS or not match.group(0).strip().isdigit():
+        return ""
+    return f"{name.group(1)} {match.group(0).strip()}"
 
 
 def plain(text: str) -> str:
@@ -124,6 +138,23 @@ def unnamed_forecast(sentence: str) -> bool:
     if not FORECAST.search(sentence) or SAYS_WHO.search(sentence):
         return False
     return any(scale > 1 or match.group(4) for match, _, scale in numbers(CITATION.sub("", sentence)))
+
+
+def passed_date(text: str, today: date, heading: bool = False) -> str:
+    """A date the text treats as still ahead although it's behind us, or blank.
+
+    Advice is caught by its deadline ("before April 2026"), a heading by its wording ("arrives in April 2026").
+    """
+    if heading:
+        found = re.finditer(f"(?P<date>{DATE})", text) if STILL_TO_COME.search(text) else []
+    else:
+        found = DEADLINE.finditer(text)
+    for match in found:
+        year, month, day = int(match["year"]), MONTHS.index(match["month"]) + 1, int(match["day"] or match["day_after"] or 0)
+        now = (today.year, today.month, today.day) if day else (today.year, today.month)
+        if ((year, month, day) if day else (year, month)) < now:
+            return match["date"]
+    return ""
 
 
 def missing_quotes(sentence: str, text: str) -> list[str]:
@@ -155,7 +186,8 @@ def check_text(text: str, sources: list[dict], needs_source: bool, topic: str = 
             figures_missing = missing_figures(sentence, f"{topic}\n{text_to_check}")
             quotes_missing = missing_quotes(sentence, text_to_check)
             if figures_missing:
-                problem = f"The figure {figures_missing[0]} isn't in {where}."
+                figure = figures_missing[0]
+                problem = f"{'The figure ' if figure[0].isdigit() else ''}{figure} isn't in {where}."
             elif known and unnamed_forecast(sentence):
                 problem = "Doesn't say who made this forecast or estimate."
             elif quotes_missing:

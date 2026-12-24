@@ -1,6 +1,8 @@
+from datetime import date
+
 import pytest
 
-from app.checks import check_text, cited_ids, missing_figures, missing_quotes, split_sentences, tidy_citations
+from app.checks import check_text, cited_ids, missing_figures, missing_quotes, passed_date, split_sentences, tidy_citations
 
 
 @pytest.mark.parametrize("written, expected", [
@@ -85,6 +87,21 @@ def test_a_figure_from_a_different_source_is_a_problem(sources):
 ])
 def test_forecasts_must_say_who_made_them(sources, sentence, problem):
     assert bool(check_text(sentence, sources, needs_source=True)) == problem
+
+
+@pytest.mark.parametrize("text, heading, passed", [
+    ("Audit your apps before April 2026.", False, "April 2026"), ("Move by 14 April 2026.", False, "14 April 2026"),
+    ("Plan past the April 2026 sunset.", False, "April 2026"), ("Finish by December 2026.", False, ""), ("Finish by December 23, 2026.", False, "December 23, 2026"),
+    ("Finish by October 2029.", False, ""), ("Support ended in April 2026.", False, ""),
+    ("Support will end in April 2026", True, "April 2026"), ("Support ended in April 2026", True, ""),
+])
+def test_dates_that_have_passed_are_not_ahead(text, heading, passed):
+    assert passed_date(text, date(2026, 12, 24), heading) == passed
+
+
+def test_a_missing_version_number_is_shown_with_its_name():
+    assert missing_figures("It runs on Windows 11 today.", "It runs on Windows 10.") == ["Windows 11"]
+    assert missing_figures("It opened on April 14 and served 60 homes.", "Nothing.") == ["14", "60"]
 
 
 def test_judgement_needs_no_source_but_its_figures_are_still_checked(sources):

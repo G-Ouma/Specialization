@@ -51,7 +51,8 @@ def test_weak_results_are_kept_when_there_is_nothing_better():
 @pytest.mark.parametrize("url, kind", [
     ("https://www.energy.go.ke/a", "Government"), ("https://www.gov.uk/a", "Government"), ("https://cdc.gov/a", "Government"),
     ("https://uonbi.ac.ke/a", "Academic"), ("https://mit.edu/a", "Academic"), ("https://pmc.ncbi.nlm.nih.gov/a", "Academic"),
-    ("https://documents1.worldbank.org/a", "International body"), ("https://go.com/a", ""), ("https://notun.org/a", ""),
+    ("https://documents1.worldbank.org/a", "International body"), ("https://go.com/a", ""),
+    ("https://www.qwe.edu.pl/a", ""), ("https://papers.ssrn.com/a", "Preprint, not peer reviewed"), ("https://notun.org/a", ""),
 ])
 def test_site_kind(url, kind):
     assert site_kind(url) == kind
@@ -108,7 +109,7 @@ def test_the_plan_drops_repeats_and_falls_back_to_the_topic(monkeypatch):
 
 def weak(*ids):
     return Vetting(pages=[
-        Page(id=number, purpose="A betting site.", belongs=number not in ids, evidence="fair") for number in range(1, 7)
+        Page(id=number, purpose="A betting site.", belongs=number not in ids, evidence="fair", sells=False) for number in range(1, 7)
     ])
 
 
@@ -134,11 +135,32 @@ def test_doubtful_pages_stay_with_a_warning_when_there_is_little_else(monkeypatc
 def test_first_hand_evidence_is_used_before_overviews(monkeypatch):
     grades = ["thin", "fair", "first-hand", "thin"]
     monkeypatch.setattr(ai, "ask", lambda *args: Vetting(pages=[
-        Page(id=number, purpose="News", belongs=True, evidence=grade) for number, grade in enumerate(grades, start=1)
+        Page(id=number, purpose="News", belongs=True, evidence=grade, sells=False) for number, grade in enumerate(grades, start=1)
     ]))
     kept, left_out = vet_sources(candidates(4), "topic", 3)
     assert [source["site"] for source in kept] == ["s2.com", "s1.com", "s0.com"]
     assert left_out == []
+
+
+def test_companies_that_sell_in_the_field_come_after_equal_evidence(monkeypatch):
+    monkeypatch.setattr(ai, "ask", lambda *args: Vetting(pages=[
+        Page(id=1, purpose="Packaging software", belongs=True, evidence="fair", sells=True), Page(id=2, purpose="News", belongs=True, evidence="fair", sells=False),
+    ]))
+    kept, _ = vet_sources(candidates(2), "topic", 2)
+    assert [(source["site"], source["sells"]) for source in kept] == [("s1.com", False), ("s0.com", True)]
+    assert sources_text(kept).count("this company sells") == 1
+
+
+def test_the_same_paper_on_two_websites_is_one_source():
+    paper = "Talent Identification and AI-Driven Decision Tools in Sport"
+    rounds = [{"question": "a", "results": [
+        result("https://mdpi.com/1", title=paper, content="First"), result("https://cris.bgu.ac.il/2", title=f"{paper} - Ben-Gurion University Research Portal", content="Second"),
+        result("https://techtarget.com/a", title="Comparing MSI vs. MSIX | TechTarget"), result("https://techtarget.com/b", title="Comparing MSI vs. MSIX | TechTarget"),
+        result("https://data.org/a", title="Kenya open data - Poverty"), result("https://stats.org/b", title="Kenya open data - Trade"),
+    ]}]
+    sources = pick_sources(rounds, 9, [])
+    assert [source["site"] for source in sources] == ["mdpi.com", "techtarget.com", "data.org", "stats.org"]
+    assert sources[0]["text"] == "First\nSecond"
 
 
 def test_a_failed_vetting_keeps_the_best_pages(monkeypatch):

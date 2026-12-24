@@ -63,6 +63,18 @@ def create_brief(topic: str, options: Options = Options(), progress: Progress = 
     if not sources:
         raise BriefError(nothing_found(options))
 
+    progress("search", "Checking for newer news on what the sources say")
+    updates = research.plan_update_searches(topic, sources, depth.update_searches, today_text)
+    if updates:
+        try:
+            newer = research.run_searches(updates, "year" if options.period == "any" else options.period, options.sites, options.refresh)
+        except BriefError:
+            newer = []  # an extra, so the brief goes ahead with what it has
+        if newer:
+            searches += updates
+            rounds = newer + rounds  # first in line, so the newest page isn't the one that gets cut
+            sources = research.pick_sources(rounds, candidates, options.sites)
+
     left_out = []
     if not options.sites:  # sites the user named are trusted
         progress("search", f"Judging {count(len(sources), 'page')} for reliability")
@@ -73,14 +85,15 @@ def create_brief(topic: str, options: Options = Options(), progress: Progress = 
     draft = writer.write_draft(topic, options.notes, options.depth, sources, today_text)
 
     progress("check", "Comparing every claim with its source")
-    checks = check_and_correct(draft, sources, topic, today_text, progress)
+    checks = check_and_correct(draft, sources, topic, today, progress)
     if not draft["findings"]:
         raise BriefError("The sources didn't support any findings on this topic. Try a broader topic or a deeper search.")
 
     checks["left_out"] = [{"site": source["site"], "title": source["title"], "url": source["url"], "reason": source["doubt"]} for source in left_out]
     order_sources(draft, sources, checks["left"])
     for finding in draft["findings"]:
-        finding["sites"] = len({source["site"] for source in sources if source["id"] in cited_ids(finding["text"])})
+        used = {source["site"]: source.get("sells", False) for source in sources if source["id"] in cited_ids(finding["text"])}
+        finding["sites"], finding["sellers"] = len(used), sum(used.values())
 
     return {
         "topic": topic, "date": today.isoformat(), "options": asdict(options), **draft,
@@ -88,12 +101,13 @@ def create_brief(topic: str, options: Options = Options(), progress: Progress = 
     }
 
 
-def check_and_correct(draft: dict, sources: list[dict], topic: str, today: str, progress: Progress) -> dict:
+def check_and_correct(draft: dict, sources: list[dict], topic: str, today: date, progress: Progress) -> dict:
     """Check, correct once, and check again. Whatever still fails stays visible to the reader."""
-    problems = writer.find_problems(draft, sources, topic)
+    today_text = f"{today.day} {today:%B %Y}"
+    problems = writer.find_problems(draft, sources, topic, today)
     reviewed = True
     try:
-        problems += writer.review_claims(draft, sources, {problem["sentence"] for problem in problems}, today)
+        problems += writer.review_claims(draft, sources, {problem["sentence"] for problem in problems}, today_text)
     except BriefError:
         reviewed = False  # the brief is written and the plain checks ran, so don't lose it
 
@@ -101,8 +115,8 @@ def check_and_correct(draft: dict, sources: list[dict], topic: str, today: str, 
     if problems:
         progress("check", f"Correcting {count(len(problems), 'sentence')}")
         try:
-            corrected = writer.correct(draft, problems, sources, topic)
-            left = writer.find_problems(draft, sources, topic)
+            corrected = writer.correct(draft, problems, sources, topic, today_text)
+            left = writer.find_problems(draft, sources, topic, today)
             # A sentence the reviewer doubted and the editor left alone is still in doubt
             seen = {problem["sentence"] for problem in left}
             for problem in problems:
