@@ -23,18 +23,19 @@ class Depth:
     name: str
     searches: int       # planned searches in the first round
     extra_searches: int  # second round, aimed at what the first round missed
+    update_searches: int  # has anything the sources say been overtaken by newer events?
     sources: int        # most sources the brief may use
 
     @property
     def credits(self) -> int:
         """Most Tavily credits a brief can use: an advanced search costs 2."""
-        return (self.searches + self.extra_searches) * 2
+        return (self.searches + self.extra_searches + self.update_searches) * 2
 
 
 DEPTHS = {
-    "quick": Depth("Quick", searches=2, extra_searches=0, sources=6),
-    "standard": Depth("Standard", searches=4, extra_searches=0, sources=12),
-    "deep": Depth("Deep", searches=6, extra_searches=3, sources=20),
+    "quick": Depth("Quick", searches=2, extra_searches=0, update_searches=1, sources=6),
+    "standard": Depth("Standard", searches=4, extra_searches=0, update_searches=2, sources=12),
+    "deep": Depth("Deep", searches=6, extra_searches=3, update_searches=2, sources=20),
 }
 
 

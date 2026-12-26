@@ -105,7 +105,36 @@ def test_only_sites_the_user_did_not_name_are_judged(answers):
 
 def test_a_deep_brief_searches_again_for_what_was_missed(answers):
     create_brief("Mini-grids", Options(depth="deep"))
-    assert answers["asked"].count("Plan") == 2
+    assert answers["asked"].count("Plan") == 3  # first round, what was missed, newer news
+
+
+def test_newer_news_reaches_the_writer_first(answers, monkeypatch, sources):
+    def tavily(settings):
+        newer = "time_range" in settings
+        return {"results": [{"title": "Newest" if newer else "Old", "url": "https://new.com" if newer else "https://old.com",
+                             "content": sources[0]["text"] + sources[1]["text"], "score": 0.9}]}
+
+    monkeypatch.setattr(research, "call_tavily", tavily)
+    assert [source["title"] for source in create_brief("Mini-grids")["sources"]] == ["Newest", "Old"]
+
+
+def test_the_brief_goes_ahead_when_the_newer_search_fails(answers, monkeypatch):
+    first = research.call_tavily
+
+    def tavily(settings):
+        if "time_range" in settings:
+            raise BriefError("limit reached")
+        return first(settings)
+
+    monkeypatch.setattr(research, "call_tavily", tavily)
+    assert create_brief("Mini-grids")["findings"]
+
+
+def test_advice_for_a_date_that_has_passed_is_sent_back(answers, draft):
+    advice = {"action": "Visit a site before April 2020.", "reason": "The study is small."}
+    answers["Draft"] = Draft(**{**draft, "recommendations": [advice]})
+    left = create_brief("Mini-grids")["checks"]["left"]
+    assert [item["problem"] for item in left] == ["Treats April 2020 as still to come, but it has passed."]
 
 
 def test_problems_the_user_can_fix_are_explained(answers, monkeypatch):

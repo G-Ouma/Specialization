@@ -17,9 +17,9 @@ The screenshots are a test run written by a small AI model instead of Gemini, us
 ## How it works
 
 1. **Plan** (`app/research.py`): Gemini breaks the topic into separate questions and writes a search for each one.
-2. **Search** (`app/research.py`): Tavily runs the searches at the same time. The code merges pages found twice, limits each website to two sources and takes the best page for each question in turn, so no question is skipped. A deep brief then searches again for what the first round missed. Gemini then judges which pages to leave out, such as a betting site writing about sports research, and the brief names the sites it dropped. Studies, official data and first-hand reporting are used before general overviews.
+2. **Search** (`app/research.py`): Tavily runs the searches at the same time. The code merges pages found twice, limits each website to two sources and takes the best page for each question in turn, so no question is skipped. A deep brief then searches again for what the first round missed. It then looks for newer news on the dates, rules and plans the first pages mention, in case they have changed. Gemini then judges which pages to leave out, such as a betting site writing about sports research, and which come from companies that sell in the field. The brief shows both. Studies, official data and first-hand reporting are used before general overviews.
 3. **Write** (`app/writer.py`): Gemini fills in a fixed structure, citing sources by number. It never writes the list of sources: the code builds that from the pages it really retrieved, so a reference can't be invented.
-4. **Check** (`app/checks.py`): plain Python goes through every sentence. Does it cite a source? Does that source exist? Are the figures and quotations really in it? Does a forecast say who made it? Gemini then compares the meaning of each cited sentence with its source.
+4. **Check** (`app/checks.py`): plain Python goes through every sentence. Does it cite a source? Does that source exist? Are the figures and quotations really in it? Does a forecast say who made it? Is a date it treats as ahead already past? Gemini then compares the meaning of each cited sentence with its source.
 5. **Correct**: sentences that fail are rewritten or removed, then checked again. Anything that still fails is marked in the brief under "Check these yourself".
 6. **Save** (`app/pdf.py`, `app/word.py`, `app/markdown.py`): the three formats share one outline, so they always match.
 
@@ -63,9 +63,9 @@ python main.py "Unemployment in Kenya" --site knbs.or.ke --site worldbank.org
 
 | Depth | Searches | Sources | Tavily credits, at most |
 |---|---|---|---|
-| Quick | 2 | 6 | 4 |
-| Standard | 4 | 12 | 8 |
-| Deep | 6, then up to 3 more | 20 | 18 |
+| Quick | 2, then 1 for newer news | 6 | 6 |
+| Standard | 4, then up to 2 for newer news | 12 | 12 |
+| Deep | 6, then up to 3 more and 2 for newer news | 20 | 22 |
 
 ## Put it online
 

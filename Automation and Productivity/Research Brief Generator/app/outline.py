@@ -23,7 +23,13 @@ def support(finding: dict) -> str:
     sites = finding["sites"]
     if sites == 0:
         return "No source cited"
-    return "Draws on 1 website only" if sites == 1 else f"Draws on {sites} websites"
+    text = "Draws on 1 website only" if sites == 1 else f"Draws on {sites} websites"
+    sellers = finding.get("sellers", 0)  # briefs saved by older versions don't have it
+    if not sellers:
+        return text
+    if sellers == sites:
+        return f"{text}, {'a company' if sites == 1 else 'all of them companies'} selling in this field"
+    return f"{text}, {sellers} of them {'a company' if sellers == 1 else 'companies'} selling in this field"
 
 
 def check_summary(checks: dict) -> str:
@@ -34,8 +40,7 @@ def check_summary(checks: dict) -> str:
         text += f" {left} {'sentence' if left == 1 else 'sentences'} still {'needs' if left == 1 else 'need'} your own check."
     left_out = checks.get("left_out", [])  # briefs saved by older versions don't have it
     if left_out:
-        sites = ", ".join(dict.fromkeys(page["site"] for page in left_out))
-        text += f" Left out as unreliable: {sites}."
+        text += f" {len(left_out)} {'page was' if len(left_out) == 1 else 'pages were'} left out as unreliable or off the topic."
     if not checks["reviewed"]:
         text += " Only figures, quotations and source numbers were checked, because the AI review of meaning didn't run."
     return text
@@ -53,8 +58,15 @@ def sections(brief: dict) -> list[tuple[str, list[tuple]]]:
         ("Recommendations", [("action", item["action"], item["reason"]) for item in brief["recommendations"]]),
         ("What the sources don't answer", [("point", item) for item in brief["gaps"]]),
         ("Check these yourself", [("flag", item["section"], item["sentence"], item["problem"]) for item in brief["checks"]["left"]]),
+        ("Pages left out", [("text", left_out_pages(brief["checks"].get("left_out", [])))] if brief["checks"].get("left_out") else []),
     ]
     return [(heading, blocks) for heading, blocks in found if blocks]
+
+
+def left_out_pages(pages: list[dict]) -> str:
+    """'casino.com (Betting site), shop.com (Online shop)'"""
+    reasons = {page["site"]: page["reason"] for page in pages}
+    return ", ".join(f"{site} ({reason})" if reason else site for site, reason in reasons.items()) + "."
 
 
 def source_groups(brief: dict) -> list[tuple[str, list[dict]]]:
@@ -66,6 +78,8 @@ def source_groups(brief: dict) -> list[tuple[str, list[dict]]]:
 def source_details(source: dict, retrieved: str) -> str:
     """'worldbank.org · International body · Published 4 March 2026 · Read 23 December 2026'"""
     details = [source["site"], source["kind"]]
+    if source.get("sells"):
+        details.append("Sells in this field")
     details.append(f"Published {long_date(source['published'])}" if source["published"] else "No date found")
     details.append(f"Read {long_date(retrieved)}")
     if source.get("doubt"):

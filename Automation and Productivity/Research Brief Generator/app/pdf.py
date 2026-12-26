@@ -60,7 +60,7 @@ STYLES = {item.name: item for item in (
 class BriefDocument(BaseDocTemplate):
     """Adds each heading to the contents page and to the PDF's own outline as it is laid out."""
 
-    def __init__(self, target, title: str):
+    def __init__(self, target, title: str, list_findings: bool):
         super().__init__(target, pagesize=A4, leftMargin=MARGIN, rightMargin=MARGIN, topMargin=25 * mm, bottomMargin=22 * mm,
                          title=title, author="Research Brief Generator")
         width, height = A4
@@ -71,6 +71,7 @@ class BriefDocument(BaseDocTemplate):
             PageTemplate(id="Cover", frames=[band, below], onPage=self.draw_cover),
             PageTemplate(id="Page", frames=[page], onPage=self.draw_page),
         ])
+        self.list_findings = list_findings
         self.short_title = title if len(title) <= 80 else title[:77].rstrip() + "..."
 
     @staticmethod
@@ -92,14 +93,20 @@ class BriefDocument(BaseDocTemplate):
         canvas.line(MARGIN, height - 18 * mm, width - MARGIN, height - 18 * mm)
         canvas.restoreState()
 
+    def beforeDocument(self):
+        self.first_section_page = None  # the document is laid out several times, until the contents page is right
+
     def afterFlowable(self, flowable):
         level = {"Heading1": 0, "Heading2": 1}.get(getattr(getattr(flowable, "style", None), "name", ""))
         if level is None:
             return
         text, key = flowable.getPlainText(), f"heading-{self.seq.nextf('heading')}"
+        if self.first_section_page is None:
+            self.first_section_page = self.page
         self.canv.bookmarkPage(key)
         self.canv.addOutlineEntry(text, key, level=level, closed=level == 0)
-        self.notify("TOCEntry", (level, escape(text), self.page, key))
+        if level == 0 or self.list_findings:
+            self.notify("TOCEntry", (level, escape(text), self.page, key))
 
 
 def with_links(text: str, known: set[int]) -> str:
@@ -142,6 +149,13 @@ def source_flowables(source: dict, retrieved: str) -> list:
 
 def build_pdf(brief: dict) -> bytes:
     register_fonts()
+    pdf, fits = lay_out(brief, list_findings=True)
+    # With many findings the contents run past the cover and leave a nearly empty page, so list the sections only
+    return pdf if fits else lay_out(brief, list_findings=False)[0]
+
+
+def lay_out(brief: dict, list_findings: bool) -> tuple[bytes, bool]:
+    """The PDF, and whether its contents fit on the cover."""
     cited = sum(source["cited"] for source in brief["sources"])
     known = {source["id"] for source in brief["sources"]}
 
@@ -169,6 +183,7 @@ def build_pdf(brief: dict) -> bytes:
         story += [KeepTogether(source_flowables(source, brief["date"])) for source in others]
 
     target = BytesIO()
-    BriefDocument(target, brief["title"]).multiBuild(story)
-    return target.getvalue()
+    document = BriefDocument(target, brief["title"], list_findings)
+    document.multiBuild(story)
+    return target.getvalue(), document.first_section_page == 2
 

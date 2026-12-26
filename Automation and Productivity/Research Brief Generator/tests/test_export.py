@@ -5,7 +5,7 @@ from pypdf import PdfReader
 
 from app.export import FORMATS
 from app.markdown import build_markdown
-from app.outline import check_summary, file_name
+from app.outline import check_summary, file_name, support
 from app.pdf import build_pdf
 from app.word import build_word
 
@@ -70,7 +70,23 @@ def test_headings_are_never_the_last_line_of_a_page(brief):
 
 def test_pages_left_out_are_named(brief):
     brief["checks"]["left_out"] = [{"site": "casino.com", "title": "T", "url": "https://casino.com", "reason": "A betting site"}]
-    assert "Left out as unreliable: casino.com." in check_summary(brief["checks"])
+    assert "1 page was left out as unreliable or off the topic." in check_summary(brief["checks"])
+    assert "casino.com (A betting site)." in build_markdown(brief).decode()
+
+
+def test_the_contents_never_run_past_the_cover(brief):
+    for count in range(3, 14):
+        brief["findings"] = [{"heading": f"Finding number {number}", "text": "Evidence [1].", "sites": 1} for number in range(count)]
+        brief["checks"]["left"] = [{"section": "Summary", "sentence": "Kenya plans 113 [1].", "problem": "Odd."}]
+        second_page = PdfReader(BytesIO(build_pdf(brief))).pages[1].extract_text()
+        assert "Kenya plans 113 mini-grids" in second_page
+
+
+def test_a_finding_says_when_only_sellers_back_it():
+    assert support({"sites": 2}) == "Draws on 2 websites"
+    assert support({"sites": 2, "sellers": 2}) == "Draws on 2 websites, all of them companies selling in this field"
+    assert support({"sites": 3, "sellers": 1}) == "Draws on 3 websites, 1 of them a company selling in this field"
+    assert support({"sites": 1, "sellers": 1}) == "Draws on 1 website only, a company selling in this field"
 
 
 def test_file_names_are_safe(brief):
