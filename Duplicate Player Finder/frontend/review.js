@@ -1,4 +1,4 @@
-import { count, el, fillUsers, playerCard, recordText, request, sentence, showDate, showResult } from "./common.js";
+import { count, el, errorLine, fillUsers, playerCard, recordText, request, sentence, showDate, showResult } from "./common.js";
 
 const page = document.getElementById("page");
 const userList = document.getElementById("user");
@@ -12,12 +12,6 @@ let whenUserChanges = () => {};
 function show(...content) {
     whenUserChanges = () => {};
     showResult(page, ...content);
-}
-
-function errorLine() {
-    const line = el("p", { class: "error", role: "alert", hidden: true });
-    line.show = (message) => { line.textContent = message ?? ""; line.hidden = !message; };
-    return line;
 }
 
 // The list of suspected pairs
@@ -125,9 +119,9 @@ async function showMerge(keepId, mergeId) {
         });
         show(
             el("h1", { text: "The two records are now one" }),
-            el("p", { class: "intro", text: `Player ${merged.id} is hidden, and its number now leads here. Every change is in the log.` }),
+            el("p", { class: "intro", text: `Player ${merged.id} is hidden, and its number now leads here. You can undo this in the history.` }),
             playerCard(data.player),
-            el("div", { class: "actions" }, el("button", { type: "button", class: "primary", text: "Back to the list", on: { click: () => showPairs() } })),
+            el("div", { class: "actions" }, el("button", { type: "button", class: "primary", text: "Back to the list", on: { click: () => showPairs() } }), el("a", { class: "button", href: "history.html", text: "See the history" })),
         );
     }));
 

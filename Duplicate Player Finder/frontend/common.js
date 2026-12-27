@@ -40,6 +40,10 @@ export function showDate(value) {
     return value && new Date(`${value}T00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 }
 
+export function showTime(value) {
+    return new Date(value).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+}
+
 export function count(number, word) {
     return `${number} ${word}${number === 1 ? "" : word.endsWith("ch") ? "es" : "s"}`;
 }
@@ -56,6 +60,12 @@ export function playerCard(player) {
         el("p", { class: "why", text: facts.filter(Boolean).join(" · ") || "No other details yet" }),
         el("p", { class: "record", text: recordText(player.totals) }),
     );
+}
+
+export function errorLine() {
+    const line = el("p", { class: "error", role: "alert", hidden: true });
+    line.show = (message) => { line.textContent = message ?? ""; line.hidden = !message; };
+    return line;
 }
 
 export function sentence(reasons) {

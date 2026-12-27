@@ -15,9 +15,11 @@ from app.merging import MergeRefused, PlayerNotFound, mark_different, merge_play
 from app.models import Team
 from app.players import PossibleDuplicate, add_player, current_player, details_from, record_event, totals_for
 from app.schemas import (
-    REVIEWERS, CheckOut, DuplicatesOut, DuplicateWarning, EventOut, LookalikeOut, MergeOut, MergePair, MergeRequest, NewEvent, NewPlayer,
-    NotTheSame, OptionsOut, PlayerDetails, PlayerOut, Position, PreviewOut, SharedMatchOut, SuspectedPairOut, TeamOut, TotalsOut, User,
+    REVIEWERS, AddedSinceOut, CheckOut, DuplicatesOut, DuplicateWarning, EventOut, HistoryOut, LookalikeOut, MergeOut, MergePair, MergeRecord,
+    MergeRequest, NewEvent, NewPlayer, NotTheSame, OptionsOut, PlayerDetails, PlayerOut, Position, PreviewOut, SharedMatchOut, SuspectedPairOut,
+    TeamOut, TotalsOut, UndoOut, UndoRequest, User,
 )
+from app.undoing import MergeNotFound, merge_history, undo_merge
 
 app = FastAPI(title="Duplicate Player Finder")
 
@@ -42,8 +44,9 @@ def merge_refused(request: Request, error: MergeRefused):
     return JSONResponse({"detail": str(error)}, status_code=409)
 
 
+@app.exception_handler(MergeNotFound)
 @app.exception_handler(PlayerNotFound)
-def player_not_found(request: Request, error: PlayerNotFound):
+def not_found(request: Request, error: Exception):
     return JSONResponse({"detail": str(error)}, status_code=404)
 
 
@@ -147,6 +150,36 @@ def merge(wanted: MergeRequest, session: Database) -> MergeOut:
     check_reviewer(wanted.user)
     done = merge_players(session, wanted.keep_id, wanted.merge_id, wanted.user, wanted.take_from_merged, wanted.minutes, wanted.reason)
     return MergeOut(merge_id=done.id, player=players_out(session, [current_player(session, wanted.keep_id)])[0])
+
+
+@app.get("/merges")
+def history(session: Database) -> HistoryOut:
+    """The latest merges, newest first."""
+    return HistoryOut(merges=[MergeRecord(**row) for row in merge_history(session)])
+
+
+def undo_out(session, report):
+    kept, restored = players_out(session, [report.kept, report.restored])
+    return UndoOut(
+        kept=kept, restored=restored, changed_since=report.changed_since,
+        added_since=[AddedSinceOut.model_validate(item) for item in report.added_since],
+    )
+
+
+@app.post("/merges/{merge_id}/undo/preview")
+def preview_undo(merge_id: int, session: Database) -> UndoOut:
+    """Show what an undo would do, by doing it and cancelling it. Nothing is saved."""
+    with session.begin_nested() as trial:
+        result = undo_out(session, undo_merge(session, merge_id, "Preview", "Preview"))
+        trial.rollback()
+    return result
+
+
+@app.post("/merges/{merge_id}/undo")
+def undo(merge_id: int, wanted: UndoRequest, session: Database) -> UndoOut:
+    """Put back everything a merge changed. Either all of it is saved or none of it."""
+    check_reviewer(wanted.user)
+    return undo_out(session, undo_merge(session, merge_id, wanted.user, wanted.reason))
 
 
 @app.post("/matches/{match_id}/events", status_code=201)

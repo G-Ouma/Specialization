@@ -73,7 +73,10 @@ def merge_players(session, kept_id, merged_id, user, take_from_merged=(), minute
     kept, merged = preview.kept, preview.merged
     check_minutes(preview.shared, minutes)
 
-    merge = Merge(kept_player_id=kept_id, merged_player_id=merged_id, merged_by=user, reason=reason)
+    # Without a reason from the user, the log keeps what made them look the same
+    reason = reason or ", ".join(preview.comparison.reasons)
+    # The time once the records are locked. Anything saved for them later is new, which undo needs to know
+    merge = Merge(kept_player_id=kept_id, merged_player_id=merged_id, merged_by=user, reason=reason, created_at=func.clock_timestamp())
     session.add(merge)
     session.flush()
     changes = []
@@ -169,7 +172,7 @@ def join_shared_matches(session, kept_id, merged_id, minutes, log):
     rows = session.scalars(select(Appearance).where(Appearance.match_id.in_(minutes), Appearance.player_id.in_((kept_id, merged_id)))).all()
     for row in rows:
         if row.player_id == merged_id:
-            log(Appearance, row.id, {name: getattr(row, name) for name in ("match_id", "player_id", "team_id", "minutes")}, None)
+            log(Appearance, row.id, {name: as_json(getattr(row, name)) for name in ("match_id", "player_id", "team_id", "minutes", "created_at")}, None)
             session.execute(delete(Appearance).where(Appearance.id == row.id))
         elif row.minutes != minutes[row.match_id]:
             log(Appearance, row.id, {"minutes": row.minutes}, {"minutes": minutes[row.match_id]})
@@ -179,9 +182,7 @@ def join_shared_matches(session, kept_id, merged_id, minutes, log):
 
 def check_nothing_lost(session, preview, minutes):
     """Compare the new totals with what they should be, and stop the merge if anything is off."""
-    # Check now, not when saving, that every event still belongs to an appearance
-    session.execute(text("SET CONSTRAINTS ALL IMMEDIATE"))
-    session.execute(text("SET CONSTRAINTS ALL DEFERRED"))
+    check_events_have_appearances(session)
     expected = Totals(*(a + b for a, b in zip(astuple(preview.kept_totals), astuple(preview.merged_totals))))
     # A match in which both appear counts once, with the minutes that were given
     expected.matches -= len(preview.shared)
@@ -189,6 +190,12 @@ def check_nothing_lost(session, preview, minutes):
     totals = totals_for(session, (preview.kept.id, preview.merged.id))
     if totals[preview.kept.id] != expected or totals[preview.merged.id] != Totals():
         raise RuntimeError(f"The totals don't add up after merging: expected {expected}, got {totals}")
+
+
+def check_events_have_appearances(session):
+    """Apply the database's rule now instead of when saving, so a problem stops the work here."""
+    session.execute(text("SET CONSTRAINTS ALL IMMEDIATE"))
+    session.execute(text("SET CONSTRAINTS ALL DEFERRED"))
 
 
 def as_json(value):
