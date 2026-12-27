@@ -5,11 +5,16 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
+from app.models import EVENT_KINDS
 from app.text import search_key
 
 Position = Literal["Goalkeeper", "Defender", "Midfielder", "Forward"]
 # There are no logins yet, so the page offers these made-up users
 User = Literal["Amina", "Peter", "Grace"]
+# Everyone can add players, but only reviewers can merge them or mark them as different people
+REVIEWERS = ("Grace",)
+
+Reason = Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=500)]
 
 
 class PlayerDetails(BaseModel):
@@ -37,7 +42,7 @@ class PlayerDetails(BaseModel):
 class DifferentPerson(BaseModel):
     """A lookalike the user has checked and says is somebody else."""
     player_id: int
-    reason: Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=500)]
+    reason: Reason
 
 
 class NewPlayer(PlayerDetails):
@@ -93,3 +98,78 @@ class OptionsOut(BaseModel):
     teams: list[TeamOut]
     positions: list[str]
     users: list[str]
+    reviewers: list[str]
+
+
+class SuspectedPairOut(BaseModel):
+    first: PlayerOut
+    second: PlayerOut
+    level: str
+    reasons: list[str]
+
+
+class DuplicatesOut(BaseModel):
+    pairs: list[SuspectedPairOut]
+
+
+class NotTheSame(BaseModel):
+    first_id: int
+    second_id: int
+    user: User
+    reason: Reason
+
+
+Detail = Literal["name", "date_of_birth", "team_id", "position", "shirt_number"]
+
+
+class MergePair(BaseModel):
+    keep_id: int
+    merge_id: int
+
+
+class MergeRequest(MergePair):
+    user: User
+    # Details to copy from the record that will be hidden
+    take_from_merged: list[Detail] = []
+    # The real minutes for each match in which both records appear, by match ID
+    minutes: dict[int, int] = {}
+    reason: Reason | None = None
+
+
+class SharedMatchOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    match_id: int
+    played_on: date
+    home: str
+    away: str
+    kept_minutes: int
+    merged_minutes: int
+    length: int
+    suggested_minutes: int
+
+
+class PreviewOut(BaseModel):
+    kept: PlayerOut
+    merged: PlayerOut
+    level: str | None
+    reasons: list[str]
+    warnings: list[str]
+    suggested_details: list[Detail]
+    shared: list[SharedMatchOut]
+
+
+class MergeOut(BaseModel):
+    merge_id: int
+    player: PlayerOut
+
+
+class NewEvent(BaseModel):
+    player_id: int
+    kind: Literal[EVENT_KINDS]
+    minute: Annotated[int, Field(ge=0, le=130)]
+
+
+class EventOut(NewEvent):
+    id: int
+    match_id: int

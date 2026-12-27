@@ -67,6 +67,24 @@ def current_player(session, player_id):
     return player
 
 
+def record_event(session, match_id, player_id, kind, minute):
+    """Save a live event. If the player's record was merged, even a moment ago, it goes to the kept one."""
+    while True:
+        # Waits for a merge of this player to finish, and stops a new one from starting before this is saved
+        player = session.scalar(select(Player).where(Player.id == player_id).with_for_update(read=True).execution_options(populate_existing=True))
+        if player is None:
+            return None
+        if player.merged_into_id is None:
+            break
+        player_id = player.merged_into_id
+    if session.scalar(select(Appearance.id).where(Appearance.match_id == match_id, Appearance.player_id == player_id)) is None:
+        return None
+    event = Event(match_id=match_id, player_id=player_id, kind=kind, minute=minute)
+    session.add(event)
+    session.flush()
+    return event
+
+
 def totals_for(session, player_ids):
     """Totals for each player, counted from their matches and events."""
     totals = {player_id: Totals() for player_id in player_ids}

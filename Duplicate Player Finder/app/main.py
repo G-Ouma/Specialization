@@ -10,10 +10,14 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.database import SessionLocal
-from app.matching import find_lookalikes
+from app.matching import find_lookalikes, find_suspected_pairs
+from app.merging import MergeRefused, PlayerNotFound, mark_different, merge_players, preview_merge
 from app.models import Team
-from app.players import PossibleDuplicate, add_player, current_player, details_from, totals_for
-from app.schemas import CheckOut, DuplicateWarning, LookalikeOut, NewPlayer, OptionsOut, PlayerDetails, PlayerOut, Position, TeamOut, TotalsOut, User
+from app.players import PossibleDuplicate, add_player, current_player, details_from, record_event, totals_for
+from app.schemas import (
+    REVIEWERS, CheckOut, DuplicatesOut, DuplicateWarning, EventOut, LookalikeOut, MergeOut, MergePair, MergeRequest, NewEvent, NewPlayer,
+    NotTheSame, OptionsOut, PlayerDetails, PlayerOut, Position, PreviewOut, SharedMatchOut, SuspectedPairOut, TeamOut, TotalsOut, User,
+)
 
 app = FastAPI(title="Duplicate Player Finder")
 
@@ -33,7 +37,18 @@ def possible_duplicate(request: Request, error: PossibleDuplicate):
     return JSONResponse(DuplicateWarning(detail=str(error), lookalikes=error.lookalikes).model_dump(mode="json"), status_code=409)
 
 
+@app.exception_handler(MergeRefused)
+def merge_refused(request: Request, error: MergeRefused):
+    return JSONResponse({"detail": str(error)}, status_code=409)
+
+
+@app.exception_handler(PlayerNotFound)
+def player_not_found(request: Request, error: PlayerNotFound):
+    return JSONResponse({"detail": str(error)}, status_code=404)
+
+
 def players_out(session, players):
+    players = list(players)
     teams = dict(session.execute(select(Team.id, Team.name).where(Team.id.in_({player.team_id for player in players}))).all())
     totals = totals_for(session, [player.id for player in players])
     return [
@@ -55,11 +70,16 @@ def check_team(session, team_id):
         raise HTTPException(422, "There is no club with that ID")
 
 
+def check_reviewer(user):
+    if user not in REVIEWERS:
+        raise HTTPException(403, f"Only a reviewer can do this. The reviewer is {' or '.join(REVIEWERS)}.")
+
+
 @app.get("/options")
 def options(session: Database) -> OptionsOut:
     """The clubs, positions and users to choose from."""
     teams = [TeamOut.model_validate(team) for team in session.scalars(select(Team).order_by(Team.name))]
-    return OptionsOut(teams=teams, positions=get_args(Position), users=get_args(User))
+    return OptionsOut(teams=teams, positions=get_args(Position), users=get_args(User), reviewers=REVIEWERS)
 
 
 @app.post("/players/check")
@@ -89,6 +109,53 @@ def read_player(player_id: int, session: Database) -> PlayerOut:
     if player is None:
         raise HTTPException(404, "There is no player with that ID")
     return players_out(session, [player])[0]
+
+
+@app.get("/duplicates")
+def suspected_duplicates(session: Database) -> DuplicatesOut:
+    """Pairs of existing players who look like the same person, strongest first."""
+    pairs = find_suspected_pairs(session)
+    everyone = {player.id: player for pair in pairs for player in (pair.first, pair.second)}
+    players = {player.id: player for player in players_out(session, everyone.values())}
+    return DuplicatesOut(pairs=[
+        SuspectedPairOut(first=players[pair.first.id], second=players[pair.second.id], level=pair.comparison.level, reasons=pair.comparison.reasons)
+        for pair in pairs
+    ])
+
+
+@app.post("/duplicates/dismiss", status_code=204)
+def dismiss_pair(pair: NotTheSame, session: Database) -> None:
+    """Mark two players as different people, so the pair is not flagged again."""
+    check_reviewer(pair.user)
+    mark_different(session, pair.first_id, pair.second_id, pair.user, pair.reason)
+
+
+@app.post("/merges/preview")
+def preview(pair: MergePair, session: Database) -> PreviewOut:
+    """Show what a merge would do. Nothing is saved."""
+    result = preview_merge(session, pair.keep_id, pair.merge_id)
+    kept, merged = players_out(session, [result.kept, result.merged])
+    return PreviewOut(
+        kept=kept, merged=merged, level=result.comparison.level, reasons=result.comparison.reasons, warnings=result.warnings,
+        suggested_details=result.suggested_details, shared=[SharedMatchOut.model_validate(match) for match in result.shared],
+    )
+
+
+@app.post("/merges", status_code=201)
+def merge(wanted: MergeRequest, session: Database) -> MergeOut:
+    """Merge one record into another. Either all of it is saved or none of it."""
+    check_reviewer(wanted.user)
+    done = merge_players(session, wanted.keep_id, wanted.merge_id, wanted.user, wanted.take_from_merged, wanted.minutes, wanted.reason)
+    return MergeOut(merge_id=done.id, player=players_out(session, [current_player(session, wanted.keep_id)])[0])
+
+
+@app.post("/matches/{match_id}/events", status_code=201)
+def add_event(match_id: int, new: NewEvent, session: Database) -> EventOut:
+    """Record something a player did. An event for a merged record goes to the one that was kept."""
+    event = record_event(session, match_id, new.player_id, new.kind, new.minute)
+    if event is None:
+        raise HTTPException(404, "That player did not appear in that match")
+    return EventOut(id=event.id, match_id=event.match_id, player_id=event.player_id, kind=event.kind, minute=event.minute)
 
 
 app.mount("/", StaticFiles(directory=Path(__file__).resolve().parent.parent / "frontend", html=True), name="frontend")

@@ -1,51 +1,9 @@
+import { el, fillUsers, playerCard, recordText, request, sentence, showDate, showResult } from "./common.js";
+
 const form = document.getElementById("player-form");
 const result = document.getElementById("result");
 const formError = document.getElementById("form-error");
 const userList = document.getElementById("user");
-
-// Build an element. Text is always set as text, so a name can never run as code.
-function el(tag, options = {}, ...children) {
-    const { text, on = {}, ...rest } = options;
-    const element = document.createElement(tag);
-    for (const [name, value] of Object.entries(rest)) {
-        if (value !== undefined && value !== false) element.setAttribute(name, value === true ? "" : value);
-    }
-    for (const [event, handler] of Object.entries(on)) element.addEventListener(event, handler);
-    if (text !== undefined) element.textContent = text;
-    element.append(...children.filter(Boolean));
-    return element;
-}
-
-async function request(path, body) {
-    const options = body && { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
-    let response;
-    try {
-        response = await fetch(path, options);
-    } catch {
-        throw new Error("The server can't be reached. Check your connection and try again.");
-    }
-    const data = await response.json().catch(() => null);
-    // 409 means "likely already here", which the page handles
-    if (!response.ok && response.status !== 409) throw new Error(errorText(data));
-    return { status: response.status, data };
-}
-
-function errorText(data) {
-    if (typeof data?.detail === "string") return data.detail;
-    if (Array.isArray(data?.detail)) {
-        const names = { name: "Name", date_of_birth: "Date of birth", shirt_number: "Shirt number", reason: "Reason" };
-        return data.detail.map((item) => `${names[item.loc.at(-1)] ?? "Form"}: ${item.msg.replace("Value error, ", "")}`).join(". ");
-    }
-    return "Something went wrong. Nothing was saved, so please try again.";
-}
-
-function showDate(value) {
-    return value && new Date(`${value}T00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
-}
-
-function count(number, word) {
-    return `${number} ${word}${number === 1 ? "" : word.endsWith("ch") ? "es" : "s"}`;
-}
 
 function readForm() {
     const value = (name) => form.elements[name].value.trim() || null;
@@ -61,11 +19,7 @@ function showError(message) {
     formError.hidden = !message;
 }
 
-function show(...content) {
-    result.replaceChildren(...content);
-    result.focus({ preventScroll: true });
-    result.scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
-}
+const show = (...content) => showResult(result, ...content);
 
 // The step before saving: show everyone who looks the same
 
@@ -120,7 +74,7 @@ function lookalikeCard(details, { player, level, reasons }, onReason) {
             el("h3", { text: player.name }),
             el("span", { class: "level", text: isLikely ? "Likely the same" : "Possibly the same" }),
         ),
-        el("p", { class: "why", text: `${reasons[0][0].toUpperCase()}${reasons.join(", ").slice(1)}.` }),
+        el("p", { class: "why", text: sentence(reasons) }),
         comparisonTable(details, player),
         el("p", { class: "record", text: recordText(player.totals) }),
         el("div", { class: "actions" },
@@ -148,11 +102,6 @@ function comparisonTable(details, player) {
     );
 }
 
-function recordText(totals) {
-    if (!totals.matches) return "No matches yet";
-    return `${count(totals.matches, "match")}, ${count(totals.goals, "goal")}, ${count(totals.assists, "assist")}`;
-}
-
 // The two endings: use the player who is already here, or save a new one
 
 function showExisting(player) {
@@ -161,15 +110,6 @@ function showExisting(player) {
         el("h2", { text: `Use ${player.name}'s record` }),
         el("p", { class: "intro", text: "Nothing new was added, so all their matches stay together." }),
         playerCard(player),
-    );
-}
-
-function playerCard(player) {
-    const facts = [player.team, player.position, player.shirt_number && `Shirt ${player.shirt_number}`, player.date_of_birth && `Born ${showDate(player.date_of_birth)}`];
-    return el("article", { class: "card" },
-        el("div", { class: "card-top" }, el("h3", { text: player.name }), el("span", { class: "number", text: `Player ${player.id}` })),
-        el("p", { class: "why", text: facts.filter(Boolean).join(" · ") || "No other details yet" }),
-        el("p", { class: "record", text: recordText(player.totals) }),
     );
 }
 
@@ -219,7 +159,7 @@ try {
     const { data } = await request("options");
     form.elements.team_id.append(...data.teams.map((team) => el("option", { value: team.id, text: team.name })));
     form.elements.position.append(...data.positions.map((position) => el("option", { value: position, text: position })));
-    userList.append(...data.users.map((user) => el("option", { value: user, text: user })));
+    fillUsers(userList, data);
 } catch (error) {
     showError(error.message);
 }

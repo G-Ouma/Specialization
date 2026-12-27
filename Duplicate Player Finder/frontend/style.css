@@ -20,13 +20,17 @@ body {
 
 button, input, select { font: inherit; color: inherit; }
 :focus-visible { outline: 3px solid #60a5fa; outline-offset: 2px; }
-#result:focus { outline: none; }
+#result:focus, #page:focus { outline: none; }
 
 header { background: var(--header); color: white; }
 .bar, main { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
 .bar { display: flex; justify-content: space-between; align-items: center; gap: 16px; min-height: 64px; }
 .brand { font-size: 18px; font-weight: 700; }
 .user { display: flex; align-items: center; gap: 8px; font-size: 14px; color: #cbd5e1; }
+.bar nav { display: flex; gap: 4px; margin-right: auto; margin-left: 16px; }
+.bar a { display: flex; align-items: center; min-height: 40px; padding: 4px 12px; border-radius: 8px; color: #cbd5e1; font-weight: 600; font-size: 15px; text-decoration: none; }
+.bar a:hover { color: white; }
+.bar a[aria-current] { color: white; background: rgb(255 255 255 / 0.14); }
 .user select { width: auto; min-height: 40px; padding: 4px 8px; }
 
 main { padding-top: 32px; padding-bottom: 64px; }
@@ -91,7 +95,48 @@ tbody th { color: var(--muted); font-weight: 400; }
 .reason { margin-top: 16px; }
 .decide { display: grid; justify-items: start; gap: 12px; margin-top: 20px; }
 
+/* Review duplicates */
+.done, .warning { margin-top: 16px; padding: 12px 16px; border-radius: 8px; }
+.done { background: var(--same); }
+.warning { background: var(--likely-soft); color: var(--likely); font-weight: 600; }
+.pairs { display: grid; gap: 12px; margin-top: 24px; padding: 0; list-style: none; }
+.pairs .card { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 24px; align-items: center; padding: 18px 24px; }
+.pair-names { display: grid; gap: 10px; }
+.pairs h2 { font-size: 17px; overflow-wrap: anywhere; }
+.pairs .record { margin-top: 0; }
+.pair-why { font-size: 15px; }
+.pair-why .level { display: inline-block; margin-bottom: 6px; }
+
+.back { min-height: 40px; margin: -12px 0 8px -10px; padding: 4px 10px; background: none; color: var(--accent); }
+.back:hover { background: var(--same); }
+#page > .card { margin-top: 20px; }
+.merge-table { margin-top: 0; font-size: 15px; }
+.merge-table thead td { width: 112px; }
+.merge-table small, .match small { display: block; font-weight: 400; font-size: 13px; color: var(--muted); }
+.merge-table tbody + tbody tr:first-child > * { border-top: 2px solid var(--border-input); }
+.merge-table .after { background: var(--same); font-weight: 600; color: var(--text); }
+.merge-table thead th { vertical-align: top; }
+.choice { display: flex; align-items: flex-start; gap: 8px; font-size: inherit; font-weight: 400; cursor: pointer; }
+.choice input { flex-shrink: 0; width: 18px; min-height: 18px; margin: 2px 0 0; accent-color: var(--accent); }
+.small { margin-top: 16px; font-size: 14px; }
+.match { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-top: 16px; font-size: 15px; }
+.match input { width: 90px; margin: 0; }
+.different { max-width: 480px; margin-top: 16px; }
+.different button { justify-self: start; }
+.hint:not(:empty) { margin-top: 12px; }
+.decide .hint { margin-top: 0; }
+
 @media (max-width: 800px) {
+    .bar { flex-wrap: wrap; gap: 0 16px; }
+    .bar nav { order: 3; width: 100%; margin: 0 -8px; padding-bottom: 8px; }
+    .bar .brand { flex: 1; }
+    .pairs .card { grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 18px; }
+    .card.merge { padding: 12px 6px; }
+    .merge .small { margin-left: 4px; }
+    .merge-table th, .merge-table td { padding: 7px 4px; }
+    .merge-table { font-size: 13px; }
+    .merge-table thead td { width: 64px; }
+    .choice { flex-direction: column; gap: 2px; }
     .bar, main { padding-left: 16px; padding-right: 16px; }
     .brand { font-size: 16px; }
     .user { flex-direction: column; align-items: flex-start; gap: 2px; padding: 8px 0; font-size: 12px; }
@@ -102,5 +147,11 @@ tbody th { color: var(--muted); font-weight: 400; }
     .actions button { padding: 8px 4px; font-size: 15px; }
     thead td { width: 66px; }
     th, td { padding: 7px 6px; }
-    form button, .decide button { width: 100%; }
+    #player-form button, .decide button { width: 100%; }
+}
+
+@media (max-width: 350px) {
+    .merge-table { font-size: 12px; }
+    .merge-table thead td { width: 58px; }
+    .merge-table th, .merge-table td { padding: 7px 2px; }
 }

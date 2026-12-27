@@ -4,7 +4,7 @@ When the same player is entered twice, their matches and goals are split between
 
 All clubs, players and matches are made up. Names are random combinations of common names, so a match with a real person is a coincidence.
 
-**Status: in progress.** You can add players and get warned about duplicates. Next come merging and undo.
+**Status: in progress.** You can add players, get warned about duplicates and merge them. Next comes undo.
 
 ![Adding Muhamad Onyango shows that Mohamed Onyango, with the same date of birth and club, is likely the same player](docs/add-player.png)
 
@@ -18,7 +18,27 @@ The page checks for lookalikes before anything is saved, and shows the two recor
 
 If two people add the same player at the same moment, the second one still gets the warning, because adding happens one at a time.
 
-There are no logins yet. The page offers three made-up users, so the names on decisions are only for the demo.
+## Merging two records
+
+![Two records of Stephen Otieno side by side, with the totals after merging in a third column](docs/merge.png)
+
+The Review duplicates page lists every suspected pair. Opening one shows both records and what the merged record will look like.
+
+1. **Choose** which record to keep, and which details to keep where they differ.
+2. **Lock.** Both records are locked, so nobody else can change them halfway.
+3. **Move.** Every match and event goes to the kept record. Each changed row is logged with its old and new values.
+4. **Hide.** The other record is hidden, not deleted, and its ID leads to the kept one.
+5. **Check.** If the new totals don't add up, everything is cancelled.
+
+Steps 2 to 5 are one transaction, so either all of it is saved or none of it is.
+
+**When both records are in the same match:** if they were opponents, the merge is refused. If they were on the same team, the user enters the minutes the player really played.
+
+**During a live match:** an event sent for a record that is being merged waits a moment, then goes to the kept record.
+
+### Who can do what
+
+There are no logins yet. The pages offer three made-up users. Everyone can add players, but only Grace, the reviewer, can merge them. Because anyone can pick any name, this shows the idea and protects nothing until there are logins.
 
 ### The API
 
@@ -27,6 +47,11 @@ There are no logins yet. The page offers three made-up users, so the names on de
 | `POST /players/check` | Returns lookalikes with the reasons, and saves nothing |
 | `POST /players` | Adds a player, or answers 409 with the lookalikes when one is likely the same |
 | `GET /players/{id}` | A player with totals counted from their matches |
+| `GET /duplicates` | Suspected pairs, strongest first |
+| `POST /duplicates/dismiss` | Marks a pair as different people |
+| `POST /merges/preview` | Shows both records and any shared matches, and saves nothing |
+| `POST /merges` | Merges one record into another |
+| `POST /matches/{id}/events` | Records a live event, such as a goal |
 | `GET /options` | The clubs, positions and users to choose from |
 
 With the app running, `/docs` lists every field.
@@ -59,12 +84,13 @@ The mistakes in this data are made up too, so real data could give different res
 ### Limits
 
 - Checking one new player took about 40 ms with 20,000 players in the database. Checking all 20,000 against each other took about a minute and a half, so a large system should do that in the background.
+- "Different people" is remembered for that pair of records only. If one of them is later merged into a third record, that record can be flagged against the other again.
 - The list of common spellings is short, and names outside it rely on the similarity search.
 
 ## How the data is stored
 
 - **Totals are never stored.** Goals and minutes are counted from match rows, so when a merge moves the rows, the totals are right.
-- **A merged record is hidden, not deleted.** It points to the record that was kept, so old links can still work.
+- **A merged record is hidden, not deleted.** It points to the record that was kept, so old links still work.
 - **Every row a merge changes has its own place in the log**, with its values before and after. Undo will read that log.
 - **The database enforces the important rules itself.** A player appears once in a match, an event needs an appearance, and a record can only be in one active merge at a time.
 
