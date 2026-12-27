@@ -6,7 +6,7 @@ from sqlalchemy import CheckConstraint, Date, DateTime, ForeignKey, ForeignKeyCo
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, validates
 
-from app.text import search_key
+from app.text import match_key, search_key
 
 # A "shot" is a shot that did not go in. A shot that did is recorded as a "goal".
 EVENT_KINDS = ("goal", "assist", "shot", "yellow_card", "red_card")
@@ -25,14 +25,19 @@ class Team(Base):
 
 class Player(Base):
     __tablename__ = "players"
-    __table_args__ = (CheckConstraint("merged_into_id <> id", name="ck_players_not_merged_into_self"),)
+    __table_args__ = (
+        CheckConstraint("merged_into_id <> id", name="ck_players_not_merged_into_self"),
+        # Finds similar names without reading the whole table
+        Index("ix_players_match_name", "match_name", postgresql_using="gin", postgresql_ops={"match_name": "gin_trgm_ops"}),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(100))
-    # The name in a simple form for comparing, kept in step with name
+    # Simple forms of the name, kept in step with it: one for searching, one for spotting duplicates
     search_name: Mapped[str] = mapped_column(String(100), index=True)
+    match_name: Mapped[str] = mapped_column(String(100))
     # Optional details: a missing one says nothing about whether two players are the same
-    date_of_birth: Mapped[date | None] = mapped_column(Date)
+    date_of_birth: Mapped[date | None] = mapped_column(Date, index=True)
     team_id: Mapped[int | None] = mapped_column(ForeignKey("teams.id"), index=True)
     position: Mapped[str | None] = mapped_column(String(50))
     shirt_number: Mapped[int | None]
@@ -41,8 +46,9 @@ class Player(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     @validates("name")
-    def update_search_name(self, key, value):
+    def update_simple_names(self, key, value):
         self.search_name = search_key(value)
+        self.match_name = match_key(value)
         return value
 
 
