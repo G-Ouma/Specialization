@@ -40,10 +40,11 @@ def test_migrations_match_the_models(engine):
     command.check(alembic_config())
 
 
-def test_search_name_follows_the_name(session, players):
-    players[0].name = "Brian Ng'ang'a"
+def test_simple_names_follow_the_name(session, players):
+    players[0].name = "Bryan Ng'ang'a"
     session.flush()
-    assert players[0].search_name == "brian nganga"
+    assert players[0].search_name == "bryan nganga"
+    assert players[0].match_name == "brian nganga"
 
 
 def test_a_player_appears_once_in_a_match(session, match, players):

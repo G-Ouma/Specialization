@@ -4,7 +4,37 @@ When the same player is entered twice, their matches and goals are split between
 
 All clubs, players and matches are made up. Names are random combinations of common names, so a match with a real person is a coincidence.
 
-**Status: in progress.** The database and the made-up data are ready. Next come spotting duplicates, warning when one is about to be added, merging, and undo.
+**Status: in progress.** The database, the made-up data and the spotting are ready. Next come warning when a duplicate is about to be added, merging, and undo.
+
+## How duplicates are spotted
+
+The app only suggests. A person always decides, because a name alone can't settle it.
+
+1. **Find candidates.** PostgreSQL's `pg_trgm` finds players with a roughly similar name, and an index keeps it fast. Accents, apostrophes and common spellings such as Mohamed and Muhammad are evened out first. Players with the same date of birth are included too.
+2. **Weigh the details.** Names, date of birth, club, position and shirt number add or remove points, and every reason is kept so it can be shown. The result is "likely the same", "possibly the same" or no warning.
+
+Two rules are worth knowing:
+
+- Achieng and Ochieng are one letter apart but are different names, so a typing mistake only counts when the first letter agrees.
+- Two records that played against each other can't be one person, so they are never flagged.
+
+### How well it works
+
+`python -m app.quality` measures it on 20 made-up seasons that were not used to choose the points:
+
+| | Result |
+|---|---|
+| Duplicates caught | 314 of 320 (98%) |
+| Wrong warnings | 0 of 314 |
+
+The missed pairs it shows are typed with an initial, such as "F. Ali" for "Felix Cheruiyot Ali", with no date of birth. In these seasons both entries always have the same club; when the club was hidden in a separate trial, 298 of 320 (93%) were caught.
+
+The mistakes in this data are made up too, so real data could give different results.
+
+### Limits
+
+- Checking one new player took about 40 ms with 20,000 players in the database. Checking all 20,000 against each other took about a minute and a half, so a large system should do that in the background.
+- The list of common spellings is short, and names outside it rely on the similarity search.
 
 ## How the data is stored
 
@@ -28,11 +58,12 @@ DUPLICATES_DATABASE_URL=postgresql+psycopg://USER:PASSWORD@localhost:5432/duplic
 DUPLICATES_TEST_DATABASE_URL=postgresql+psycopg://USER:PASSWORD@localhost:5432/duplicates_test
 ```
 
-From this folder:
+From this folder, install the packages, add the made-up data, measure the spotting and run the tests:
 
 ```
 pip install -r requirements.txt pytest
 python -m app.sample_data
+python -m app.quality
 python -m pytest
 ```
 
