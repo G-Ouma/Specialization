@@ -1,0 +1,4 @@
+sqlalchemy
+psycopg[binary]
+python-dotenv
+alembic
