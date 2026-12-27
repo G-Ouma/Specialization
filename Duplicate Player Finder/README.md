@@ -4,7 +4,32 @@ When the same player is entered twice, their matches and goals are split between
 
 All clubs, players and matches are made up. Names are random combinations of common names, so a match with a real person is a coincidence.
 
-**Status: in progress.** The database, the made-up data and the spotting are ready. Next come warning when a duplicate is about to be added, merging, and undo.
+**Status: in progress.** You can add players and get warned about duplicates. Next come merging and undo.
+
+![Adding Muhamad Onyango shows that Mohamed Onyango, with the same date of birth and club, is likely the same player](docs/add-player.png)
+
+## Adding a player
+
+The page checks for lookalikes before anything is saved, and shows the two records side by side with the reasons.
+
+- **Same person:** nothing is added, and the page shows the record to use.
+- **Different person:** the user says why. The reason is kept, and that pair is not flagged again.
+- **Likely match:** the player can't be saved until every likely match has a reason. The server enforces this too, not only the page.
+
+If two people add the same player at the same moment, the second one still gets the warning, because adding happens one at a time.
+
+There are no logins yet. The page offers three made-up users, so the names on decisions are only for the demo.
+
+### The API
+
+| Request | What it does |
+|---|---|
+| `POST /players/check` | Returns lookalikes with the reasons, and saves nothing |
+| `POST /players` | Adds a player, or answers 409 with the lookalikes when one is likely the same |
+| `GET /players/{id}` | A player with totals counted from their matches |
+| `GET /options` | The clubs, positions and users to choose from |
+
+With the app running, `/docs` lists every field.
 
 ## How duplicates are spotted
 
@@ -61,10 +86,16 @@ DUPLICATES_TEST_DATABASE_URL=postgresql+psycopg://USER:PASSWORD@localhost:5432/d
 From this folder, install the packages, add the made-up data, measure the spotting and run the tests:
 
 ```
-pip install -r requirements.txt pytest
+pip install -r requirements.txt pytest httpx2
 python -m app.sample_data
 python -m app.quality
 python -m pytest
+```
+
+Then start the app and open http://localhost:8000:
+
+```
+python -m uvicorn app.main:app --reload
 ```
 
 The tests delete everything in the test database, and refuse to run if its name doesn't contain "test".
