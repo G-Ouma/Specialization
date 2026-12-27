@@ -103,7 +103,7 @@ jobs:
           python-version: ${{ env.PYTHON_VERSION }}
           cache: pip
           cache-dependency-path: Duplicate Player Finder/requirements.txt
-      - run: pip install -r requirements.txt pytest
+      - run: pip install -r requirements.txt pytest httpx2
       - run: python -m pytest -v
 
   ai-proposal-assistant:

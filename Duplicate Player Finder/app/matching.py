@@ -74,7 +74,7 @@ def compare(first, second, shared=None):
         if first.team_id == second.team_id:
             result.add(15, "same club")
         else:
-            result.add(0, "different clubs, which could be a transfer")
+            result.add(0, "different clubs (maybe a transfer)")
     if first.position and first.position == second.position:
         result.add(5, "same position")
     if first.shirt_number and first.shirt_number == second.shirt_number:

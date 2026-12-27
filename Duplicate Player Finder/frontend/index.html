@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Add player · Duplicate Player Finder</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="add-player.js" type="module"></script>
+</head>
+<body>
+    <header>
+        <div class="bar">
+            <p class="brand">Duplicate Player Finder</p>
+            <label class="user">User
+                <select id="user"></select>
+            </label>
+        </div>
+    </header>
+
+    <main>
+        <h1>Add a player</h1>
+        <p class="intro">Fill in what you know. Before anything is saved, we check whether the player is already here.</p>
+
+        <div class="columns">
+            <form id="player-form" class="card" novalidate>
+                <label>Full name
+                    <input name="name" autocomplete="off" maxlength="100" required>
+                </label>
+                <label>Date of birth <span class="optional">optional</span>
+                    <input name="date_of_birth" type="date" min="1950-01-01">
+                </label>
+                <label>Club <span class="optional">optional</span>
+                    <select name="team_id"><option value="">Not known</option></select>
+                </label>
+                <div class="pair">
+                    <label>Position <span class="optional">optional</span>
+                        <select name="position"><option value="">Not known</option></select>
+                    </label>
+                    <label>Shirt number <span class="optional">optional</span>
+                        <input name="shirt_number" type="number" min="1" max="99" inputmode="numeric">
+                    </label>
+                </div>
+                <p id="form-error" class="error" role="alert" hidden></p>
+                <button type="submit" class="primary">Check and add</button>
+            </form>
+
+            <section id="result" aria-live="polite" tabindex="-1"></section>
+        </div>
+    </main>
+</body>
+</html>
