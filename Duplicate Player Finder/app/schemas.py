@@ -1,6 +1,6 @@
 """What the API accepts and returns."""
 
-from datetime import date
+from datetime import date, datetime
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
@@ -162,6 +162,50 @@ class PreviewOut(BaseModel):
 class MergeOut(BaseModel):
     merge_id: int
     player: PlayerOut
+
+
+class MergeRecord(BaseModel):
+    """One line of the history."""
+    id: int
+    kept_id: int
+    kept_name: str
+    merged_id: int
+    merged_name: str
+    merged_by: str
+    created_at: datetime
+    reason: str | None
+    undone_at: datetime | None
+    undone_by: str | None
+    undo_reason: str | None
+
+
+class HistoryOut(BaseModel):
+    merges: list[MergeRecord]
+
+
+class AddedSinceOut(BaseModel):
+    """Something entered after the merge, and the player it belongs to after the undo."""
+    model_config = ConfigDict(from_attributes=True)
+
+    match_id: int
+    played_on: date
+    home: str
+    away: str
+    new_match: bool
+    events: int
+    player_id: int
+
+
+class UndoOut(BaseModel):
+    kept: PlayerOut
+    restored: PlayerOut
+    added_since: list[AddedSinceOut]
+    changed_since: list[str]
+
+
+class UndoRequest(BaseModel):
+    user: User
+    reason: Reason
 
 
 class NewEvent(BaseModel):

@@ -62,6 +62,8 @@ input, select {
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: end; }
 
 button { min-height: 44px; padding: 8px 18px; font-weight: 600; border-radius: 8px; border: 1px solid transparent; cursor: pointer; }
+.button { display: inline-flex; align-items: center; min-height: 44px; padding: 8px 18px; border: 1px solid var(--border-input); border-radius: 8px; background: var(--surface); color: var(--text); font-weight: 600; text-decoration: none; }
+.button:hover { background: var(--soft); }
 .primary { background: var(--accent); color: white; }
 .primary:hover { background: var(--accent-hover); }
 .primary:disabled { background: #cbd5e1; color: #475569; cursor: not-allowed; }
@@ -126,11 +128,26 @@ tbody th { color: var(--muted); font-weight: 400; }
 .hint:not(:empty) { margin-top: 12px; }
 .decide .hint { margin-top: 0; }
 
+/* History */
+.merges .card { grid-template-columns: minmax(0, 1fr) auto; }
+.merges .undone { background: transparent; }
+.merges .level { justify-self: start; }
+.merges .record { margin-top: 4px; }
+.merges .why { font-size: 15px; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.two .label { margin-top: 20px; color: var(--muted); font-size: 14px; font-weight: 600; }
+#page .two .card { margin-top: 8px; }
+.check h2 { font-size: 18px; }
+.check ul { margin-top: 8px; padding-left: 20px; }
+.check li { margin-top: 6px; }
+
 @media (max-width: 800px) {
+    .two { grid-template-columns: minmax(0, 1fr); gap: 0; }
     .bar { flex-wrap: wrap; gap: 0 16px; }
     .bar nav { order: 3; width: 100%; margin: 0 -8px; padding-bottom: 8px; }
     .bar .brand { flex: 1; }
-    .pairs .card { grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 18px; }
+    .bar a { padding: 4px 10px; font-size: 14px; }
+    .pairs .card, .merges .card { grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 18px; }
     .card.merge { padding: 12px 6px; }
     .merge .small { margin-left: 4px; }
     .merge-table th, .merge-table td { padding: 7px 4px; }
@@ -151,6 +168,8 @@ tbody th { color: var(--muted); font-weight: 400; }
 }
 
 @media (max-width: 350px) {
+    .bar nav { gap: 0; }
+    .bar a { padding: 4px 8px; font-size: 13px; white-space: nowrap; }
     .merge-table { font-size: 12px; }
     .merge-table thead td { width: 58px; }
     .merge-table th, .merge-table td { padding: 7px 2px; }

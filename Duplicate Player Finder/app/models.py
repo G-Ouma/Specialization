@@ -75,6 +75,8 @@ class Appearance(Base):
     player_id: Mapped[int] = mapped_column(ForeignKey("players.id"), index=True)
     team_id: Mapped[int] = mapped_column(ForeignKey("teams.id"))
     minutes: Mapped[int]
+    # The time of saving, not the start of the transaction, so a row that waited for a merge counts as after it
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.clock_timestamp())
 
 
 class Event(Base):
@@ -97,6 +99,7 @@ class Event(Base):
     player_id: Mapped[int]
     kind: Mapped[str] = mapped_column(String(20))
     minute: Mapped[int]
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.clock_timestamp())
 
 
 class NotDuplicate(Base):

@@ -11,67 +11,10 @@ from sqlalchemy.orm import Session
 from app import merging
 from app.matching import find_suspected_pairs
 from app.merging import MergeRefused, merge_players, preview_merge
-from app.models import Appearance, Event, Match, Merge, MergeChange, NotDuplicate, Player, Team
+from app.models import Event, Merge, MergeChange, NotDuplicate, Player
 from app.players import Totals, record_event, totals_for
 from app.sample_data import make_dataset, save
-from app.schemas import REVIEWERS
-
-REVIEWER = REVIEWERS[0]
-
-
-class Season:
-    """Two clubs, and two records of Brian Otieno who played one match each."""
-
-    def __init__(self, session):
-        self.session = session
-        self.home, self.away = Team(name="Home FC"), Team(name="Away FC")
-        session.add_all([self.home, self.away])
-        session.flush()
-        self.kept = self.player("Brian Otieno", date_of_birth=date(2001, 4, 10), team_id=self.home.id)
-        self.merged = self.player("Bryan Otieno", position="Forward", team_id=self.home.id)
-        self.first, self.second = self.match(1), self.match(8)
-        self.play(self.first, self.kept, 90, "goal", "shot")
-        self.play(self.second, self.merged, 70, "goal", "assist", "yellow_card")
-
-    def player(self, name, **details):
-        player = Player(name=name, **details)
-        self.session.add(player)
-        self.session.flush()
-        return player.id
-
-    def match(self, day):
-        match = Match(played_on=date(2026, 3, day), home_team_id=self.home.id, away_team_id=self.away.id)
-        self.session.add(match)
-        self.session.flush()
-        return match.id
-
-    def play(self, match, player, minutes, *events, team=None):
-        self.session.add(Appearance(match_id=match, player_id=player, team_id=(team or self.home).id, minutes=minutes))
-        self.session.flush()
-        self.session.add_all(Event(match_id=match, player_id=player, kind=kind, minute=10) for kind in events)
-        self.session.flush()
-
-    def totals(self, player):
-        return totals_for(self.session, [player])[player]
-
-
-@pytest.fixture
-def season(session):
-    return Season(session)
-
-
-@pytest.fixture
-def saved(database):
-    """The same season, really saved, for tests that need more than one transaction."""
-    with Session(database, expire_on_commit=False) as session, session.begin():
-        return Season(session)
-
-
-def snapshot(session):
-    """Every row of every table that a merge could change."""
-    tables = (Player, Appearance, Event, Merge, MergeChange)
-    return {table.__tablename__: sorted(tuple(row) for row in session.execute(select(table.__table__))) for table in tables}
-
+from tests.seasons import REVIEWER, snapshot
 
 # An ordinary merge
 
@@ -111,7 +54,9 @@ def test_every_changed_row_is_logged(session, season):
     assert logged["players", season.kept].before == {"name": "Brian Otieno"}
     assert logged["players", season.kept].after == {"name": "Bryan Otieno"}
     removed = [change for change in logged.values() if change.after is None]
-    assert [change.before for change in removed] == [{"match_id": season.first, "player_id": season.merged, "team_id": season.home.id, "minutes": 30}]
+    assert len(removed) == 1
+    expected = {"match_id": season.first, "player_id": season.merged, "team_id": season.home.id, "minutes": 30}
+    assert removed[0].before.items() >= expected.items()
 
 
 def test_merging_every_duplicate_in_the_made_up_season(session):

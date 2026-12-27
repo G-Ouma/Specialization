@@ -19,6 +19,7 @@ os.environ["DUPLICATES_DATABASE_URL"] = TEST_URL
 from app.database import upgrade_database  # noqa: E402
 from app.main import app  # noqa: E402
 from app.sample_data import clear  # noqa: E402
+from tests.seasons import Season  # noqa: E402
 
 
 @pytest.fixture(scope="session")
@@ -53,3 +54,15 @@ def database(engine):
 def client(database):
     with TestClient(app) as client:
         yield client
+
+
+@pytest.fixture
+def season(session):
+    return Season(session)
+
+
+@pytest.fixture
+def saved(database):
+    """The same season, really saved, for tests that need more than one transaction."""
+    with Session(database, expire_on_commit=False) as session, session.begin():
+        return Season(session)

@@ -4,8 +4,6 @@ When the same player is entered twice, their matches and goals are split between
 
 All clubs, players and matches are made up. Names are random combinations of common names, so a match with a real person is a coincidence.
 
-**Status: in progress.** You can add players, get warned about duplicates and merge them. Next comes undo.
-
 ![Adding Muhamad Onyango shows that Mohamed Onyango, with the same date of birth and club, is likely the same player](docs/add-player.png)
 
 ## Adding a player
@@ -36,9 +34,20 @@ Steps 2 to 5 are one transaction, so either all of it is saved or none of it is.
 
 **During a live match:** an event sent for a record that is being merged waits a moment, then goes to the kept record.
 
+## Undoing a merge
+
+![The undo page shows both records as they will be, and lists two events entered after the merge](docs/undo.png)
+
+The History page lists every merge: who did it, when and why. Undo reads the log and puts back exactly the rows the merge changed. Before anything is saved, the page shows how both records will look.
+
+- **Entered after the merge:** a new match stays with the kept record. A new event stays in its match, so it follows that match if it goes back to the other record. All of these are listed for a person to check.
+- **Changed after the merge:** if somebody has corrected a detail, some minutes or an event since, that correction is left alone. Changes to details and minutes are shown with the old value.
+- **Several merges on one player:** the newest is undone first, because later merges build on earlier ones.
+- **The log is never erased.** An undone merge stays in the history with who undid it and why.
+
 ### Who can do what
 
-There are no logins yet. The pages offer three made-up users. Everyone can add players, but only Grace, the reviewer, can merge them. Because anyone can pick any name, this shows the idea and protects nothing until there are logins.
+There are no logins yet. The pages offer three made-up users. Everyone can add players, but only Grace, the reviewer, can merge them or undo a merge. Because anyone can pick any name, this shows the idea and protects nothing until there are logins.
 
 ### The API
 
@@ -51,6 +60,9 @@ There are no logins yet. The pages offer three made-up users. Everyone can add p
 | `POST /duplicates/dismiss` | Marks a pair as different people |
 | `POST /merges/preview` | Shows both records and any shared matches, and saves nothing |
 | `POST /merges` | Merges one record into another |
+| `GET /merges` | The latest 200 merges, newest first |
+| `POST /merges/{id}/undo/preview` | Shows what an undo would do, and saves nothing |
+| `POST /merges/{id}/undo` | Undoes a merge |
 | `POST /matches/{id}/events` | Records a live event, such as a goal |
 | `GET /options` | The clubs, positions and users to choose from |
 
@@ -91,7 +103,7 @@ The mistakes in this data are made up too, so real data could give different res
 
 - **Totals are never stored.** Goals and minutes are counted from match rows, so when a merge moves the rows, the totals are right.
 - **A merged record is hidden, not deleted.** It points to the record that was kept, so old links still work.
-- **Every row a merge changes has its own place in the log**, with its values before and after. Undo will read that log.
+- **Every row a merge changes has its own place in the log**, with its values before and after. Undo reads that log.
 - **The database enforces the important rules itself.** A player appears once in a match, an event needs an appearance, and a record can only be in one active merge at a time.
 
 ## The made-up data
