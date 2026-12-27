@@ -3,6 +3,7 @@ from pathlib import Path
 
 import pytest
 from dotenv import load_dotenv
+from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, make_url, text
 from sqlalchemy.orm import Session
 
@@ -16,6 +17,8 @@ if "test" not in make_url(TEST_URL).database:
 os.environ["DUPLICATES_DATABASE_URL"] = TEST_URL
 
 from app.database import upgrade_database  # noqa: E402
+from app.main import app  # noqa: E402
+from app.sample_data import clear  # noqa: E402
 
 
 @pytest.fixture(scope="session")
@@ -36,3 +39,17 @@ def session(engine):
     with Session(engine) as session:
         yield session
         session.rollback()
+
+
+@pytest.fixture
+def database(engine):
+    """The API saves for real, so clear up after each test."""
+    yield engine
+    with Session(engine) as session, session.begin():
+        clear(session)
+
+
+@pytest.fixture
+def client(database):
+    with TestClient(app) as client:
+        yield client

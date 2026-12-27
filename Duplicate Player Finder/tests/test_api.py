@@ -3,29 +3,12 @@ from datetime import date
 from threading import Barrier
 
 import pytest
-from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.main import app
 from app.models import Appearance, Event, Match, NotDuplicate, Player, Team
-from app.sample_data import clear
 
 BRIAN = {"name": "Brian Otieno", "date_of_birth": "2001-04-10", "position": "Forward", "shirt_number": 9}
-
-
-@pytest.fixture
-def database(engine):
-    """The API saves for real, so clear up after each test."""
-    yield engine
-    with Session(engine) as session, session.begin():
-        clear(session)
-
-
-@pytest.fixture
-def client(database):
-    with TestClient(app) as client:
-        yield client
 
 
 @pytest.fixture
