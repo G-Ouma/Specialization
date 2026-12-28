@@ -18,7 +18,8 @@ DATABASE_URL = os.getenv("DUPLICATES_DATABASE_URL")
 if not DATABASE_URL:
     raise ValueError("Set DUPLICATES_DATABASE_URL to a PostgreSQL database (see the README)")
 
-engine = create_engine(DATABASE_URL)
+# A free online database sleeps when nobody uses it and drops its connections, so check them first
+engine = create_engine(DATABASE_URL, pool_pre_ping=True)
 SessionLocal = sessionmaker(bind=engine)
 
 

@@ -36,7 +36,7 @@ The two projects at the top are the best place to start.
 
 | Project | What it does | Built with |
 |---|---|---|
-| [Duplicate Player Finder](Duplicate%20Player%20Finder/README.md) | Finds players who were entered twice, merges the two records without losing a match or goal, and can undo a wrong merge. | FastAPI, PostgreSQL, SQLAlchemy, JavaScript |
+| [Duplicate Player Finder](Duplicate%20Player%20Finder/README.md) | Finds players who were entered twice, merges the two records without losing a match or goal, and can undo a wrong merge. [Live on Render](https://duplicate-player-finder.onrender.com). | FastAPI, PostgreSQL, SQLAlchemy, JavaScript |
 | [AI Proposal Assistant](AI%20API%20Assistant/AI%20Proposal%20Assistant/README.md) | Reads a client's brief and writes a short freelance proposal. Gemini writes the words; Python works out the price, so the model never invents one. | FastAPI, Gemini, pytest |
 | [Research Brief Generator](Automation%20and%20Productivity/Research%20Brief%20Generator/README.md) | Researches a topic on the web and writes a brief, then checks every citation and figure against the sources. Browser page, PDF, Word and Markdown. | FastAPI, Tavily, Gemini, ReportLab |
 | [PDF Q&A](Automation%20and%20Productivity/PDF%20Q%26A/README.md) | Ask questions about any PDF and get answers with page references. Embeddings are cached and resume after an interruption. | Gemini embeddings, PyMuPDF, NumPy |

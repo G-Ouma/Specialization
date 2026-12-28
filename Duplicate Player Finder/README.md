@@ -6,6 +6,8 @@ When the same player is entered twice, their matches and goals are split between
 - **Merges** two records into one, with every match and goal.
 - **Undoes** a merge that turns out to be wrong, and keeps a history of who did what.
 
+**[Try it live](https://duplicate-player-finder.onrender.com)** The free server sleeps when nobody uses it, so the first page can take about a minute. The made-up players are reset each time it starts.
+
 Built with FastAPI, PostgreSQL, SQLAlchemy and plain JavaScript. All clubs, players and matches are made up. Names are random combinations of common names, so a match with a real person is a coincidence.
 
 ![Adding Muhamad Onyango shows that Mohamed Onyango, with the same date of birth and club, is likely the same player](docs/add-player.png)
@@ -147,6 +149,16 @@ python -m pytest
 They run on a real PostgreSQL database, also on every pull request. Some of them do two things at the same moment, such as two people merging the same player, to check that the locks hold.
 
 The tests delete everything in the test database, and refuse to run if its name doesn't contain "test".
+
+### Putting it online
+
+The live version runs on free Render and Neon plans. Render installs `requirements.txt` in this folder, and starts the app with:
+
+```
+python -m app.sample_data --replace && uvicorn app.main:app --host 0.0.0.0 --port $PORT
+```
+
+`DUPLICATES_DATABASE_URL` is set in Render. Use Neon's direct address, not the pooled one, and a database that holds nothing else, because every start deletes what is in it.
 
 ## Improvements I'd make next
 
