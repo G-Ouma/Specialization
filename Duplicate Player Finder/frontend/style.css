@@ -33,7 +33,8 @@ header { background: var(--header); color: white; }
 .bar a[aria-current] { color: white; background: rgb(255 255 255 / 0.14); }
 .user select { width: auto; min-height: 40px; padding: 4px 8px; }
 
-main { padding-top: 32px; padding-bottom: 64px; }
+main { padding-top: 32px; padding-bottom: 48px; }
+footer { max-width: 1080px; margin: 0 auto; padding: 0 24px 24px; color: var(--muted); font-size: 14px; }
 h1 { font-size: 28px; line-height: 1.2; }
 h2 { font-size: 22px; line-height: 1.3; }
 h3 { font-size: 18px; line-height: 1.3; overflow-wrap: anywhere; }
@@ -154,7 +155,7 @@ tbody th { color: var(--muted); font-weight: 400; }
     .merge-table { font-size: 13px; }
     .merge-table thead td { width: 64px; }
     .choice { flex-direction: column; gap: 2px; }
-    .bar, main { padding-left: 16px; padding-right: 16px; }
+    .bar, main, footer { padding-left: 16px; padding-right: 16px; }
     .brand { font-size: 16px; }
     .user { flex-direction: column; align-items: flex-start; gap: 2px; padding: 8px 0; font-size: 12px; }
     main { padding-top: 24px; }
