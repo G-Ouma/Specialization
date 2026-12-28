@@ -36,6 +36,7 @@ The two projects at the top are the best place to start.
 
 | Project | What it does | Built with |
 |---|---|---|
+| [Duplicate Player Finder](Duplicate%20Player%20Finder/README.md) | Finds players who were entered twice, merges the two records without losing a match or goal, and can undo a wrong merge. | FastAPI, PostgreSQL, SQLAlchemy, JavaScript |
 | [AI Proposal Assistant](AI%20API%20Assistant/AI%20Proposal%20Assistant/README.md) | Reads a client's brief and writes a short freelance proposal. Gemini writes the words; Python works out the price, so the model never invents one. | FastAPI, Gemini, pytest |
 | [Research Brief Generator](Automation%20and%20Productivity/Research%20Brief%20Generator/README.md) | Researches a topic on the web and writes a brief, then checks every citation and figure against the sources. Browser page, PDF, Word and Markdown. | FastAPI, Tavily, Gemini, ReportLab |
 | [PDF Q&A](Automation%20and%20Productivity/PDF%20Q%26A/README.md) | Ask questions about any PDF and get answers with page references. Embeddings are cached and resume after an interruption. | Gemini embeddings, PyMuPDF, NumPy |
@@ -58,18 +59,18 @@ Smaller projects from earlier in my learning. Each README says what it covers an
 
 | Skill | Best example |
 |---|---|
-| Backend APIs (FastAPI, Flask) | [Football Scouting](Football%20Scouting%20Intelligence/README.md), [AI Proposal Assistant](AI%20API%20Assistant/AI%20Proposal%20Assistant/README.md) |
-| Databases (PostgreSQL, SQLAlchemy, Alembic, SQLite) | [Football Scouting](Football%20Scouting%20Intelligence/README.md), [Sales Reporter](Automation%20and%20Productivity/Sales%20Reporter/README.md) |
+| Backend APIs (FastAPI, Flask) | [Football Scouting](Football%20Scouting%20Intelligence/README.md), [Duplicate Player Finder](Duplicate%20Player%20Finder/README.md), [AI Proposal Assistant](AI%20API%20Assistant/AI%20Proposal%20Assistant/README.md) |
+| Databases (PostgreSQL, SQLAlchemy, Alembic, SQLite) | [Football Scouting](Football%20Scouting%20Intelligence/README.md), [Duplicate Player Finder](Duplicate%20Player%20Finder/README.md) (transactions, locks and an undo log), [Sales Reporter](Automation%20and%20Productivity/Sales%20Reporter/README.md) |
 | Data pipelines and analysis (pandas, NumPy) | [Football Scouting](Football%20Scouting%20Intelligence/README.md), [Sales Reporter](Automation%20and%20Productivity/Sales%20Reporter/README.md) |
 | Applied AI (tool calling, structured output, retrieval) | [Scout assistant](Football%20Scouting%20Intelligence/README.md), [PDF Q&A](Automation%20and%20Productivity/PDF%20Q%26A/README.md), [Property Inquiry](AI%20API%20Assistant/2%20-%20Property%20Inquiry/README.md) |
 | Desktop apps (PySide6 / Qt) | [Sales Reporter](Automation%20and%20Productivity/Sales%20Reporter/README.md) |
-| Testing and CI (pytest, GitHub Actions) | Four projects tested on every pull request: [workflow](.github/workflows/tests.yml) |
+| Testing and CI (pytest, GitHub Actions) | Five projects tested on every pull request: [workflow](.github/workflows/tests.yml) |
 | Deployment and packaging | Render and Neon (Scouting), PyInstaller, Inno Setup and GitHub Releases (Sales Reporter) |
 | Documents (ReportLab, PyMuPDF, Qt PDF) | [Research Brief Generator](Automation%20and%20Productivity/Research%20Brief%20Generator/README.md), [PDF Q&A](Automation%20and%20Productivity/PDF%20Q%26A/README.md) |
 
 ## How I work
 
-- Every change goes through a pull request, and CI runs over 600 tests across four projects before it merges.
+- Every change goes through a pull request, and CI runs over 900 tests across five projects before it merges.
 - Secrets stay in a local `.env` (never committed). The Sales Reporter keeps passwords in Windows Credential Manager.
 - AI does the language work; plain Python does the maths. Prices, fit scores and report figures are calculated in code, never generated.
 - Each README is honest about limits: what works today, what doesn't yet, and what I'd build next.
@@ -84,7 +85,7 @@ python -m venv venv
 python -m pip install -r requirements.txt
 ```
 
-Copy `.env.example` to `.env` and add the keys the project needs (each README lists them). The Sales Reporter, Football Scouting and some web apps have their own `requirements.txt`; their READMEs explain the extra steps.
+Copy `.env.example` to `.env` and add the keys the project needs (each README lists them). The Sales Reporter, Football Scouting, Duplicate Player Finder and some web apps have their own `requirements.txt`; their READMEs explain the extra steps.
 
 ## Contact
 
