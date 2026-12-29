@@ -36,6 +36,7 @@ The two projects at the top are the best place to start.
 
 | Project | What it does | Built with |
 |---|---|---|
+| [Enterprise RAG](https://github.com/G-Ouma/Enterprise-RAG) (its own repository) | Organisations upload PDF and Word files, ask questions and get answers where every claim links to its source. When the documents don't hold the answer, it says so. Grew out of PDF Q&A. [Live on Render](https://enterprise-rag-9pyq.onrender.com). | FastAPI, PostgreSQL with pgvector, Gemini, Docker |
 | [Duplicate Player Finder](Duplicate%20Player%20Finder/README.md) | Finds players who were entered twice, merges the two records without losing a match or goal, and can undo a wrong merge. [Live on Render](https://duplicate-player-finder.onrender.com). | FastAPI, PostgreSQL, SQLAlchemy, JavaScript |
 | [AI Proposal Assistant](AI%20API%20Assistant/AI%20Proposal%20Assistant/README.md) | Reads a client's brief and writes a short freelance proposal. Gemini writes the words; Python works out the price, so the model never invents one. | FastAPI, Gemini, pytest |
 | [Research Brief Generator](Automation%20and%20Productivity/Research%20Brief%20Generator/README.md) | Researches a topic on the web and writes a brief, then checks every citation and figure against the sources. Browser page, PDF, Word and Markdown. | FastAPI, Tavily, Gemini, ReportLab |
@@ -62,7 +63,7 @@ Smaller projects from earlier in my learning. Each README says what it covers an
 | Backend APIs (FastAPI, Flask) | [Football Scouting](Football%20Scouting%20Intelligence/README.md), [Duplicate Player Finder](Duplicate%20Player%20Finder/README.md), [AI Proposal Assistant](AI%20API%20Assistant/AI%20Proposal%20Assistant/README.md) |
 | Databases (PostgreSQL, SQLAlchemy, Alembic, SQLite) | [Football Scouting](Football%20Scouting%20Intelligence/README.md), [Duplicate Player Finder](Duplicate%20Player%20Finder/README.md) (transactions, locks and an undo log), [Sales Reporter](Automation%20and%20Productivity/Sales%20Reporter/README.md) |
 | Data pipelines and analysis (pandas, NumPy) | [Football Scouting](Football%20Scouting%20Intelligence/README.md), [Sales Reporter](Automation%20and%20Productivity/Sales%20Reporter/README.md) |
-| Applied AI (tool calling, structured output, retrieval) | [Scout assistant](Football%20Scouting%20Intelligence/README.md), [PDF Q&A](Automation%20and%20Productivity/PDF%20Q%26A/README.md), [Property Inquiry](AI%20API%20Assistant/2%20-%20Property%20Inquiry/README.md) |
+| Applied AI (tool calling, structured output, retrieval) | [Enterprise RAG](https://github.com/G-Ouma/Enterprise-RAG) (cited answers, scored on 100 test questions), [Scout assistant](Football%20Scouting%20Intelligence/README.md), [PDF Q&A](Automation%20and%20Productivity/PDF%20Q%26A/README.md), [Property Inquiry](AI%20API%20Assistant/2%20-%20Property%20Inquiry/README.md) |
 | Desktop apps (PySide6 / Qt) | [Sales Reporter](Automation%20and%20Productivity/Sales%20Reporter/README.md) |
 | Testing and CI (pytest, GitHub Actions) | Five projects tested on every pull request: [workflow](.github/workflows/tests.yml) |
 | Deployment and packaging | Render and Neon (Scouting), PyInstaller, Inno Setup and GitHub Releases (Sales Reporter) |

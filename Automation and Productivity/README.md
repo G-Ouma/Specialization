@@ -8,7 +8,7 @@ Python tools that take repetitive work off people's hands: daily sales sums, res
 |---|---|---|
 | [Daily Sales Reporter](Sales%20Reporter/README.md) | Windows app that emails a shop owner the day's sales and low-stock alerts every morning, from the Excel or CSV file they already keep | Finished product: installer, trial, licence keys, 300+ tests |
 | [Research Brief Generator](Research%20Brief%20Generator/README.md) | Researches a topic on the web, writes a brief with Gemini and checks its citations and figures against the sources | Working web page and CLI, tested in CI |
-| [PDF Q&A](PDF%20Q&A/README.md) | Answers questions about a PDF with page references, using Gemini embeddings | Working CLI |
+| [PDF Q&A](PDF%20Q&A/README.md) | Answers questions about a PDF with page references, using Gemini embeddings | Working CLI, continued as [Enterprise RAG](https://github.com/G-Ouma/Enterprise-RAG) |
 | [Legal Client File Sorter](File%20Automation/README.md) | Sorts a folder of client documents into Contracts, Evidence, Filings and Correspondence, with a log | Working script, standard library only |
 | [Web Scraping practice](Web%20Scraping/Jobs%20Monitor/README.md) | Scrapes all pages of a practice site to CSV; groundwork for a jobs monitor | Learning exercise |
 
