@@ -4,6 +4,8 @@
 
 Finding one answer in a long report or textbook means a lot of scrolling. This command-line app reads a PDF, finds the passages most related to your question with Gemini embeddings, and has Gemini answer from those passages only, with page references so you can check. If the PDF doesn't cover the question, it says so instead of guessing.
 
+> **This grew into [Enterprise RAG](https://github.com/G-Ouma/Enterprise-RAG)**, a web app in its own repository where whole organisations upload documents and ask across all of them. [Try it live](https://enterprise-rag-9pyq.onrender.com). This folder keeps the original command-line version.
+
 ![PDF Q&A session with page references](screenshots/pdf-qa-session.png)
 
 *Questioning a brief made by the [Research Brief Generator](../Research%20Brief%20Generator/README.md).*
@@ -49,7 +51,7 @@ GEMINI_MODEL=gemini-3.5-flash-lite
 
 ## Improvements I'd make next
 
+Follow-up questions, searching several files at once and a web page for uploads are built in [Enterprise RAG](https://github.com/G-Ouma/Enterprise-RAG), so I'd keep this version small:
+
 - Add pytest tests for chunking, cache keys and resume, with a fake embedding client.
-- Remember the conversation so follow-ups like "tell me more about that" work.
-- Search across several PDFs at once and say which file each answer came from.
-- OCR for scanned PDFs, and a simple web page for uploading a file.
+- OCR for scanned PDFs.
