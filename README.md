@@ -2,9 +2,9 @@
 
 [![Tests](https://github.com/G-Ouma/Specialization/actions/workflows/tests.yml/badge.svg)](https://github.com/G-Ouma/Specialization/actions/workflows/tests.yml)
 
-I build practical software for real problems in Kenya and East Africa: tools for football scouts, small shop owners and freelancers. This repository holds everything I've built while learning, from first API calls to two finished products you can try today.
+I build practical software for real problems in Kenya and East Africa: tools for football scouts, small shop owners and freelancers. This repository holds everything I've built while learning, from first API calls to finished products you can try today.
 
-The two projects at the top are the best place to start.
+The three projects at the top are the best place to start.
 
 ## Top projects
 
@@ -12,13 +12,27 @@ The two projects at the top are the best place to start.
 
 **A scouting tool that finds the player a squad is missing.** A team manager picks what the team needs (more goals, a better goalkeeper) and gets the best fits from five competitions, each with a plain-words scout report, similar players in other leagues and a printable shortlist. An AI scout assistant searches and compares players on request.
 
-**[Try it live](https://scouting-tool-13ok.onrender.com)** · FastAPI · PostgreSQL · SQLAlchemy and Alembic · pandas · Gemini tool calling · deployed on Render with a Neon database
+**[Try it live](https://scouting-tool-13ok.onrender.com)** · FastAPI · PostgreSQL · SQLAlchemy and Alembic · pandas · scikit-learn · AI tool calling · deployed on Render with a Neon database
 
 - Data pipeline that turns about 1,500 matches of StatsBomb event data into per-player season stats for 2,633 players
-- Fit scores, percentiles within position, league and season, and a similar-player search
-- 150+ tests against a real PostgreSQL test database, with migration checks in CI
+- Fit scores and percentiles within position, league and season, playing styles from k-means clustering, and "hidden gems" found with a ridge regression that separates a player from their team
+- The assistant can run on a self-hosted open model, so club data never goes to an outside AI service, and code blocks any name or number in its answer that our data didn't supply
+- 200+ tests against a real PostgreSQL test database, with migration checks in CI
 
 [![Find a player results with the scout assistant open](Football%20Scouting%20Intelligence/docs/screenshots/find-a-player-assistant.png)](Football%20Scouting%20Intelligence/README.md)
+
+### [Enterprise RAG](https://github.com/G-Ouma/Enterprise-RAG) (its own repository)
+
+**Organisations upload their documents, ask questions and get answers where every claim links to its source.** When the documents don't hold the answer, it says so. It grew out of [PDF Q&A](Automation%20and%20Productivity/PDF%20Q%26A/README.md) below.
+
+**[Try it live](https://enterprise-rag-9pyq.onrender.com)** · FastAPI · PostgreSQL with pgvector · Gemini · Docker · S3-compatible storage
+
+- Organisations are kept apart by PostgreSQL row-level security, not just by filters in the code, with tests that try to break it
+- Every answer is checked against its sources, and the check itself is tested on 25 pairs of right and wrong answers (23 of 25 wrong ones caught)
+- Scored on a fixed set of 100 questions: Recall@5 of 0.97, and 18 of 20 unanswerable questions refused. Keyword search and four rerankers were tried and left out because they made it worse
+- Roles and invitations, rate limits and a daily spending cap, a status page with an alarm, tested backups and a 10-user load test
+
+[![Asking about a set of company documents: a cited answer, the passage behind it, a follow-up question, and a question the documents don't answer](https://github.com/G-Ouma/Enterprise-RAG/raw/main/docs/demo.gif)](https://github.com/G-Ouma/Enterprise-RAG)
 
 ### [Daily Sales Reporter](Automation%20and%20Productivity/Sales%20Reporter/README.md)
 
@@ -36,7 +50,6 @@ The two projects at the top are the best place to start.
 
 | Project | What it does | Built with |
 |---|---|---|
-| [Enterprise RAG](https://github.com/G-Ouma/Enterprise-RAG) (its own repository) | Organisations upload PDF and Word files, ask questions and get answers where every claim links to its source. When the documents don't hold the answer, it says so. Grew out of PDF Q&A. [Live on Render](https://enterprise-rag-9pyq.onrender.com). | FastAPI, PostgreSQL with pgvector, Gemini, Docker |
 | [Duplicate Player Finder](Duplicate%20Player%20Finder/README.md) | Finds players who were entered twice, merges the two records without losing a match or goal, and can undo a wrong merge. [Live on Render](https://duplicate-player-finder.onrender.com). | FastAPI, PostgreSQL, SQLAlchemy, JavaScript |
 | [AI Proposal Assistant](AI%20API%20Assistant/AI%20Proposal%20Assistant/README.md) | Reads a client's brief and writes a short freelance proposal. Gemini writes the words; Python works out the price, so the model never invents one. | FastAPI, Gemini, pytest |
 | [Research Brief Generator](Automation%20and%20Productivity/Research%20Brief%20Generator/README.md) | Researches a topic on the web and writes a brief, then checks every citation and figure against the sources. Browser page, PDF, Word and Markdown. | FastAPI, Tavily, Gemini, ReportLab |
@@ -63,10 +76,12 @@ Smaller projects from earlier in my learning. Each README says what it covers an
 | Backend APIs (FastAPI, Flask) | [Football Scouting](Football%20Scouting%20Intelligence/README.md), [Duplicate Player Finder](Duplicate%20Player%20Finder/README.md), [AI Proposal Assistant](AI%20API%20Assistant/AI%20Proposal%20Assistant/README.md) |
 | Databases (PostgreSQL, SQLAlchemy, Alembic, SQLite) | [Football Scouting](Football%20Scouting%20Intelligence/README.md), [Duplicate Player Finder](Duplicate%20Player%20Finder/README.md) (transactions, locks and an undo log), [Sales Reporter](Automation%20and%20Productivity/Sales%20Reporter/README.md) |
 | Data pipelines and analysis (pandas, NumPy) | [Football Scouting](Football%20Scouting%20Intelligence/README.md), [Sales Reporter](Automation%20and%20Productivity/Sales%20Reporter/README.md) |
+| Machine learning (scikit-learn) | [Football Scouting](Football%20Scouting%20Intelligence/README.md): playing styles (k-means clustering), hidden gems (ridge regression, tested on clubs it was not trained on) |
+| Evaluating AI systems | [Enterprise RAG](https://github.com/G-Ouma/Enterprise-RAG) (100-question test set, Ragas, hand-checked judgements), [Research Brief Generator](Automation%20and%20Productivity/Research%20Brief%20Generator/README.md) (every citation checked in code) |
 | Applied AI (tool calling, structured output, retrieval) | [Enterprise RAG](https://github.com/G-Ouma/Enterprise-RAG) (cited answers, scored on 100 test questions), [Scout assistant](Football%20Scouting%20Intelligence/README.md), [PDF Q&A](Automation%20and%20Productivity/PDF%20Q%26A/README.md), [Property Inquiry](AI%20API%20Assistant/2%20-%20Property%20Inquiry/README.md) |
 | Desktop apps (PySide6 / Qt) | [Sales Reporter](Automation%20and%20Productivity/Sales%20Reporter/README.md) |
 | Testing and CI (pytest, GitHub Actions) | Five projects tested on every pull request: [workflow](.github/workflows/tests.yml) |
-| Deployment and packaging | Render and Neon (Scouting), PyInstaller, Inno Setup and GitHub Releases (Sales Reporter) |
+| Deployment and packaging | Render and Neon (Scouting, Enterprise RAG, Duplicate Player Finder, Research Brief Generator), Docker (Enterprise RAG), PyInstaller, Inno Setup and GitHub Releases (Sales Reporter) |
 | Documents (ReportLab, PyMuPDF, Qt PDF) | [Research Brief Generator](Automation%20and%20Productivity/Research%20Brief%20Generator/README.md), [PDF Q&A](Automation%20and%20Productivity/PDF%20Q%26A/README.md) |
 
 ## How I work
