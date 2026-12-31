@@ -136,7 +136,8 @@ function coachSummary(reports, saved, choices) {
 
 function coachComparison(reports) {
     const section = coachSection("Side by side");
-    section.append(el("p", "cr-help", "Each dot means beating 1 in 10 players in the same position in their own league. 10 dots is the best. Red is weak, grey is average and green is strong. ★ marks the best player for that skill."));
+    section.classList.add("cr-compare");
+    section.append(el("p", "cr-help", "Each dot means beating 1 in 10 players in the same position in their own league. 10 dots is the best. Red is weak, grey is average and green is strong. ★ marks the best player for that skill, if they are at least average."));
 
     const table = el("table", "cr-table");
     const head = el("tr");

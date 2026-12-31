@@ -321,6 +321,9 @@ function dotsCell(rating) {
     return cell;
 }
 
+// The best of two weak players is still weak, so only an average or better rating (50+) can lead a skill
+const LEADER_MINIMUM = 50;
+
 // Rows are the skills in the order the first report lists them, then any others
 function skillRows(reports) {
     const labels = [];
@@ -331,7 +334,7 @@ function skillRows(reports) {
         const ratings = reports.map(report => report.ratings.find(rating => rating.label === label) || null);
         const scores = ratings.map(rating => rating?.percentile ?? -1);
         const best = Math.max(...scores);
-        return {label, ratings, leader: best >= 0 && scores.filter(score => score === best).length === 1 ? scores.indexOf(best) : -1};
+        return {label, ratings, leader: best >= LEADER_MINIMUM && scores.filter(score => score === best).length === 1 ? scores.indexOf(best) : -1};
     });
 }
 
@@ -341,7 +344,7 @@ function verdict(reports, rows) {
     return reports
         .map((report, index) => wins[index].length
             ? `${report.name} leads on ${joinWords(wins[index].slice(0, 3))}.`
-            : `${report.name} doesn't lead on any skill here.`)
+            : `${report.name} has no clear lead on any skill here.`)
         .join(" ");
 }
 

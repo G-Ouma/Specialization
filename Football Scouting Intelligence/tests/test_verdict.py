@@ -73,6 +73,25 @@ def test_numbers_from_the_facts_are_allowed():
             check_verdict(invented, facts)
 
 
+@pytest.mark.parametrize("label", ["VERDICT: ", "Verdict - ", "**Our verdict:** "])
+def test_a_label_at_the_start_is_removed(label):
+    client = ScriptedClient(reply(text(label + GOOD)))
+    assert write_verdict(NAMES, client, session_factory=TestSessionLocal)["verdict"] == GOOD
+
+
+def test_claims_the_ratings_cannot_prove_are_written_again():
+    unproven = GOOD + " The risk is that he relies entirely on service."
+    client = ScriptedClient(reply(text(unproven)), reply(text(GOOD)))
+    assert write_verdict(NAMES, client, session_factory=TestSessionLocal)["verdict"] == GOOD
+    assert len(client.requests) == 2
+
+    # Twice is enough: after that the scout is told, and nothing is saved
+    client = ScriptedClient(reply(text(unproven)), reply(text(unproven)))
+    with pytest.raises(AssistantError):
+        write_verdict(NAMES, client, extra="another question", session_factory=TestSessionLocal)
+    assert rows(AIAnswer) == 1
+
+
 def test_only_skills_that_count_for_the_need_are_sent():
     def sent(**brief):
         client = ScriptedClient(reply(text(GOOD)))
