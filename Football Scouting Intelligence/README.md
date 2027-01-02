@@ -85,9 +85,10 @@ browser pages (frontend/*.js) <--JSON--> FastAPI (app/main.py) <--SQLAlchemy----
 Football Scouting Intelligence/
 ├── app/
 │   ├── main.py              # FastAPI app, API routes and the static frontend
+│   ├── gateway/             # Front layer for every request: rules, request numbers, size limit, usage record
 │   ├── database.py          # Engine, sessions, Alembic config
 │   ├── prepare_database.py  # Runs on every deploy: migrations, then data import if needed
-│   ├── models/              # Player, Team, Competition, Season, PlayerStatistics, PlayerStyle, AIUsage
+│   ├── models/              # Player, Team, Competition, Season, PlayerStatistics, PlayerStyle, AIUsage, APIRequest
 │   ├── statsbomb.py         # Build player season stats from StatsBomb events and lineups
 │   ├── import_data.py       # Import the processed CSV into PostgreSQL
 │   ├── queries.py           # Search, percentiles, profiles, leaderboards, name suggestions
@@ -111,7 +112,7 @@ Football Scouting Intelligence/
 ├── docs/screenshots/        # Images used in this README
 ├── evals/                   # Questions for the assistant check
 ├── frontend/                # index.html, style.css and one script per feature
-├── migrations/              # Alembic migrations 0001 to 0005
+├── migrations/              # Alembic migrations 0001 to 0009
 ├── tests/                   # Model, query, import, migration, API and assistant tests
 └── requirements.txt
 ```
@@ -228,6 +229,23 @@ alembic upgrade head
 | GET | `/ai/status` | Whether the scout assistant is switched on |
 | POST | `/ai/verdict` | A written "who should we sign and why" for up to 6 players (`players`, optional `needs`, `extra`) |
 | POST | `/ai/chat` | One turn of the scout assistant conversation (see Scout assistant below) |
+
+### API gateway
+
+Every request passes through one front layer, `app/gateway/`, before it reaches the tool:
+
+- **A rule for each address** (`rules.py`). An address without one is closed, and a test fails until it gets one, so add a line there with every new endpoint.
+- **A number for each request**, sent back in the `X-Request-ID` header. If something breaks, the page shows the number too.
+- **A size limit.** A request body over 100 KB is refused with a 413.
+- **A record of use** in `api_requests`: time, caller, address, result and how long it took. It leaves out what people type: a report is recorded as `/players/{player_name}/report`, without the name. Visitors get a label made from their network address with a secret, not the address itself. Records are deleted after 30 days, when the app next starts. Page files and health checks aren't recorded.
+
+Look a request up by its number:
+
+```powershell
+python -m app.gateway.record 3f9a1c20b7de
+```
+
+There are no limits on how often someone may call yet. Two optional settings: `GATEWAY_SECRET` (any long random text) keeps a visitor's label the same after a restart, and `CLIENT_ADDRESS_HEADER` names the header that holds the visitor's address behind a proxy. On Render it is `CF-Connecting-IP` without setting anything.
 
 ### Minimum minutes
 

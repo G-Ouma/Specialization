@@ -2,16 +2,19 @@
 import pytest
 
 from app.database import TestSessionLocal, create_test_tables
-from app.models import AIAnswer, AIUsage, HiddenGem, Player, PlayerStatistics, PlayerStyle, Team, Competition, Season
+from app.models import AIAnswer, AIUsage, APIRequest, HiddenGem, Player, PlayerStatistics, PlayerStyle, Team, Competition, Season
 
 
 @pytest.fixture(autouse=True)
-def setup_test_database():
+def setup_test_database(monkeypatch):
     create_test_tables()
+    # The gateway records every request: in tests, never in the real database
+    monkeypatch.setattr("app.gateway.record.SessionLocal", TestSessionLocal)
 
     with TestSessionLocal() as session:
         # Clear existing test data
         session.query(AIUsage).delete()
+        session.query(APIRequest).delete()
         session.query(AIAnswer).delete()
         session.query(PlayerStyle).delete()
         session.query(HiddenGem).delete()
