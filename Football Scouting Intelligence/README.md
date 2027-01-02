@@ -45,7 +45,7 @@ StatsBomb's open data has no ages, transfer values or contracts, so "cheaper" me
 - One season per league (2015/16), plus AFCON 2023.
 - Shortlists and the scouting brief are saved in your browser, so they don't follow you to another device yet. There are no user accounts.
 - A goal counts the same in every league: there's no league-strength adjustment yet.
-- The assistant has a daily limit, and the rest of the app keeps working when it's reached.
+- The assistant answers up to 20 questions a day for each visitor, and has a daily limit for the whole site. The rest of the app keeps working when either is reached.
 
 ## What's next
 
@@ -85,10 +85,10 @@ browser pages (frontend/*.js) <--JSON--> FastAPI (app/main.py) <--SQLAlchemy----
 Football Scouting Intelligence/
 ├── app/
 │   ├── main.py              # FastAPI app, API routes and the static frontend
-│   ├── gateway/             # Front layer for every request: rules, request numbers, size limit, usage record
+│   ├── gateway/             # Front layer for every request: rules, limits, request numbers, usage record
 │   ├── database.py          # Engine, sessions, Alembic config
 │   ├── prepare_database.py  # Runs on every deploy: migrations, then data import if needed
-│   ├── models/              # Player, Team, Competition, Season, PlayerStatistics, PlayerStyle, AIUsage, APIRequest
+│   ├── models/              # Player, Team, Competition, Season, PlayerStatistics, PlayerStyle, AIUsage, APIRequest, APILimit
 │   ├── statsbomb.py         # Build player season stats from StatsBomb events and lineups
 │   ├── import_data.py       # Import the processed CSV into PostgreSQL
 │   ├── queries.py           # Search, percentiles, profiles, leaderboards, name suggestions
@@ -112,7 +112,7 @@ Football Scouting Intelligence/
 ├── docs/screenshots/        # Images used in this README
 ├── evals/                   # Questions for the assistant check
 ├── frontend/                # index.html, style.css and one script per feature
-├── migrations/              # Alembic migrations 0001 to 0009
+├── migrations/              # Alembic migrations 0001 to 0010
 ├── tests/                   # Model, query, import, migration, API and assistant tests
 └── requirements.txt
 ```
@@ -237,6 +237,7 @@ Every request passes through one front layer, `app/gateway/`, before it reaches 
 - **A rule for each address** (`rules.py`). An address without one is closed, and a test fails until it gets one, so add a line there with every new endpoint.
 - **A number for each request**, sent back in the `X-Request-ID` header. If something breaks, the page shows the number too.
 - **A size limit.** A request body over 100 KB is refused with a 413.
+- **Limits for each visitor** (`limits.py`, amounts in `rules.py`): 120 searches and reports a minute, 5 CSV downloads an hour, and 20 assistant answers a day, written verdicts included. Over a limit the reply is a 429 that says when to try again, and the page shows that message. Visitors are told apart by network address, so people on one office network share a limit. `AI_DAILY_LIMIT` still caps the whole site. Set `GATEWAY_LIMITS=off` (Render: Environment) to switch these limits off, for example for a demo.
 - **A record of use** in `api_requests`: time, caller, address, result and how long it took. It leaves out what people type: a report is recorded as `/players/{player_name}/report`, without the name. Visitors get a label made from their network address with a secret, not the address itself. Records are deleted after 30 days, when the app next starts. Page files and health checks aren't recorded.
 
 Look a request up by its number:
@@ -245,7 +246,7 @@ Look a request up by its number:
 python -m app.gateway.record 3f9a1c20b7de
 ```
 
-There are no limits on how often someone may call yet. Two optional settings: `GATEWAY_SECRET` (any long random text) keeps a visitor's label the same after a restart, and `CLIENT_ADDRESS_HEADER` names the header that holds the visitor's address behind a proxy. On Render it is `CF-Connecting-IP` without setting anything.
+Two more optional settings: `GATEWAY_SECRET` is the secret behind the visitors' labels (without it, a hash of `DATABASE_URL` is used), and `CLIENT_ADDRESS_HEADER` names the header that holds the visitor's address behind a proxy. On Render it is `CF-Connecting-IP` without setting anything.
 
 ### Minimum minutes
 

@@ -307,10 +307,27 @@ document.getElementById("t-next").addEventListener("click", () => {
     loadTable();
 });
 
-document.getElementById("t-csv").addEventListener("click", () => {
+// Fetched first, so a refusal shows as a message instead of replacing the page
+document.getElementById("t-csv").addEventListener("click", async event => {
+    const button = event.currentTarget;
+    const message = document.getElementById("t-csv-message");
     const params = tableFilterParams();
     tableState.columns.forEach(key => params.append("columns", key));
-    window.location.href = `${API_URL}/players/table.csv?${params}`;
+    button.disabled = true;
+    message.textContent = "";
+    try {
+        const response = await fetch(`${API_URL}/players/table.csv?${params}`);
+        if (!response.ok) throw new Error((await response.json()).detail || "Could not download the table.");
+        const link = el("a");
+        link.href = URL.createObjectURL(await response.blob());
+        link.download = "players.csv";
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+    } catch (error) {
+        message.textContent = error.message;
+    } finally {
+        button.disabled = false;
+    }
 });
 
 // A short line on what the data covers
