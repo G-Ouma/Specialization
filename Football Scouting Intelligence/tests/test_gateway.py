@@ -6,11 +6,11 @@ from fastapi.testclient import TestClient
 from starlette.routing import Mount
 
 from app.database import TestSessionLocal
-from app.gateway import record
+from app.gateway import limits, record
 from app.gateway.layer import MAX_BODY_BYTES, Gateway
 from app.gateway.rules import RULES
 from app.main import app, get_ai_client, get_session_factory
-from app.models import APIRequest
+from app.models import APILimit, APIRequest
 
 app.dependency_overrides[get_session_factory] = lambda: TestSessionLocal
 client = TestClient(app)
@@ -166,5 +166,90 @@ def test_old_records_are_deleted():
                                    duration_ms=1, created_at=now - timedelta(days=days)))
         session.commit()
 
+        for kind, hours in (("ended", -1), ("running", 1)):
+            session.add(APILimit(kind=kind, caller="visitor:x", count=1, resets_at=now + timedelta(hours=hours)))
+        session.commit()
+
     assert record.delete_old(TestSessionLocal) == 1
+    with TestSessionLocal() as session:
+        assert [row.kind for row in session.query(APILimit)] == ["running"]
     assert [row.request_id for row in records()] == ["recent"]
+
+
+@pytest.fixture
+def from_address(monkeypatch):
+    monkeypatch.setenv("RENDER", "true")
+    return lambda address: {"CF-Connecting-IP": address}
+
+
+def ask(headers):
+    """An empty question: refused by the tool itself with a 400 or 503, so no AI is called."""
+    return client.post("/ai/chat", json={"messages": []}, headers=headers)
+
+
+def test_one_visitor_cannot_use_up_the_ai_for_everyone(from_address):
+    first = from_address("203.0.113.1")
+    assert all(ask(first).status_code != 429 for _ in range(20))
+
+    refused = ask(first)
+    assert refused.status_code == 429
+    assert refused.json()["detail"] == (
+        "You've reached the limit of 20 assistant answers a day. The rest of the app still works. Try again in 24 hours.")
+    assert 86_000 < int(refused.headers["Retry-After"]) <= 86_400
+    assert records()[-1].status == 429
+
+    # The coach verdict shares the limit, and nothing else is affected
+    assert client.post("/ai/verdict", json={"players": []}, headers=first).status_code == 429
+    assert client.get("/players", headers=first).status_code == 200
+    assert ask(from_address("203.0.113.2")).status_code != 429
+
+
+def test_downloads_are_limited(from_address):
+    visitor = from_address("203.0.113.1")
+    assert [client.get("/players/table.csv", headers=visitor).status_code for _ in range(6)] == [200] * 5 + [429]
+
+
+def test_searches_are_limited_until_the_minute_is_over(from_address, monkeypatch):
+    visitor = from_address("203.0.113.1")
+    assert [client.get("/styles", headers=visitor).status_code for _ in range(121)] == [200] * 120 + [429]
+    assert client.get("/health", headers=visitor).status_code == 200
+    assert client.get("/", headers=visitor).status_code == 200
+
+    later = datetime.now(timezone.utc) + timedelta(seconds=61)
+    monkeypatch.setattr(limits, "now", lambda: later)
+    assert client.get("/styles", headers=visitor).status_code == 200
+
+
+def test_a_new_day_starts_a_new_count(from_address, monkeypatch):
+    visitor = from_address("203.0.113.1")
+    for _ in range(21):
+        last = ask(visitor)
+    assert last.status_code == 429
+
+    tomorrow = datetime.now(timezone.utc) + timedelta(hours=24, seconds=1)
+    monkeypatch.setattr(limits, "now", lambda: tomorrow)
+    assert ask(visitor).status_code != 429
+
+
+def test_limits_can_be_switched_off(from_address, monkeypatch):
+    monkeypatch.setenv("GATEWAY_LIMITS", "off")
+    visitor = from_address("203.0.113.1")
+    assert all(ask(visitor).status_code != 429 for _ in range(25))
+
+
+def test_an_oversized_request_does_not_use_up_the_share(from_address):
+    visitor = from_address("203.0.113.1")
+    client.post("/ai/chat", content=b"x" * (MAX_BODY_BYTES + 1), headers=visitor)
+    with TestSessionLocal() as session:
+        assert session.query(APILimit).count() == 0
+
+
+def test_changing_address_within_one_ipv6_connection_is_still_one_visitor():
+    assert record.visitor_label("2001:db8:1:2::1") == record.visitor_label("2001:db8:1:2:aaaa::9")
+    assert record.visitor_label("2001:db8:1:2::1") != record.visitor_label("2001:db8:1:3::1")
+    assert record.visitor_label("203.0.113.1") != record.visitor_label("203.0.113.2")
+
+
+@pytest.mark.parametrize("seconds, words", [(1, "1 second"), (59, "59 seconds"), (61, "2 minutes"), (3600, "1 hour"), (86_400, "24 hours")])
+def test_waiting_times_in_words(seconds, words):
+    assert limits.in_words(seconds) == words

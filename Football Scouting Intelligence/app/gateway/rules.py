@@ -8,15 +8,29 @@ from starlette.routing import Match, Mount
 
 
 @dataclass(frozen=True)
+class Limit:
+    calls: int
+    seconds: int
+    message: str
+    in_memory: bool = False
+
+
+@dataclass(frozen=True)
 class Rule:
     kind: str
     recorded: bool = True
+    limit: Limit | None = None
 
 
-DATA = Rule("data")
-DOWNLOAD = Rule("download")
-AI = Rule("ai")
-DOCS = Rule("docs")
+# For each visitor, by network address. Many phones can share one address on a mobile network, so these are loose.
+SEARCHES = Limit(120, 60, "That's a lot of searches in a short time.", in_memory=True)
+DOWNLOADS = Limit(5, 60 * 60, "You can download 5 tables an hour.")
+AI_QUESTIONS = Limit(20, 24 * 60 * 60, "You've reached the limit of 20 assistant answers a day. The rest of the app still works.")
+
+DATA = Rule("data", limit=SEARCHES)
+DOWNLOAD = Rule("download", limit=DOWNLOADS)
+AI = Rule("ai", limit=AI_QUESTIONS)
+DOCS = Rule("docs", limit=SEARCHES)
 HEALTH = Rule("health", recorded=False)  # called every few seconds by the host
 PAGE = Rule("page", recorded=False)      # the web page's own files
 

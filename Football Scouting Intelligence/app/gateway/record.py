@@ -7,17 +7,18 @@ Look up a request by the number the page or the X-Request-ID header showed:
 """
 import hashlib
 import hmac
+import ipaddress
 import os
-import secrets
 import sys
 from datetime import datetime, timedelta, timezone
 
-from app.database import SessionLocal
-from app.models import APIRequest
+from app.database import DATABASE_URL, SessionLocal
+from app.models import APILimit, APIRequest
 
 KEEP_DAYS = 30
-# Set GATEWAY_SECRET to give a visitor the same label after a restart
-SECRET = (os.getenv("GATEWAY_SECRET") or secrets.token_hex(32)).encode()
+# Must stay the same after a restart, or every visitor would get a new day's share. The database address
+# holds a password, so a hash of it is a secret we already have.
+SECRET = hashlib.sha256(f"gateway {os.getenv('GATEWAY_SECRET') or DATABASE_URL}".encode()).digest()
 
 
 def client_address(scope):
@@ -36,7 +37,16 @@ def client_address(scope):
 
 def visitor_label(address):
     """A label that tells visitors apart. The secret keeps anyone from working back to the address."""
-    return "visitor:" + hmac.new(SECRET, address.encode(), hashlib.sha256).hexdigest()[:16]
+    return "visitor:" + hmac.new(SECRET, one_visitor(address).encode(), hashlib.sha256).hexdigest()[:16]
+
+
+def one_visitor(address):
+    """An IPv6 connection owns a whole /64 block and can change address within it, so the block is the visitor."""
+    try:
+        parsed = ipaddress.ip_address(address)
+    except ValueError:
+        return address
+    return str(ipaddress.ip_network((parsed, 64), strict=False)) if parsed.version == 6 else address
 
 
 def save(**details):
@@ -51,10 +61,11 @@ def find(request_id, session_factory=None):
 
 
 def delete_old(session_factory=None):
-    """Drop records older than KEEP_DAYS. Runs each time the app starts (app/prepare_database.py)."""
+    """Drop records older than KEEP_DAYS, and limits that have ended. Runs each time the app starts (app/prepare_database.py)."""
     oldest = datetime.now(timezone.utc) - timedelta(days=KEEP_DAYS)
     with (session_factory or SessionLocal)() as session:
         deleted = session.query(APIRequest).filter(APIRequest.created_at < oldest).delete()
+        session.query(APILimit).filter(APILimit.resets_at < datetime.now(timezone.utc)).delete()
         session.commit()
     return deleted
 

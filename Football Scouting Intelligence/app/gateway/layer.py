@@ -7,7 +7,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import Headers, MutableHeaders
 from starlette.responses import JSONResponse
 
-from app.gateway import record
+from app.gateway import limits, record
 from app.gateway.rules import find_rule
 
 MAX_BODY_BYTES = 100 * 1024
@@ -26,6 +26,7 @@ class Gateway:
         request_id = uuid.uuid4().hex[:12]
         started = time.perf_counter()
         path, rule = find_rule(scope["app"].routes, scope)
+        caller = record.visitor_label(record.client_address(scope))
         status = None
 
         async def numbered(message):
@@ -35,8 +36,8 @@ class Gateway:
                 MutableHeaders(scope=message)["X-Request-ID"] = request_id
             await send(message)
 
-        async def reply(code, detail):
-            await JSONResponse({"detail": detail}, status_code=code)(scope, receive, numbered)
+        async def reply(code, detail, headers=None):
+            await JSONResponse({"detail": detail}, status_code=code, headers=headers)(scope, receive, numbered)
 
         try:
             if rule is None:
@@ -45,6 +46,9 @@ class Gateway:
             body = await read_body(scope, receive)
             if body is None:
                 return await reply(413, f"That request is too large. The limit is {MAX_BODY_BYTES // 1024} KB.")
+            wait = await limits.seconds_to_wait(rule, caller)
+            if wait:
+                return await reply(429, f"{rule.limit.message} Try again in {limits.in_words(wait)}.", {"Retry-After": str(wait)})
             await self.app(scope, replay(body, receive), numbered)
         except Exception:
             logger.error("Request %s failed", request_id)
@@ -54,9 +58,8 @@ class Gateway:
         finally:
             if rule is None or rule.recorded:
                 await self.save(
-                    request_id=request_id, caller=record.visitor_label(record.client_address(scope)),
-                    method=scope["method"], path=path, status=status or 500,
-                    duration_ms=round((time.perf_counter() - started) * 1000),
+                    request_id=request_id, caller=caller, method=scope["method"], path=path,
+                    status=status or 500, duration_ms=round((time.perf_counter() - started) * 1000),
                 )
 
     async def save(self, **details):
