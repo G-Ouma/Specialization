@@ -65,7 +65,11 @@ jobs:
           python-version: ${{ env.PYTHON_VERSION }}
           cache: pip
           cache-dependency-path: Football Scouting Intelligence/requirements.txt
-      - run: pip install -r requirements.txt pytest httpx
+      - run: pip install -r requirements.txt
+      # Before the test tools, which could hide a package that requirements.txt lacks
+      - name: Check the app starts with only its own packages
+        run: python -c "import app.main, app.prepare_database"
+      - run: pip install pytest httpx
       - name: Migrate the database and create the test database
         run: |
           PGPASSWORD=postgres psql -h localhost -U postgres -c "CREATE DATABASE scouting_test;"

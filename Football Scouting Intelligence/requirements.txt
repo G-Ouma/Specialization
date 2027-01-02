@@ -5,6 +5,7 @@ psycopg[binary]
 python-dotenv
 pandas
 alembic
+httpx
 anthropic
 google-genai
 scikit-learn
