@@ -2,6 +2,7 @@ from fastapi import FastAPI, HTTPException, Depends, Query
 from pydantic import BaseModel
 
 from app.database import SessionLocal
+from app.gateway.layer import Gateway
 
 from app.queries import search_players, count_players, get_dashboard_stats, get_player_profile, get_competitions
 from app.queries import compare_players, suggest_players
@@ -25,6 +26,7 @@ app = FastAPI(
     description="API for searching, comparing and analysing football players.",
     version="2.0.0"
 )
+app.add_middleware(Gateway)
 
 
 def get_session_factory():

@@ -11,6 +11,7 @@ It is safe to run on every start:
 - if the players were loaded before goalkeeper statistics existed, the data is imported again
   (an update in place: player ids stay the same)
 - the playing-style and hidden-gem models (app/styles.py, app/gems.py) are retrained when the data or the model changed
+- requests recorded more than 30 days ago are deleted (app/gateway/record.py)
 """
 from alembic import command
 from sqlalchemy import create_engine, inspect
@@ -19,6 +20,7 @@ from sqlalchemy.orm import sessionmaker
 from app.database import DATABASE_URL, alembic_config
 from app.import_data import DATA_FILE, import_player_statistics
 from app import gems, styles
+from app.gateway import record
 from app.models import HiddenGem, Player, PlayerStatistics, PlayerStyle
 
 BASELINE_REVISION = "0001"
@@ -81,6 +83,7 @@ def prepare_database(url=None, data_file=DATA_FILE):
         session_factory = sessionmaker(bind=engine)
         imported = load_player_data(session_factory, data_file)
         refresh_models(session_factory, force=imported)
+        print(f"Old request records deleted: {record.delete_old(session_factory)}.")
         return imported
     finally:
         engine.dispose()
